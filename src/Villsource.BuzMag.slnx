@@ -96,6 +96,12 @@
     <Project Path="VillsourceModules/Core/Villsource.ObjectValue/Villsource.ObjectValue.csproj" />
     <Project Path="VillsourceModules/Core/Villsource.Tool.UniqueKey/Villsource.Tool.UniqueKey.csproj" />
   </Folder>
+  <Folder Name="/VillsourceModules/CoreAi/">
+    <Project Path="VillsourceModules/CoreAi/SignaRListner/SignaRListner.csproj" />
+    <Project Path="VillsourceModules/CoreAi/Villsource.Modules.CoreAi.Contracts/Villsource.Modules.CoreAi.Contracts.csproj" />
+    <Project Path="VillsourceModules/CoreAi/Villsource.Modules.CoreAi/Villsource.Modules.CoreAi.csproj" />
+    <Project Path="VillsourceModules/CoreAi/Ai.console/Ai.console.csproj" />
+  </Folder>
   <Folder Name="/VillsourceModules/Elsa/">
     <Project Path="VillsourceModules/Elsa/App1/src/App1.Wasm/App1.Wasm.csproj" />
     <Project Path="VillsourceModules/Elsa/App2/src/App2.Server/App2.Server.csproj" />

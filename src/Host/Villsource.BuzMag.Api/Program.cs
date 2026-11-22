@@ -81,6 +81,8 @@ Microsoft.Extensions.DependencyInjection.MediatorDependencyInjectionExtensions.A
         typeof(Villsource.Modules.Elsa.ElsaModule),
         typeof(Villsource.Modules.Oidc.Contracts.OidcContractsMarker),
         typeof(Villsource.Modules.Oidc.OidcModule),
+        typeof(Villsource.Modules.CoreAi.CoreAiModule),
+        typeof(Villsource.Modules.CoreAi.Contracts.CoreAiContractsMarker),
     ];
 });
 
@@ -101,6 +103,7 @@ var moduleAssemblies = new Assembly[]
     typeof(Villsource.Modules.HumanResource.HumanResourceModule).Assembly,
     typeof(Villsource.Modules.Elsa.ElsaModule).Assembly,
     typeof(Villsource.Modules.Oidc.OidcModule).Assembly,
+    typeof(Villsource.Modules.CoreAi.CoreAiModule).Assembly,
 };
 
 builder.AddHeroPlatform(o =>

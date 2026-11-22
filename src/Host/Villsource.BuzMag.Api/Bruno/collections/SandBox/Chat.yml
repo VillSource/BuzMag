@@ -1,0 +1,510 @@
+info:
+  name: Chat
+  type: app
+  seq: 4
+code: |-
+  <!DOCTYPE html>
+  <html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Chat (SSE)</title>
+    <style>
+      :root {
+        --bg: #0f1117;
+        --surface: #181b24;
+        --border: #2a2f3d;
+        --text: #e6e8ef;
+        --muted: #8b92a5;
+        --user-bg: #2563eb;
+        --ai-bg: #1e2230;
+        --danger: #dc2626;
+      }
+
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      header {
+        padding: 12px 20px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .header-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 600;
+      }
+
+      #status {
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--muted);
+      }
+
+      #status.error-text {
+        color: #fca5a5;
+      }
+
+      .config-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        flex: 1;
+        justify-content: flex-end;
+      }
+
+      .config-controls input {
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 7px 10px;
+        font: inherit;
+        font-size: 13px;
+        outline: none;
+      }
+
+      .config-controls input:focus {
+        border-color: var(--user-bg);
+      }
+
+      .config-controls input.invalid {
+        border-color: var(--danger);
+      }
+
+      #api-url {
+        width: 280px;
+        max-width: 100%;
+      }
+
+      .key-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      #api-key {
+        width: 190px;
+        max-width: 100%;
+      }
+
+      .icon-btn {
+        padding: 7px 10px;
+        font-size: 12px;
+        background: var(--ai-bg);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 8px;
+        cursor: pointer;
+      }
+
+      .icon-btn:hover {
+        border-color: var(--muted);
+      }
+
+      #chat {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        max-width: 820px;
+        width: 100%;
+        margin: 0 auto;
+      }
+
+      .msg {
+        max-width: 80%;
+        padding: 12px 16px;
+        border-radius: 14px;
+        line-height: 1.55;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+        font-size: 15px;
+      }
+
+      .msg.user {
+        align-self: flex-end;
+        background: var(--user-bg);
+        color: #fff;
+        border-bottom-right-radius: 4px;
+      }
+
+      .msg.assistant {
+        align-self: flex-start;
+        background: var(--ai-bg);
+        border: 1px solid var(--border);
+        border-bottom-left-radius: 4px;
+      }
+
+      .msg.error {
+        border-color: var(--danger);
+        color: #fca5a5;
+      }
+
+      .streaming::after {
+        content: "▋";
+        margin-left: 2px;
+        animation: blink 0.8s steps(1) infinite;
+      }
+
+      @keyframes blink {
+        50% { opacity: 0; }
+      }
+
+      form {
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+        padding: 14px 20px;
+      }
+
+      .input-wrap {
+        max-width: 820px;
+        margin: 0 auto;
+        display: flex;
+        gap: 10px;
+        align-items: flex-end;
+      }
+
+      textarea {
+        flex: 1;
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px 14px;
+        font: inherit;
+        font-size: 15px;
+        resize: none;
+        max-height: 160px;
+        outline: none;
+      }
+
+      textarea:focus {
+        border-color: var(--user-bg);
+      }
+
+      #send-btn {
+        padding: 12px 18px;
+        border: none;
+        border-radius: 10px;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+        color: #fff;
+        background: var(--user-bg);
+        transition: opacity 0.15s;
+      }
+
+      #send-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      #send-btn.stop {
+        background: var(--danger);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-left">
+        <span>AI Chat</span>
+        <span id="status">Ready</span>
+      </div>
+
+      <div class="config-controls">
+        <input
+          type="url"
+          id="api-url"
+          placeholder="SSE Endpoint URL (e.g. https://...)"
+          autocomplete="url"
+          spellcheck="false"
+        />
+        <div class="key-group">
+          <input
+            type="password"
+            id="api-key"
+            placeholder="API Key"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="button" id="toggle-key" class="icon-btn">Show</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="chat"></main>
+
+    <form id="chat-form">
+      <div class="input-wrap">
+        <textarea id="prompt" rows="1" placeholder="Type a message... (Enter to send, Shift+Enter for new line)" required></textarea>
+        <button type="submit" id="send-btn">Send</button>
+      </div>
+    </form>
+
+    <script>
+      const URL_STORAGE_KEY = "ai_chat_api_url";
+      const KEY_STORAGE_KEY = "ai_chat_api_key";
+
+      const chatEl = document.getElementById("chat");
+      const formEl = document.getElementById("chat-form");
+      const promptEl = document.getElementById("prompt");
+      const sendBtn = document.getElementById("send-btn");
+      const statusEl = document.getElementById("status");
+      const apiUrlEl = document.getElementById("api-url");
+      const apiKeyEl = document.getElementById("api-key");
+      const toggleKeyBtn = document.getElementById("toggle-key");
+
+      let abortController = null;
+      const history = [];
+
+      // Restore saved settings
+      apiUrlEl.value = localStorage.getItem(URL_STORAGE_KEY) || "";
+      apiKeyEl.value = sessionStorage.getItem(KEY_STORAGE_KEY) || "";
+
+      apiUrlEl.addEventListener("input", () => {
+        apiUrlEl.classList.remove("invalid");
+        localStorage.setItem(URL_STORAGE_KEY, apiUrlEl.value.trim());
+      });
+
+      apiKeyEl.addEventListener("input", () => {
+        apiKeyEl.classList.remove("invalid");
+        sessionStorage.setItem(KEY_STORAGE_KEY, apiKeyEl.value.trim());
+      });
+
+      toggleKeyBtn.addEventListener("click", () => {
+        const isHidden = apiKeyEl.type === "password";
+        apiKeyEl.type = isHidden ? "text" : "password";
+        toggleKeyBtn.textContent = isHidden ? "Hide" : "Show";
+      });
+
+      // Auto-resize textarea
+      promptEl.addEventListener("input", () => {
+        promptEl.style.height = "auto";
+        promptEl.style.height = Math.min(promptEl.scrollHeight, 160) + "px";
+      });
+
+      // Submit on Enter (Shift+Enter for newline)
+      promptEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          formEl.requestSubmit();
+        }
+      });
+
+      function setStatus(text, isError = false) {
+        statusEl.textContent = text;
+        statusEl.classList.toggle("error-text", isError);
+      }
+
+      function appendMessage(role, text = "") {
+        const div = document.createElement("div");
+        div.className = `msg ${role}`;
+        div.textContent = text;
+        chatEl.appendChild(div);
+        chatEl.scrollTop = chatEl.scrollHeight;
+        return div;
+      }
+
+      function setStreamingUI(isStreaming, finalStatus = "Ready", isError = false) {
+        if (isStreaming) {
+          setStatus("Streaming...");
+          sendBtn.textContent = "Stop";
+          sendBtn.type = "button";
+          sendBtn.classList.add("stop");
+          promptEl.disabled = true;
+          apiUrlEl.disabled = true;
+          apiKeyEl.disabled = true;
+        } else {
+          setStatus(finalStatus, isError);
+          sendBtn.textContent = "Send";
+          sendBtn.type = "submit";
+          sendBtn.classList.remove("stop");
+          promptEl.disabled = false;
+          apiUrlEl.disabled = false;
+          apiKeyEl.disabled = false;
+          promptEl.focus();
+        }
+      }
+
+      sendBtn.addEventListener("click", () => {
+        if (abortController && sendBtn.classList.contains("stop")) {
+          abortController.abort();
+        }
+      });
+
+      function isValidHttpUrl(value) {
+        try {
+          const parsed = new URL(value);
+          return parsed.protocol === "http:" || parsed.protocol === "https:";
+        } catch {
+          return false;
+        }
+      }
+
+      function extractToken(payload) {
+        try {
+          const json = JSON.parse(payload);
+          return (
+            json.choices?.[0]?.delta?.content ??
+            json.content ??
+            json.token ??
+            json.text ??
+            ""
+          );
+        } catch {
+          return payload;
+        }
+      }
+
+      function processSSEEvent(rawEvent, onToken) {
+        const dataLines = rawEvent
+          .split(/\r?\n/)
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => line.slice(5).replace(/^ /, ""));
+
+        if (!dataLines.length) return false;
+
+        const payload = dataLines.join("\n");
+        if (payload.trim() === "[DONE]") return true;
+
+        const token = extractToken(payload);
+        if (token) onToken(token);
+        return false;
+      }
+
+      formEl.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const apiUrl = apiUrlEl.value.trim();
+        const apiKey = apiKeyEl.value.trim();
+
+        if (!apiUrl || !isValidHttpUrl(apiUrl)) {
+          apiUrlEl.classList.add("invalid");
+          apiUrlEl.focus();
+          setStatus("Valid http(s) URL required", true);
+          return;
+        }
+
+        if (!apiKey) {
+          apiKeyEl.classList.add("invalid");
+          apiKeyEl.focus();
+          setStatus("API key required", true);
+          return;
+        }
+
+        const prompt = promptEl.value.trim();
+        if (!prompt) return;
+
+        promptEl.value = "";
+        promptEl.style.height = "auto";
+
+        appendMessage("user", prompt);
+        history.push({ role: "user", content: prompt });
+
+        const aiMsgEl = appendMessage("assistant", "");
+        aiMsgEl.classList.add("streaming");
+
+        abortController = new AbortController();
+        setStreamingUI(true);
+
+        let fullReply = "";
+        let finalStatus = "Ready";
+        let statusError = false;
+
+        const authHeader = /^bearer\s+/i.test(apiKey) ? apiKey : `Bearer ${apiKey}`;
+
+        try {
+          const res = await fetch(apiUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Accept": "text/event-stream",
+              "Authorization": authHeader,
+            },
+            body: JSON.stringify({ prompt, messages: history }),
+            signal: abortController.signal,
+          });
+
+          if (res.status === 401 || res.status === 403) {
+            throw new Error(`Authentication failed (${res.status}). Check your API key.`);
+          }
+          if (!res.ok || !res.body) {
+            throw new Error(`Server error: ${res.status} ${res.statusText}`);
+          }
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+
+          const appendToken = (token) => {
+            fullReply += token;
+            aiMsgEl.textContent = fullReply;
+            chatEl.scrollTop = chatEl.scrollHeight;
+          };
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const events = buffer.split(/\r?\n\r?\n/);
+            buffer = events.pop() || "";
+
+            for (const event of events) {
+              if (processSSEEvent(event, appendToken)) {
+                reader.cancel();
+                break;
+              }
+            }
+          }
+
+          buffer += decoder.decode();
+          if (buffer.trim()) {
+            processSSEEvent(buffer, appendToken);
+          }
+
+          if (fullReply) {
+            history.push({ role: "assistant", content: fullReply });
+          }
+        } catch (err) {
+          if (err.name === "AbortError") {
+            finalStatus = "Stopped";
+            if (fullReply) {
+              history.push({ role: "assistant", content: fullReply });
+            }
+          } else {
+            finalStatus = "Error";
+            statusError = true;
+            aiMsgEl.classList.add("error");
+            aiMsgEl.textContent = fullReply
+              ? `${fullReply}\n\n[Error: ${err.message}]`
+              : `Error: ${err.message}`;
+          }
+        } finally {
+          aiMsgEl.classList.remove("streaming");
+          abortController = null;
+          setStreamingUI(false, finalStatus, statusError);
+        }
+      });
+    </script>
+  </body>
+  </html>
