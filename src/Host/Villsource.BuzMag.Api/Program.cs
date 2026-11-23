@@ -75,12 +75,16 @@ Microsoft.Extensions.DependencyInjection.MediatorDependencyInjectionExtensions.A
 
         typeof(Villsource.FSH.Modules.Organization.Contracts.OrganizationContractsMarker),
         typeof(Villsource.FSH.Modules.Organization.OrganizationModule),
+        typeof(Villsource.FSH.Modules.Employees.Contracts.EmployeesContractsMarker),
+        typeof(Villsource.FSH.Modules.Employees.EmployeesModule),
         typeof(Villsource.Modules.HumanResource.Contracts.HumanResourceContractsMarker),
         typeof(Villsource.Modules.HumanResource.HumanResourceModule),
         typeof(Villsource.Modules.Elsa.Contracts.ElsaContractsMarker),
         typeof(Villsource.Modules.Elsa.ElsaModule),
         typeof(Villsource.Modules.Oidc.Contracts.OidcContractsMarker),
         typeof(Villsource.Modules.Oidc.OidcModule),
+        typeof(Villsource.Modules.CoreAi.CoreAiModule),
+        typeof(Villsource.Modules.CoreAi.Contracts.CoreAiContractsMarker),
     ];
 });
 
@@ -98,9 +102,11 @@ var moduleAssemblies = new Assembly[]
     typeof(FSH.Modules.Notifications.NotificationsModule).Assembly,
     
     typeof(Villsource.FSH.Modules.Organization.OrganizationModule).Assembly,
+    typeof(Villsource.FSH.Modules.Employees.EmployeesModule).Assembly,
     typeof(Villsource.Modules.HumanResource.HumanResourceModule).Assembly,
     typeof(Villsource.Modules.Elsa.ElsaModule).Assembly,
     typeof(Villsource.Modules.Oidc.OidcModule).Assembly,
+    typeof(Villsource.Modules.CoreAi.CoreAiModule).Assembly,
 };
 
 builder.AddHeroPlatform(o =>

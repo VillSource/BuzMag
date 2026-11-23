@@ -12,6 +12,7 @@ using FSH.Framework.Shared.Multitenancy;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi;
+using Villsource.FSH.Modules.Employees.Workflows;
 using Villsource.FSH.Modules.Organization.Workflows;
 using Villsource.Modules.Elsa.Core;
 using Villsource.Modules.Elsa.Middleware;
@@ -64,6 +65,7 @@ public static class ElsaConfigExtension
             elsa.AddWorkflowsFrom<ElsaModule>();
             elsa.AddCoreWorkflowsModule();
             elsa.AddOrganizationWorkflowsModule();
+            elsa.AddEmployeesWorkflowsModule();
             elsa.UseLabels(labels => 
                 labels.UseEntityFrameworkCore(ef => 
                 {

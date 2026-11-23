@@ -7,6 +7,8 @@
     </PropertyGroup>
 
     <ItemGroup>
+      <ProjectReference Include="..\Employees\Villsource.FSH.Modules.Employees.Contracts\Villsource.FSH.Modules.Employees.Contracts.csproj" />
+      <ProjectReference Include="..\Employees\Villsource.FSH.Modules.Employees\Villsource.FSH.Modules.Employees.csproj" />
       <ProjectReference Include="..\Organization\Villsource.FSH.Modules.Organization.Contracts\Villsource.FSH.Modules.Organization.Contracts.csproj" />
       <ProjectReference Include="..\Organization\Villsource.FSH.Modules.Organization\Villsource.FSH.Modules.Organization.csproj" />
     </ItemGroup>
