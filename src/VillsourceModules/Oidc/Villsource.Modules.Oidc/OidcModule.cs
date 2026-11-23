@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -74,15 +75,20 @@ public sealed class OidcModule : IModule
             {
                 options.ForwardDefaultSelector = context =>
                 {
-                    var authHeader = context.Request.Headers.Authorization.FirstOrDefault();
+                    var authHeader = context.Request.Headers.Authorization.FirstOrDefault()?.Trim()
+                        ?? context.Request.Query.FirstOrDefault(q => q.Key == "access_token").Value.ToString().Trim();
 
-                    if (string.IsNullOrEmpty(authHeader) ||
-                        !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                    if (string.IsNullOrEmpty(authHeader))
                     {
-                        return JwtBearerDefaults.AuthenticationScheme;
+                        return IdentityConstants.ApplicationScheme;
+                    }
+                    
+                    if (authHeader.StartsWith("sk_", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return "api_key";
                     }
 
-                    var token = authHeader["Bearer ".Length..].Trim();
+                    var token = authHeader.Replace("Bearer ", string.Empty, StringComparison.Ordinal).Trim();
                     var handler = new JwtSecurityTokenHandler();
 
                     if (handler.CanReadToken(token))

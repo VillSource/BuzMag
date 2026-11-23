@@ -17,6 +17,7 @@ using Villsource.FSH.Modules.Employees.Features.v1.Contracts.Endpoints;
 using Villsource.FSH.Modules.Employees.Features.v1.Employees.Endpoints;
 using Villsource.FSH.Modules.Employees.Features.v1.Employments.Endpoints;
 using Villsource.FSH.Modules.Employees.Services;
+using Villsource.FSH.Modules.Organization.Contracts.Constants;
 using Villsource.FSH.Modules.Organization.Contracts.Services;
 
 namespace Villsource.FSH.Modules.Employees;
@@ -34,6 +35,8 @@ public sealed class EmployeesModule : IModule
         builder.Services.AddScoped<IEmployeeDirectoryService, EmployeeDirectoryService>();
         builder.Services.AddScoped<IPositionOccupancyProvider, PositionOccupancyProvider>();
         builder.Services.AddValidatorsFromAssembly(typeof(EmployeesModule).Assembly);
+        
+        DocumentTypeConstants.Register([new("CTR", "Contract", "Employee")]);
 
         builder.Services.AddHealthChecks().AddDbContextCheck<EmployeesDbContext>(
             name: "db:employees",
