@@ -1,13 +1,16 @@
 using FSH.Framework.Core.Exceptions;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
+using Villsource.FSH.Modules.Organization.Contracts.Services;
 using Villsource.FSH.Modules.Organization.Contracts.v1.Positions.Dtos;
 using Villsource.FSH.Modules.Organization.Contracts.v1.Positions.Queries;
 using Villsource.FSH.Modules.Organization.Data;
 
 namespace Villsource.FSH.Modules.Organization.Features.v1.Positions.Queries;
 
-public sealed class GetVacancyStatusQueryHandler(OrganizationDbContext dbContext)
+public sealed class GetVacancyStatusQueryHandler(
+    OrganizationDbContext dbContext,
+    IPositionOccupancyProvider? occupancyProvider = null)
     : IRequestHandler<GetVacancyStatusQuery, IReadOnlyList<PositionVacancyDto>>
 {
     public async ValueTask<IReadOnlyList<PositionVacancyDto>> Handle(
@@ -71,10 +74,15 @@ public sealed class GetVacancyStatusQueryHandler(OrganizationDbContext dbContext
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        // Note: FilledCount is currently 0 until integration with HR/Employee module is established.
+        IReadOnlyDictionary<string, int> occupancyCounts = occupancyProvider is not null && positions.Count > 0
+            ? await occupancyProvider
+                .GetActiveOccupancyCountsAsync(positions.Select(p => p.ReferenceId).ToArray(), cancellationToken: cancellationToken)
+                .ConfigureAwait(false)
+            : new Dictionary<string, int>(StringComparer.Ordinal);
+
         return positions.Select(p =>
         {
-            const int filledCount = 0;
+            var filledCount = occupancyCounts.TryGetValue(p.ReferenceId, out var count) ? count : 0;
             var vacancyCount = Math.Max(0, p.HeadcountCapacity - filledCount);
             return new PositionVacancyDto(
                 PositionRefId: p.ReferenceId,

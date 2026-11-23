@@ -109,6 +109,12 @@
     <Project Path="VillsourceModules/Elsa/Villsource.Modules.Elsa.Core/Villsource.Modules.Elsa.Core.csproj" />
     <Project Path="VillsourceModules/Elsa/Villsource.Modules.Elsa/Villsource.Modules.Elsa.csproj" />
   </Folder>
+  <Folder Name="/VillsourceModules/Employees/">
+    <Project Path="VillsourceModules/Employees/Villsource.FSH.Modules.Employees.Contracts/Villsource.FSH.Modules.Employees.Contracts.csproj" />
+    <Project Path="VillsourceModules/Employees/Villsource.FSH.Modules.Employees.Tests/Villsource.FSH.Modules.Employees.Tests.csproj" />
+    <Project Path="VillsourceModules/Employees/Villsource.FSH.Modules.Employees.Workflows/Villsource.FSH.Modules.Employees.Workflows.csproj" />
+    <Project Path="VillsourceModules/Employees/Villsource.FSH.Modules.Employees/Villsource.FSH.Modules.Employees.csproj" />
+  </Folder>
   <Folder Name="/VillsourceModules/HumanResource/">
     <Project Path="VillsourceModules/HumanResource/Villsource.Modules.HumanResource.Contracts/Villsource.Modules.HumanResource.Contracts.csproj" />
     <Project Path="VillsourceModules/HumanResource/Villsource.Modules.HumanResource.Workflow.Contract/Villsource.Modules.HumanResource.Workflow.Contract.csproj" />
