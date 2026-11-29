@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using FSH.Framework.Shared.Identity.Authorization;
 using FSH.Framework.Shared.Persistence;
 using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Villsource.FSH.Modules.Organization.Contracts.Authorization;
 using Villsource.FSH.Modules.Organization.Contracts.v1.Positions.Commands;
 using Villsource.FSH.Modules.Organization.Contracts.v1.Positions.Queries;
 
@@ -28,6 +30,7 @@ public static class PositionEndpoints
                 var result = await mediator.Send(request.ToQuery(), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Positions.View)
             .WithName("SearchPositions")
             .WithSummary("Search positions")
             .WithDescription(
@@ -43,6 +46,7 @@ public static class PositionEndpoints
                 var result = await mediator.Send(request.ToQuery(), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Positions.View)
             .WithName("GetPositionLookups")
             .WithSummary("List position lookups")
             .WithDescription(
@@ -59,6 +63,7 @@ public static class PositionEndpoints
                 var result = await mediator.Send(new GetPositionByRefIdQuery(refId), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Positions.View)
             .WithName("GetPosition")
             .WithSummary("Get position by reference ID")
             .Produces<PositionDetailResponse>(StatusCodes.Status200OK, "application/json")
@@ -74,6 +79,7 @@ public static class PositionEndpoints
                 var result = await mediator.Send(request.ToQuery(refId), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Positions.View)
             .WithName("GetPositionReportingChain")
             .WithSummary("Get upward reporting chain")
             .WithDescription(
@@ -90,6 +96,7 @@ public static class PositionEndpoints
                 var result = await mediator.Send(request.ToQuery(), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Positions.View)
             .WithName("GetPositionVacancyStatus")
             .WithSummary("Get position headcount and vacancy status")
             .WithDescription("Queries headcount capacity against vacancies across positions in a legal entity or organization unit.")
@@ -107,6 +114,7 @@ public static class PositionEndpoints
                 var result = await mediator.Send(request.ToQuery(refId), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Positions.View)
             .WithName("ResolveApprovalAuthority")
             .WithSummary("Resolve approval authority chain with delegations")
             .WithDescription("Resolves the ordered approval chain from a position, resolving active delegations and skip-level flags.")
@@ -124,6 +132,7 @@ public static class PositionEndpoints
                 var result = await mediator.Send(request.ToQuery(refId), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Positions.View)
             .WithName("GetPositionSubtree")
             .WithSummary("Get subordinate reporting subtree")
             .WithDescription(
@@ -140,6 +149,7 @@ public static class PositionEndpoints
                 var refId = await mediator.Send(request.ToCommand(), cancellationToken);
                 return Results.CreatedAtRoute("GetPosition", new { refId }, refId);
             })
+            .RequirePermission(OrganizationPermissions.Positions.Create)
             .WithName("CreatePosition")
             .WithSummary("Create a position")
             .Accepts<CreatePositionRequest>("application/json")
@@ -157,6 +167,7 @@ public static class PositionEndpoints
             {
                 return Results.Ok(await mediator.Send(request.ToCommand(refId), cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.Positions.Update)
             .WithName("UpdatePosition")
             .WithSummary("Update a position")
             .Accepts<UpdatePositionRequest>("application/json")
@@ -173,6 +184,7 @@ public static class PositionEndpoints
             {
                 return Results.Ok(await mediator.Send(new ActivatePositionCommand(refId), cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.Positions.Activate)
             .WithName("ActivatePosition")
             .WithSummary("Activate a position")
             .Produces<string>(StatusCodes.Status200OK, "application/json")
@@ -187,6 +199,7 @@ public static class PositionEndpoints
             {
                 return Results.Ok(await mediator.Send(new DeactivatePositionCommand(refId), cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.Positions.Activate)
             .WithName("DeactivatePosition")
             .WithSummary("Deactivate a position")
             .Produces<string>(StatusCodes.Status200OK, "application/json")
@@ -201,6 +214,7 @@ public static class PositionEndpoints
             {
                 return Results.Ok(await mediator.Send(new DeletePositionCommand(refId), cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.Positions.Delete)
             .WithName("DeletePosition")
             .WithSummary("Delete a position")
             .Produces<string>(StatusCodes.Status200OK, "application/json")

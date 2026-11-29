@@ -1,10 +1,12 @@
 ﻿using System.ComponentModel;
+using FSH.Framework.Shared.Identity.Authorization;
 using FSH.Framework.Shared.Persistence;
 using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Villsource.FSH.Modules.Organization.Contracts.Authorization;
 using Villsource.FSH.Modules.Organization.Contracts.v1.PositionDelegations.Commands;
 using Villsource.FSH.Modules.Organization.Contracts.v1.PositionDelegations.Queries;
 
@@ -28,6 +30,7 @@ public static class PositionDelegationEndpoints
                 var result = await mediator.Send(request.ToQuery(), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.PositionDelegations.View)
             .WithName("SearchPositionDelegations")
             .WithSummary("Search position delegations")
             .WithDescription("Searches and paginates temporary acting and approval authority delegations.")
@@ -41,6 +44,7 @@ public static class PositionDelegationEndpoints
                 var result = await mediator.Send(new GetDelegationTypesQuery(), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.PositionDelegations.View)
             .WithName("GetDelegationTypes")
             .WithSummary("List delegation types")
             .Produces<IReadOnlyList<DelegationTypeResponse>>(StatusCodes.Status200OK, "application/json");
@@ -53,6 +57,7 @@ public static class PositionDelegationEndpoints
                 var result = await mediator.Send(request.ToQuery(), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.PositionDelegations.View)
             .WithName("ResolveEffectiveDelegations")
             .WithSummary("Resolve effective delegations for a position")
             .WithDescription("Returns active acting/approval delegations effective at the given timestamp and document type.")
@@ -67,6 +72,7 @@ public static class PositionDelegationEndpoints
                 var result = await mediator.Send(new GetPositionDelegationByRefIdQuery(refId), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.PositionDelegations.View)
             .WithName("GetPositionDelegation")
             .WithSummary("Get position delegation by reference ID")
             .Produces<PositionDelegationDetailResponse>(StatusCodes.Status200OK, "application/json")
@@ -80,6 +86,7 @@ public static class PositionDelegationEndpoints
                 var refId = await mediator.Send(request.ToCommand(), cancellationToken);
                 return Results.CreatedAtRoute("GetPositionDelegation", new { refId }, refId);
             })
+            .RequirePermission(OrganizationPermissions.PositionDelegations.Create)
             .WithName("CreatePositionDelegation")
             .WithSummary("Create a position delegation")
             .Accepts<CreatePositionDelegationRequest>("application/json")
@@ -96,6 +103,7 @@ public static class PositionDelegationEndpoints
             {
                 return Results.Ok(await mediator.Send(request.ToCommand(refId), cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.PositionDelegations.Update)
             .WithName("UpdatePositionDelegation")
             .WithSummary("Update a position delegation")
             .Accepts<UpdatePositionDelegationRequest>("application/json")
@@ -113,6 +121,7 @@ public static class PositionDelegationEndpoints
                 var command = (request ?? new RevokePositionDelegationRequest()).ToCommand(refId);
                 return Results.Ok(await mediator.Send(command, cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.PositionDelegations.Revoke)
             .WithName("RevokePositionDelegation")
             .WithSummary("Revoke a position delegation")
             .Produces<string>(StatusCodes.Status200OK, "application/json")
@@ -126,6 +135,7 @@ public static class PositionDelegationEndpoints
             {
                 return Results.Ok(await mediator.Send(new DeletePositionDelegationCommand(refId), cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.PositionDelegations.Delete)
             .WithName("DeletePositionDelegation")
             .WithSummary("Delete a position delegation")
             .Produces<string>(StatusCodes.Status200OK, "application/json")

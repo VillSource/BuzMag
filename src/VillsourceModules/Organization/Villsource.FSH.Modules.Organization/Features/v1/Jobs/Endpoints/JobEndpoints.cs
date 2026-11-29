@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using FSH.Framework.Shared.Identity.Authorization;
 using FSH.Framework.Shared.Persistence;
 using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Villsource.FSH.Modules.Organization.Contracts.Authorization;
 using Villsource.FSH.Modules.Organization.Contracts.v1.Jobs.Commands;
 using Villsource.FSH.Modules.Organization.Contracts.v1.Jobs.Queries;
 
@@ -28,6 +30,7 @@ public static class JobEndpoints
                 var result = await mediator.Send(request.ToQuery(), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Jobs.View)
             .WithName("SearchJobs")
             .WithSummary("Search jobs")
             .WithDescription("Searches and paginates standardized job templates.")
@@ -42,6 +45,7 @@ public static class JobEndpoints
                 var result = await mediator.Send(request.ToQuery(), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Jobs.View)
             .WithName("GetJobLookups")
             .WithSummary("List job lookups")
             .WithDescription("Retrieves a lightweight list of jobs with default grade metadata for dropdown selectors.")
@@ -56,6 +60,7 @@ public static class JobEndpoints
                 var result = await mediator.Send(new GetJobByRefIdQuery(refId), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Jobs.View)
             .WithName("GetJob")
             .WithSummary("Get job by reference ID")
             .Produces<JobDetailResponse>(StatusCodes.Status200OK, "application/json")
@@ -69,6 +74,7 @@ public static class JobEndpoints
                 var refId = await mediator.Send(request.ToCommand(), cancellationToken);
                 return Results.CreatedAtRoute("GetJob", new { refId }, refId);
             })
+            .RequirePermission(OrganizationPermissions.Jobs.Create)
             .WithName("CreateJob")
             .WithSummary("Create a job")
             .Accepts<CreateJobRequest>("application/json")
@@ -85,6 +91,7 @@ public static class JobEndpoints
             {
                 return Results.Ok(await mediator.Send(request.ToCommand(refId), cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.Jobs.Update)
             .WithName("UpdateJob")
             .WithSummary("Update a job")
             .Accepts<UpdateJobRequest>("application/json")
@@ -100,6 +107,7 @@ public static class JobEndpoints
             {
                 return Results.Ok(await mediator.Send(new ActivateJobCommand(refId), cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.Jobs.Activate)
             .WithName("ActivateJob")
             .WithSummary("Activate a job")
             .Produces<string>(StatusCodes.Status200OK, "application/json")
@@ -113,6 +121,7 @@ public static class JobEndpoints
             {
                 return Results.Ok(await mediator.Send(new DeactivateJobCommand(refId), cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.Jobs.Activate)
             .WithName("DeactivateJob")
             .WithSummary("Deactivate a job")
             .Produces<string>(StatusCodes.Status200OK, "application/json")
@@ -126,6 +135,7 @@ public static class JobEndpoints
             {
                 return Results.Ok(await mediator.Send(new DeleteJobCommand(refId), cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.Jobs.Delete)
             .WithName("DeleteJob")
             .WithSummary("Delete a job")
             .Produces<string>(StatusCodes.Status200OK, "application/json")

@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using FSH.Framework.Shared.Identity.Authorization;
 using FSH.Framework.Shared.Persistence;
 using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Villsource.FSH.Modules.Organization.Contracts.Authorization;
 using Villsource.FSH.Modules.Organization.Contracts.v1.CostCenters.Commands;
 using Villsource.FSH.Modules.Organization.Contracts.v1.CostCenters.Queries;
 
@@ -29,6 +31,7 @@ public static class CostCenterEndpoints
                 var result = await mediator.Send(request: request.ToQuery(), cancellationToken: cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.CostCenters.View)
             .WithName("SearchCostCenters")
             .WithSummary("Search cost centers")
             .WithDescription(
@@ -45,6 +48,7 @@ public static class CostCenterEndpoints
                     cancellationToken: cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.CostCenters.View)
             .WithName("GetCostCenterFunctionTypes")
             .WithSummary("List accounting function types")
             .WithDescription(
@@ -62,6 +66,7 @@ public static class CostCenterEndpoints
                     cancellationToken: cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.CostCenters.View)
             .WithName("GetCostCenter")
             .WithSummary("Get cost center by reference ID")
             .WithDescription(
@@ -81,6 +86,7 @@ public static class CostCenterEndpoints
                     routeValues: new { refId },
                     value: refId);
             })
+            .RequirePermission(OrganizationPermissions.CostCenters.Create)
             .WithName("CreateCostCenter")
             .WithSummary("Create a cost center")
             .WithDescription("Creates a new cost center under a legal entity and returns its reference ID.")
@@ -101,6 +107,7 @@ public static class CostCenterEndpoints
                 var updatedRefId = await mediator.Send(request: command, cancellationToken: cancellationToken);
                 return Results.Ok(updatedRefId);
             })
+            .RequirePermission(OrganizationPermissions.CostCenters.Update)
             .WithName("UpdateCostCenter")
             .WithSummary("Update a cost center")
             .WithDescription("Updates master attributes, hierarchy, accounting function type, and validity window of an existing cost center.")
@@ -121,6 +128,7 @@ public static class CostCenterEndpoints
                     cancellationToken: cancellationToken);
                 return Results.Ok(activatedRefId);
             })
+            .RequirePermission(OrganizationPermissions.CostCenters.Activate)
             .WithName("ActivateCostCenter")
             .WithSummary("Activate a cost center")
             .WithDescription("Marks an inactive cost center as active if its parent cost center is active.")
@@ -139,6 +147,7 @@ public static class CostCenterEndpoints
                     cancellationToken: cancellationToken);
                 return Results.Ok(deactivatedRefId);
             })
+            .RequirePermission(OrganizationPermissions.CostCenters.Activate)
             .WithName("DeactivateCostCenter")
             .WithSummary("Deactivate a cost center")
             .WithDescription("Marks an active cost center as inactive if no active child cost centers exist.")
@@ -157,6 +166,7 @@ public static class CostCenterEndpoints
                     cancellationToken: cancellationToken);
                 return Results.Ok(blockedRefId);
             })
+            .RequirePermission(OrganizationPermissions.CostCenters.ManagePosting)
             .WithName("BlockCostCenterPosting")
             .WithSummary("Block cost center posting")
             .WithDescription("Locks new financial postings to the cost center while keeping it visible for reporting.")
@@ -174,6 +184,7 @@ public static class CostCenterEndpoints
                     cancellationToken: cancellationToken);
                 return Results.Ok(unblockedRefId);
             })
+            .RequirePermission(OrganizationPermissions.CostCenters.ManagePosting)
             .WithName("UnblockCostCenterPosting")
             .WithSummary("Unblock cost center posting")
             .WithDescription("Re-allows financial postings to a posting-blocked cost center.")
@@ -191,6 +202,7 @@ public static class CostCenterEndpoints
                     cancellationToken: cancellationToken);
                 return Results.Ok(deletedRefId);
             })
+            .RequirePermission(OrganizationPermissions.CostCenters.Delete)
             .WithName("DeleteCostCenter")
             .WithSummary("Delete a cost center")
             .WithDescription("Soft-deletes a cost center if no active child cost centers exist.")

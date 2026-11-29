@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using FSH.Framework.Shared.Identity.Authorization;
 using FSH.Framework.Shared.Persistence;
 using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Villsource.FSH.Modules.Organization.Contracts.Authorization;
 using Villsource.FSH.Modules.Organization.Contracts.v1.OrganizationUnitTypes.Commands;
 using Villsource.FSH.Modules.Organization.Contracts.v1.OrganizationUnitTypes.Queries;
 
@@ -28,6 +30,7 @@ public static class OrganizationUnitTypeEndpoints
                 var result = await mediator.Send(request.ToQuery(), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.UnitTypes.View)
             .WithName("SearchOrganizationUnitTypes")
             .WithSummary("Search organization unit types")
             .Produces<PagedResponse<OrganizationUnitTypeSummaryResponse>>(StatusCodes.Status200OK, "application/json")
@@ -41,6 +44,7 @@ public static class OrganizationUnitTypeEndpoints
                 var result = await mediator.Send(new GetOrganizationUnitTypeLookupsQuery(activeOnly), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.UnitTypes.View)
             .WithName("GetOrganizationUnitTypeLookups")
             .WithSummary("List organization unit type lookups")
             .Produces<IReadOnlyList<OrganizationUnitTypeLookupResponse>>(StatusCodes.Status200OK, "application/json");
@@ -53,6 +57,7 @@ public static class OrganizationUnitTypeEndpoints
                 var result = await mediator.Send(new GetOrganizationUnitTypeByRefIdQuery(refId), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.UnitTypes.View)
             .WithName("GetOrganizationUnitType")
             .WithSummary("Get organization unit type by reference ID")
             .Produces<OrganizationUnitTypeDetailResponse>(StatusCodes.Status200OK, "application/json")
@@ -66,6 +71,7 @@ public static class OrganizationUnitTypeEndpoints
                 var refId = await mediator.Send(request.ToCommand(), cancellationToken);
                 return Results.CreatedAtRoute("GetOrganizationUnitType", new { refId }, refId);
             })
+            .RequirePermission(OrganizationPermissions.UnitTypes.Create)
             .WithName("CreateOrganizationUnitType")
             .WithSummary("Create an organization unit type")
             .Accepts<CreateOrganizationUnitTypeRequest>("application/json")
@@ -82,6 +88,7 @@ public static class OrganizationUnitTypeEndpoints
                 var updatedRefId = await mediator.Send(request.ToCommand(refId), cancellationToken);
                 return Results.Ok(updatedRefId);
             })
+            .RequirePermission(OrganizationPermissions.UnitTypes.Update)
             .WithName("UpdateOrganizationUnitType")
             .WithSummary("Update an organization unit type")
             .Accepts<UpdateOrganizationUnitTypeRequest>("application/json")
@@ -98,6 +105,7 @@ public static class OrganizationUnitTypeEndpoints
                 await mediator.Send(new ActivateOrganizationUnitTypeCommand(refId), cancellationToken);
                 return Results.NoContent();
             })
+            .RequirePermission(OrganizationPermissions.UnitTypes.Activate)
             .WithName("ActivateOrganizationUnitType")
             .WithSummary("Activate an organization unit type")
             .Produces(StatusCodes.Status204NoContent)
@@ -111,6 +119,7 @@ public static class OrganizationUnitTypeEndpoints
                 await mediator.Send(new DeactivateOrganizationUnitTypeCommand(refId), cancellationToken);
                 return Results.NoContent();
             })
+            .RequirePermission(OrganizationPermissions.UnitTypes.Activate)
             .WithName("DeactivateOrganizationUnitType")
             .WithSummary("Deactivate an organization unit type")
             .Produces(StatusCodes.Status204NoContent)
@@ -124,6 +133,7 @@ public static class OrganizationUnitTypeEndpoints
                 await mediator.Send(new DeleteOrganizationUnitTypeCommand(refId), cancellationToken);
                 return Results.NoContent();
             })
+            .RequirePermission(OrganizationPermissions.UnitTypes.Delete)
             .WithName("DeleteOrganizationUnitType")
             .WithSummary("Delete an organization unit type")
             .Produces(StatusCodes.Status204NoContent)

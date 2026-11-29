@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using FSH.Framework.Shared.Identity.Authorization;
 using FSH.Framework.Shared.Persistence;
 using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Villsource.FSH.Modules.Organization.Contracts.Authorization;
 using Villsource.FSH.Modules.Organization.Contracts.v1.JobGrades.Commands;
 using Villsource.FSH.Modules.Organization.Contracts.v1.JobGrades.Queries;
 
@@ -28,6 +30,7 @@ public static class JobGradeEndpoints
                 var result = await mediator.Send(request.ToQuery(), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.JobGrades.View)
             .WithName("SearchJobGrades")
             .WithSummary("Search job grades")
             .WithDescription("Searches and paginates job grades ordered by authority rank.")
@@ -41,6 +44,7 @@ public static class JobGradeEndpoints
                 var result = await mediator.Send(new GetJobLevelCategoriesQuery(), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.JobGrades.View)
             .WithName("GetJobLevelCategories")
             .WithSummary("List job level categories")
             .Produces<IReadOnlyList<JobLevelCategoryResponse>>(StatusCodes.Status200OK, "application/json");
@@ -54,6 +58,7 @@ public static class JobGradeEndpoints
                 var result = await mediator.Send(new GetJobGradeLookupsQuery(activeOnly), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.JobGrades.View)
             .WithName("GetJobGradeLookups")
             .WithSummary("List job grade lookups")
             .WithDescription(
@@ -69,6 +74,7 @@ public static class JobGradeEndpoints
                 var result = await mediator.Send(new GetJobGradeByRefIdQuery(refId), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.JobGrades.View)
             .WithName("GetJobGrade")
             .WithSummary("Get job grade by reference ID")
             .WithDescription("Retrieves job grade details and authority rank.")
@@ -83,6 +89,7 @@ public static class JobGradeEndpoints
                 var refId = await mediator.Send(request.ToCommand(), cancellationToken);
                 return Results.CreatedAtRoute("GetJobGrade", new { refId }, refId);
             })
+            .RequirePermission(OrganizationPermissions.JobGrades.Create)
             .WithName("CreateJobGrade")
             .WithSummary("Create a job grade")
             .WithDescription("Creates a new job grade with seniority rank order.")
@@ -101,6 +108,7 @@ public static class JobGradeEndpoints
                 var updatedRefId = await mediator.Send(request.ToCommand(refId), cancellationToken);
                 return Results.Ok(updatedRefId);
             })
+            .RequirePermission(OrganizationPermissions.JobGrades.Update)
             .WithName("UpdateJobGrade")
             .WithSummary("Update a job grade")
             .WithDescription("Updates an existing job grade.")
@@ -118,6 +126,7 @@ public static class JobGradeEndpoints
             {
                 return Results.Ok(await mediator.Send(new ActivateJobGradeCommand(refId), cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.JobGrades.Activate)
             .WithName("ActivateJobGrade")
             .WithSummary("Activate a job grade")
             .Produces<string>(StatusCodes.Status200OK, "application/json")
@@ -132,6 +141,7 @@ public static class JobGradeEndpoints
             {
                 return Results.Ok(await mediator.Send(new DeactivateJobGradeCommand(refId), cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.JobGrades.Activate)
             .WithName("DeactivateJobGrade")
             .WithSummary("Deactivate a job grade")
             .Produces<string>(StatusCodes.Status200OK, "application/json")
@@ -146,6 +156,7 @@ public static class JobGradeEndpoints
             {
                 return Results.Ok(await mediator.Send(new DeleteJobGradeCommand(refId), cancellationToken));
             })
+            .RequirePermission(OrganizationPermissions.JobGrades.Delete)
             .WithName("DeleteJobGrade")
             .WithSummary("Delete a job grade")
             .WithDescription("Soft-deletes a job grade if no jobs or positions reference it.")

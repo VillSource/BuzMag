@@ -1,10 +1,12 @@
 ﻿using System.ComponentModel;
+using FSH.Framework.Shared.Identity.Authorization;
 using FSH.Framework.Shared.Persistence;
 using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Villsource.FSH.Modules.Organization.Contracts.Authorization;
 using Villsource.FSH.Modules.Organization.Contracts.v1.LegalEntities.Commands;
 using Villsource.FSH.Modules.Organization.Contracts.v1.LegalEntities.Queries;
 
@@ -29,6 +31,7 @@ public static class LegalEntityEndpoints
                 var result = await mediator.Send(request: request.ToQuery(), cancellationToken: cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.LegalEntities.View)
             .WithName("SearchLegalEntities")
             .WithSummary("Search legal entities")
             .WithDescription(
@@ -47,6 +50,7 @@ public static class LegalEntityEndpoints
                     cancellationToken: cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.LegalEntities.View)
             .WithName("GetLegalEntity")
             .WithSummary("Get legal entity by reference ID")
             .WithDescription(
@@ -66,6 +70,7 @@ public static class LegalEntityEndpoints
                     routeValues: new { refId },
                     value: refId);
             })
+            .RequirePermission(OrganizationPermissions.LegalEntities.Create)
             .WithName("CreateLegalEntity")
             .WithSummary("Create a legal entity")
             .WithDescription(
@@ -85,6 +90,7 @@ public static class LegalEntityEndpoints
                 var updatedRefId = await mediator.Send(request: command, cancellationToken: cancellationToken);
                 return Results.Ok(updatedRefId);
             })
+            .RequirePermission(OrganizationPermissions.LegalEntities.Update)
             .WithName("UpdateLegalEntity")
             .WithSummary("Update a legal entity")
             .WithDescription("Updates core legal registration and tax details of an existing legal entity.")
@@ -104,6 +110,7 @@ public static class LegalEntityEndpoints
                 var updatedRefId = await mediator.Send(request: command, cancellationToken: cancellationToken);
                 return Results.Ok(updatedRefId);
             })
+            .RequirePermission(OrganizationPermissions.LegalEntities.Update)
             .WithName("UpdateLegalEntityProfile")
             .WithSummary("Update legal entity profile")
             .WithDescription("Updates branding and contact profile metadata for an existing legal entity.")
@@ -123,6 +130,7 @@ public static class LegalEntityEndpoints
                     cancellationToken: cancellationToken);
                 return Results.Ok(deletedRefId);
             })
+            .RequirePermission(OrganizationPermissions.LegalEntities.Delete)
             .WithName("DeleteLegalEntity")
             .WithSummary("Delete a legal entity")
             .WithDescription("Soft-deletes a legal entity and all of its associated tax branches.")
@@ -141,6 +149,7 @@ public static class LegalEntityEndpoints
                 var branchRefId = await mediator.Send(request: command, cancellationToken: cancellationToken);
                 return Results.Ok(branchRefId);
             })
+            .RequirePermission(OrganizationPermissions.LegalEntities.ManageBranches)
             .WithName("AddTaxBranch")
             .WithSummary("Add a tax branch")
             .WithDescription(
@@ -163,6 +172,7 @@ public static class LegalEntityEndpoints
                 var updatedBranchRefId = await mediator.Send(request: command, cancellationToken: cancellationToken);
                 return Results.Ok(updatedBranchRefId);
             })
+            .RequirePermission(OrganizationPermissions.LegalEntities.ManageBranches)
             .WithName("UpdateTaxBranch")
             .WithSummary("Update a tax branch")
             .WithDescription("Updates registration details and address of an existing tax branch.")
@@ -184,6 +194,7 @@ public static class LegalEntityEndpoints
                     cancellationToken: cancellationToken);
                 return Results.Ok(activatedRefId);
             })
+            .RequirePermission(OrganizationPermissions.LegalEntities.ManageBranches)
             .WithName("ActivateTaxBranch")
             .WithSummary("Activate a tax branch")
             .WithDescription("Re-activates a closed tax branch.")
@@ -209,6 +220,7 @@ public static class LegalEntityEndpoints
                     cancellationToken: cancellationToken);
                 return Results.Ok(closedRefId);
             })
+            .RequirePermission(OrganizationPermissions.LegalEntities.ManageBranches)
             .WithName("CloseTaxBranch")
             .WithSummary("Close a tax branch")
             .WithDescription("Closes an active tax branch with an optional effective closure date.")
@@ -229,6 +241,7 @@ public static class LegalEntityEndpoints
                     cancellationToken: cancellationToken);
                 return Results.Ok(removedRefId);
             })
+            .RequirePermission(OrganizationPermissions.LegalEntities.ManageBranches)
             .WithName("RemoveTaxBranch")
             .WithSummary("Remove a tax branch")
             .WithDescription("Soft-deletes a tax branch from a legal entity.")

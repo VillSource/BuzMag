@@ -1,8 +1,10 @@
+using FSH.Framework.Shared.Identity.Authorization;
 using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Villsource.FSH.Modules.Organization.Contracts.Authorization;
 
 namespace Villsource.FSH.Modules.Organization.Features.v1.DocumentTypes.Endpoints;
 
@@ -24,6 +26,7 @@ public static class DocumentTypeEndpoints
                 var result = await mediator.Send(request.ToQuery(), cancellationToken);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.DocumentTypes.View)
             .WithName("GetDocumentTypes")
             .WithSummary("List registered document types")
             .WithDescription("Retrieves read-only system document types registered by modules for position delegation scoping.")
