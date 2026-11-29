@@ -1,10 +1,12 @@
-﻿using System.ComponentModel;
+﻿using FSH.Framework.Shared.Identity.Authorization;
+using System.ComponentModel;
 using FSH.Framework.Shared.Persistence;
 using Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using Villsource.FSH.Modules.Organization.Contracts.Authorization;
 using Villsource.FSH.Modules.Organization.Contracts.v1.OrganizationUnits.Commands;
 using Villsource.FSH.Modules.Organization.Contracts.v1.OrganizationUnits.Queries;
 
@@ -28,11 +30,12 @@ public static class OrganizationUnitEndpoints
                 var result = await mediator.Send(request: request.ToQuery(), cancellationToken: cancellationToken).ConfigureAwait(false);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Units.View)
             .WithName("SearchOrganizationUnits")
             .WithSummary("Search organization units")
             .WithDescription("Searches and paginates organization units with optional hierarchy, legal entity, manager position, and vacancy filters.")
-            .Produces<PagedResponse<OrganizationUnitSummaryResponse>>(StatusCodes.Status200OK, "application/json")
-            .ProducesValidationProblem(StatusCodes.Status400BadRequest);
+            .Produces<PagedResponse<OrganizationUnitSummaryResponse>>()
+            .ProducesValidationProblem();
 
         group.MapGet("/tree", async (
                 [AsParameters] GetOrganizationTreeRequest request,
@@ -44,11 +47,12 @@ public static class OrganizationUnitEndpoints
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Units.View)
             .WithName("GetOrganizationTree")
             .WithSummary("Get organization tree")
             .WithDescription("Retrieves the hierarchical tree of organization units for a legal entity with optional depth filtering.")
-            .Produces<IReadOnlyList<OrganizationTreeNodeResponse>>(StatusCodes.Status200OK, "application/json")
-            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+            .Produces<IReadOnlyList<OrganizationTreeNodeResponse>>()
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapGet("/{refId}", async (
@@ -61,6 +65,7 @@ public static class OrganizationUnitEndpoints
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Units.View)
             .WithName("GetOrganizationUnit")
             .WithSummary("Get organization unit by reference ID")
             .WithDescription("Retrieves detailed organization unit information including its designated manager position, parent, and active child units.")
@@ -77,6 +82,7 @@ public static class OrganizationUnitEndpoints
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 return Results.Ok(result.ToResponse());
             })
+            .RequirePermission(OrganizationPermissions.Units.View)
             .WithName("GetOrganizationUnitLeadershipChain")
             .WithSummary("Get bottom-up leadership position chain")
             .WithDescription("Returns ordered manager positions from the target organization unit up to the root unit so downstream approval/HR resolvers can handle vacant manager positions and skip-level escalation.")
@@ -94,6 +100,7 @@ public static class OrganizationUnitEndpoints
                     routeValues: new { refId },
                     value: refId);
             })
+            .RequirePermission(OrganizationPermissions.Units.Create)
             .WithName("CreateOrganizationUnit")
             .WithSummary("Create an organization unit")
             .WithDescription("Creates a new organization unit (root or under an existing parent unit) and optionally assigns a manager position.")
@@ -112,6 +119,7 @@ public static class OrganizationUnitEndpoints
                 var updatedRefId = await mediator.Send(request: command, cancellationToken: cancellationToken).ConfigureAwait(false);
                 return Results.Ok(updatedRefId);
             })
+            .RequirePermission(OrganizationPermissions.Units.Update)
             .WithName("UpdateOrganizationUnit")
             .WithSummary("Update an organization unit")
             .WithDescription("Updates core metadata of an existing organization unit.")
@@ -130,6 +138,7 @@ public static class OrganizationUnitEndpoints
                 var updatedRefId = await mediator.Send(request: command, cancellationToken: cancellationToken).ConfigureAwait(false);
                 return Results.Ok(updatedRefId);
             })
+            .RequirePermission(OrganizationPermissions.Units.AssignPosition)
             .WithName("AssignOrganizationUnitManagerPosition")
             .WithSummary("Assign or clear manager position of an organization unit")
             .WithDescription("Designates an active position as manager of the organization unit (or clears it when managerRefId is null).")
@@ -148,6 +157,7 @@ public static class OrganizationUnitEndpoints
                 var movedRefId = await mediator.Send(request: command, cancellationToken: cancellationToken).ConfigureAwait(false);
                 return Results.Ok(movedRefId);
             })
+            .RequirePermission(OrganizationPermissions.Units.Move)
             .WithName("MoveOrganizationUnit")
             .WithSummary("Move an organization unit")
             .WithDescription("Reparents an organization unit to a new parent (or promotes to root when parentRefId is null) and recalculates descendant hierarchy paths.")
@@ -166,6 +176,7 @@ public static class OrganizationUnitEndpoints
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 return Results.Ok(activatedRefId);
             })
+            .RequirePermission(OrganizationPermissions.Units.Activate)
             .WithName("ActivateOrganizationUnit")
             .WithSummary("Activate an organization unit")
             .WithDescription("Marks an organization unit as active.")
@@ -182,6 +193,7 @@ public static class OrganizationUnitEndpoints
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 return Results.Ok(deactivatedRefId);
             })
+            .RequirePermission(OrganizationPermissions.Units.Activate)
             .WithName("DeactivateOrganizationUnit")
             .WithSummary("Deactivate an organization unit")
             .WithDescription("Marks an organization unit as inactive.")
@@ -198,6 +210,7 @@ public static class OrganizationUnitEndpoints
                     cancellationToken: cancellationToken).ConfigureAwait(false);
                 return Results.Ok(deletedRefId);
             })
+            .RequirePermission(OrganizationPermissions.Units.Delete)
             .WithName("DeleteOrganizationUnit")
             .WithSummary("Delete an organization unit")
             .WithDescription("Soft-deletes an organization unit if it has no active child units.")

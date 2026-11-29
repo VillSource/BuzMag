@@ -7,7 +7,7 @@ using Villsource.FSH.Modules.Organization.Contracts.v1.OrganizationUnits.Queries
 using Villsource.FSH.Modules.Organization.Data;
 using Villsource.FSH.Modules.Organization.Features.v1.OrganizationUnits.Specifications;
 
-namespace Villsource.FSH.Modules.Organization.Features.v1.OrganizationUnits;
+namespace Villsource.FSH.Modules.Organization.Features.v1.OrganizationUnits.Queries;
 
 public sealed class GetOrganizationUnitByRefIdQueryHandler(OrganizationDbContext dbContext)
     : IRequestHandler<GetOrganizationUnitByRefIdQuery, OrganizationUnitDetailDto>

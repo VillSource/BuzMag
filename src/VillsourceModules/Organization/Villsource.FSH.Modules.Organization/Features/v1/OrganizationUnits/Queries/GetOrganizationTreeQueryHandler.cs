@@ -16,21 +16,24 @@ public sealed class GetOrganizationTreeQueryHandler(OrganizationDbContext dbCont
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var legalEntity = await dbContext.LegalEntities
-                              .AsNoTracking()
-                              .Where(le => le.ReferenceId == request.LegalEntityRefId)
-                              .Select(le => new { le.Id })
-                              .FirstOrDefaultAsync(cancellationToken)
-                              .ConfigureAwait(false)
-                          ?? throw new NotFoundException($"Legal entity '{request.LegalEntityRefId}' was not found.");
-
-        var query = dbContext.OrganizationUnits
-            .AsNoTracking()
-            .Where(ou => ou.LegalEntityId == legalEntity.Id && !ou.IsDeleted);
+        var query = dbContext.OrganizationUnits.AsNoTracking();
 
         if (request.ActiveOnly)
         {
             query = query.Where(ou => ou.IsActive);
+        }
+
+        if (request.LegalEntityRefId != null)
+        {
+            var legalEntity = await dbContext.LegalEntities
+                                  .AsNoTracking()
+                                  .Where(le => le.ReferenceId == request.LegalEntityRefId)
+                                  .Select(le => new { le.Id })
+                                  .FirstOrDefaultAsync(cancellationToken)
+                                  .ConfigureAwait(false)
+                              ?? throw new NotFoundException(
+                                  $"Legal entity '{request.LegalEntityRefId}' was not found.");
+            query = query.Where(ou => ou.LegalEntityId == legalEntity.Id);
         }
 
         var units = await query
@@ -50,9 +53,13 @@ public sealed class GetOrganizationTreeQueryHandler(OrganizationDbContext dbCont
                 ou.IsActive,
                 ou.ParentId,
                 DefaultCostCenterRefId = ou.DefaultCostCenter != null ? ou.DefaultCostCenter.ReferenceId : null,
-                ManagerPositionRefId = ou.ManagerPosition != null && !ou.ManagerPosition.IsDeleted ? ou.ManagerPosition.ReferenceId : null,
-                ManagerPositionCode = ou.ManagerPosition != null && !ou.ManagerPosition.IsDeleted ? ou.ManagerPosition.Code : null,
-                ManagerPositionTitle = ou.ManagerPosition != null && !ou.ManagerPosition.IsDeleted ? ou.ManagerPosition.Title : null
+                ManagerPositionRefId =
+                    ou.ManagerPosition != null && !ou.ManagerPosition.IsDeleted ? ou.ManagerPosition.ReferenceId : null,
+                ManagerPositionCode =
+                    ou.ManagerPosition != null && !ou.ManagerPosition.IsDeleted ? ou.ManagerPosition.Code : null,
+                ManagerPositionTitle = ou.ManagerPosition != null && !ou.ManagerPosition.IsDeleted
+                    ? ou.ManagerPosition.Title
+                    : null
             })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);

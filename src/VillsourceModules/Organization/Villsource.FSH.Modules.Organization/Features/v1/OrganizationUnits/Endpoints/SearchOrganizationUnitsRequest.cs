@@ -11,11 +11,11 @@ internal sealed record SearchOrganizationUnitsRequest
     public string? ManagerRefId { get; set; }
     public string? TypeRefId { get; set; }
     public bool? IsActive { get; set; }
-    public bool RootOnly { get; set; }
-    public bool VacantManagerOnly { get; set; }
+    public bool? RootOnly { get; set; }
+    public bool? VacantManagerOnly { get; set; }
 }
 
 internal sealed record GetOrganizationTreeRequest(
-    string LegalEntityRefId,
+    string? LegalEntityRefId,
     int? MaxDepth = null,
     bool? ActiveOnly = null);

@@ -8,7 +8,7 @@ public sealed class GetOrganizationTreeQueryValidator : AbstractValidator<GetOrg
 {
     public GetOrganizationTreeQueryValidator()
     {
-        RuleFor(x => x.LegalEntityRefId).NotEmpty().MaximumLength(VillsourceId.KeySizes);
+        RuleFor(x => x.LegalEntityRefId).MaximumLength(VillsourceId.KeySizes);
         RuleFor(x => x.MaxDepth).GreaterThanOrEqualTo(0).When(x => x.MaxDepth.HasValue);
     }
 }

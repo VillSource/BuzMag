@@ -16,6 +16,8 @@ public static class OrganizationPermissions
         public const string Update = $"Permissions.{Resource}.Update";
         public const string Delete = $"Permissions.{Resource}.Delete";
         public const string Move = $"Permissions.{Resource}.Move";
+        public const string AssignPosition = $"Permissions.{Resource}.AssignPosition";
+        public const string Activate = $"Permissions.{Resource}.Activate";
     }
     
     public static class  Charts
@@ -58,6 +60,8 @@ public static class OrganizationPermissions
         new("Update Organization Unit", ActionConstants.Update, Units.Resource, IsBasic: false),
         new("Delete Organization Unit", ActionConstants.Delete, Units.Resource, IsBasic: false),
         new("Move Organization Unit", "Move", Units.Resource, IsBasic: false),
+        new("Assign Position to Organization Unit", "AssignPosition", Units.Resource, IsBasic: false),
+        new("Activate Organization Unit", "Activate", Units.Resource, IsBasic: false),
         
         new("View Organization Charts", ActionConstants.View, Charts.Resource, IsBasic: true),
         new("Create Organization Charts", ActionConstants.Create, Charts.Resource, IsBasic: false),

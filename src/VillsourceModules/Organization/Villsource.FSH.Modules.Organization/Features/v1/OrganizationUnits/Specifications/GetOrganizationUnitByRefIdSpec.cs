@@ -13,7 +13,7 @@ public sealed class GetOrganizationUnitByRefIdSpec : Specification<OrganizationU
         Include(e => e.DefaultCostCenter!);
         Include(e => e.Parent!);
         Include(e => e.ManagerPosition!);
-        Include("Children.OrganizationUnitType");
+        Include(string.Join(".",nameof(OrganizationUnit.Children), nameof(OrganizationUnit.OrganizationUnitType)));
         Include(e => e.Children.Where(c => !c.IsDeleted));
         Include(c => c.ManagerPosition!);
     }
