@@ -15,10 +15,12 @@ using Villsource.FSH.Modules.Organization.Contracts.Services;
 using Villsource.FSH.Modules.Organization.Data;
 using Villsource.FSH.Modules.Organization.Features.v1.CostCenters.Endpoints;
 using Villsource.FSH.Modules.Organization.Features.v1.DocumentTypes.Endpoints;
+using Villsource.FSH.Modules.Organization.Features.v1.EnumOptions.Endpoints;
 using Villsource.FSH.Modules.Organization.Features.v1.JobFamilies.Endpoints;
 using Villsource.FSH.Modules.Organization.Features.v1.JobGrades.Endpoints;
 using Villsource.FSH.Modules.Organization.Features.v1.Jobs.Endpoints;
 using Villsource.FSH.Modules.Organization.Features.v1.LegalEntities.Endpoints;
+using Villsource.FSH.Modules.Organization.Features.v1.LookupOptions.Endpoints;
 using Villsource.FSH.Modules.Organization.Features.v1.OrganizationUnits.Endpoints;
 using Villsource.FSH.Modules.Organization.Features.v1.OrganizationUnitTypes.Endpoints;
 using Villsource.FSH.Modules.Organization.Features.v1.PositionDelegations.Endpoints;
@@ -69,5 +71,7 @@ public sealed class OrganizationModule : IModule
         group.MapPositionDelegationEndpoints();
         group.MapDocumentTypeEndpoints();
         group.MapPositionEndpoints();
+        group.MapOrganizationEnumOptionEndpoints();
+        group.MapOrganizationLookupOptionEndpoints();
     }
 }
