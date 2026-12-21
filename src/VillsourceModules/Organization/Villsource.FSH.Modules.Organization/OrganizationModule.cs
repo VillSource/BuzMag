@@ -71,6 +71,7 @@ public sealed class OrganizationModule : IModule
         group.MapPositionDelegationEndpoints();
         group.MapDocumentTypeEndpoints();
         group.MapPositionEndpoints();
+        
         group.MapOrganizationEnumOptionEndpoints();
         group.MapOrganizationLookupOptionEndpoints();
     }

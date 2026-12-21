@@ -13,7 +13,7 @@ public static class DocumentTypeEndpoints
     public static IEndpointRouteBuilder MapDocumentTypeEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/document-types")
-            .WithTags("Document Types")
+            // .WithTags("Document Types")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);

@@ -17,7 +17,7 @@ public static class JobFamilyEndpoints
     public static IEndpointRouteBuilder MapJobFamilyEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/job-families")
-            .WithTags("Job Families")
+            // .WithTags("Job Families")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);

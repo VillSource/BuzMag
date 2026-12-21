@@ -14,6 +14,7 @@
       <ProjectReference Include="..\..\Employees\Villsource.FSH.Modules.Employees.Workflows\Villsource.FSH.Modules.Employees.Workflows.csproj" />
       <ProjectReference Include="..\..\HumanResource\Villsource.Modules.HumanResource.Workflow\Villsource.Modules.HumanResource.Workflow.csproj" />
       <ProjectReference Include="..\..\Organization\Villsource.FSH.Modules.Organization.Workflows\Villsource.FSH.Modules.Organization.Workflows.csproj" />
+      <ProjectReference Include="..\..\People\Villsource.FSH.Modules.People.Workflows\Villsource.FSH.Modules.People.Workflows.csproj" />
       <ProjectReference Include="..\Villsource.Modules.Elsa.Contracts\Villsource.Modules.Elsa.Contracts.csproj" />
     </ItemGroup>
 

@@ -17,7 +17,7 @@ public static class JobGradeEndpoints
     public static IEndpointRouteBuilder MapJobGradeEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/job-grades")
-            .WithTags("Job Grades")
+            // .WithTags("Job Grades")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);

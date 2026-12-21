@@ -17,7 +17,7 @@ public static class PositionDelegationEndpoints
     public static IEndpointRouteBuilder MapPositionDelegationEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/position-delegations")
-            .WithTags("Position Delegations")
+            // .WithTags("Position Delegations")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);

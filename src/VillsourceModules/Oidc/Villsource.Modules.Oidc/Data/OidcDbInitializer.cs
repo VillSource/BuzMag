@@ -47,8 +47,14 @@ public sealed partial class OidcDbInitializer(
                     new Uri($"http://127.0.0.1:5173/"),
                     new Uri($"http://localhost:5173/"),
                     
+                    new Uri($"http://127.0.0.1:3000/"),
+                    new Uri($"http://localhost:3000/"),
+                    
                     new Uri($"http://127.0.0.1:5174/"),
                     new Uri($"http://localhost:5174/"),
+                    
+                    new Uri($"https://127.0.0.1:3001/"),
+                    new Uri($"https://localhost:3001/"),
                     
                     new Uri($"https://127.0.0.1:5173/"),
                     new Uri($"https://localhost:5173/"),

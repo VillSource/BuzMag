@@ -17,7 +17,7 @@ public static class LegalEntityEndpoints
     public static IEndpointRouteBuilder MapLegalEntityEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/legal-entities")
-            .WithTags("Legal Entities")
+            // .WithTags("Legal Entities")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);

@@ -132,6 +132,12 @@
     <Project Path="VillsourceModules/Organization/Villsource.FSH.Modules.Organization.Workflows/Villsource.FSH.Modules.Organization.Workflows.csproj" />
     <Project Path="VillsourceModules/Organization/Villsource.FSH.Modules.Organization/Villsource.FSH.Modules.Organization.csproj" />
   </Folder>
+  <Folder Name="/VillsourceModules/People/">
+    <Project Path="VillsourceModules/People/Villsource.FSH.Modules.People.Contracts/Villsource.FSH.Modules.People.Contracts.csproj" />
+    <Project Path="VillsourceModules/People/Villsource.FSH.Modules.People.Tests/Villsource.FSH.Modules.People.Tests.csproj" />
+    <Project Path="VillsourceModules/People/Villsource.FSH.Modules.People.Workflows/Villsource.FSH.Modules.People.Workflows.csproj" />
+    <Project Path="VillsourceModules/People/Villsource.FSH.Modules.People/Villsource.FSH.Modules.People.csproj" />
+  </Folder>
   <Folder Name="/VillsourceModules/Templates/">
     <File Path="VillsourceModules/Templates/.template.config/template.json" />
     <Project Path="VillsourceModules/Templates/Villsource.Modules.BuzMagTemplate.Contracts/Villsource.Modules.BuzMagTemplate.Contracts.csproj" />

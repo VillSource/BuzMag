@@ -17,7 +17,7 @@ public static class OrganizationUnitEndpoints
     public static IEndpointRouteBuilder MapOrganizationUnitEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/organization-units")
-            .WithTags("Organization Units")
+            // .WithTags("Organization Units")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);

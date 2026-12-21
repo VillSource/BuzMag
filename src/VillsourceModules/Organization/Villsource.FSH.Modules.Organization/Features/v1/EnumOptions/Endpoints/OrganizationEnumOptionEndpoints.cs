@@ -13,7 +13,6 @@ public static class OrganizationEnumOptionEndpoints
     public static IEndpointRouteBuilder MapOrganizationEnumOptionEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/enum")
-            .WithTags(ApiTags.EnumOption)
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
@@ -30,7 +29,7 @@ public static class OrganizationEnumOptionEndpoints
                 return Results.Ok(result);
             })
             .WithName("EnumCostCenterFunctionTypes")
-            .WithSummary("List cost center function type enum options")
+            .WithSummary("Enum CCFT")
             .WithDescription("Retrieves unified option items for CostCenterFunctionType enum values.")
             .Produces<IReadOnlyList<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
@@ -47,7 +46,7 @@ public static class OrganizationEnumOptionEndpoints
                 return Results.Ok(result);
             })
             .WithName("EnumDocumentTypes")
-            .WithSummary("List document type constant options")
+            .WithSummary("Enum doc types")
             .WithDescription("Retrieves unified option items for registered DocumentTypeConstants entries.")
             .Produces<IReadOnlyList<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
@@ -64,7 +63,7 @@ public static class OrganizationEnumOptionEndpoints
                 return Results.Ok(result);
             })
             .WithName("EnumJobLevelCategories")
-            .WithSummary("List job level category enum options")
+            .WithSummary("Enum job level categories")
             .WithDescription("Retrieves unified option items for JobLevelCategory enum values ordered by sort order.")
             .Produces<IReadOnlyList<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);

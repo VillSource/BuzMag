@@ -17,7 +17,7 @@ public static class PositionEndpoints
     public static IEndpointRouteBuilder MapPositionEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/positions")
-            .WithTags("Positions")
+            // .WithTags("Positions")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);

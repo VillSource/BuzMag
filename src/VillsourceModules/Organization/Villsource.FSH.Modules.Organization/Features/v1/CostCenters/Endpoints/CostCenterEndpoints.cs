@@ -17,7 +17,7 @@ public static class CostCenterEndpoints
     public static IEndpointRouteBuilder MapCostCenterEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/cost-centers")
-            .WithTags("Cost Centers")
+            // .WithTags("Cost Centers")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);

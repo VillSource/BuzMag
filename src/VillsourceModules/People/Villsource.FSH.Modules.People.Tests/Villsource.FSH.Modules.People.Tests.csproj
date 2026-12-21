@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>Villsource.FSH.Modules.People.Tests</RootNamespace>
+        <AssemblyName>Villsource.FSH.Modules.People.Tests</AssemblyName>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+        <NoWarn>$(NoWarn);CA1515;CA1861;CA1707;CA1308;S2376;S4581</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="AutoFixture" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="NSubstitute" />
+        <PackageReference Include="Shouldly" />
+        <PackageReference Include="xunit" />
+        <PackageReference Include="xunit.runner.visualstudio" />
+        <PackageReference Include="coverlet.collector" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+        <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Elsa\Villsource.Modules.Elsa.Core\Villsource.Modules.Elsa.Core.csproj" />
+        <ProjectReference Include="..\..\Organization\Villsource.FSH.Modules.Organization\Villsource.FSH.Modules.Organization.csproj" />
+        <ProjectReference Include="..\..\Organization\Villsource.FSH.Modules.Organization.Contracts\Villsource.FSH.Modules.Organization.Contracts.csproj" />
+        <ProjectReference Include="..\Villsource.FSH.Modules.People\Villsource.FSH.Modules.People.csproj" />
+        <ProjectReference Include="..\Villsource.FSH.Modules.People.Contracts\Villsource.FSH.Modules.People.Contracts.csproj" />
+        <ProjectReference Include="..\Villsource.FSH.Modules.People.Workflows\Villsource.FSH.Modules.People.Workflows.csproj" />
+    </ItemGroup>
+
+</Project>

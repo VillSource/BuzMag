@@ -75,7 +75,8 @@ public static class OpenIddictConfig
             })
             .AddServer(options =>
             {
-                options.SetIssuer(issuerUri)
+                options
+                    //.SetIssuer(issuerUri)
                     .SetAuthorizationEndpointUris("/connect/authorize")
                     .SetTokenEndpointUris("/connect/token")
                     .SetUserInfoEndpointUris("/connect/userinfo")

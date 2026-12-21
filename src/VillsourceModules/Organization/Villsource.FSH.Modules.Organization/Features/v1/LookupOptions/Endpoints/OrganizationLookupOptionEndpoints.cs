@@ -13,7 +13,7 @@ public static class OrganizationLookupOptionEndpoints
     public static IEndpointRouteBuilder MapOrganizationLookupOptionEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/lookup")
-            .WithTags(ApiTags.LookupOption)
+            // .WithTags(ApiTags.LookupOption)
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
@@ -27,7 +27,7 @@ public static class OrganizationLookupOptionEndpoints
                 return Results.Ok(result);
             })
             .WithName("LookupOrgUnitTypes")
-            .WithSummary("List paginated organization unit type options")
+            .WithSummary("Lookup OU type")
             .WithDescription("Retrieves paginated unified option items for organization unit types with optional keyword search.")
             .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
@@ -41,7 +41,7 @@ public static class OrganizationLookupOptionEndpoints
                 return Results.Ok(result);
             })
             .WithName("LookupJobGrades")
-            .WithSummary("List paginated job grade options")
+            .WithSummary("Lookup Job Grades")
             .WithDescription("Retrieves paginated unified option items for job grades with optional keyword search.")
             .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
@@ -55,7 +55,7 @@ public static class OrganizationLookupOptionEndpoints
                 return Results.Ok(result);
             })
             .WithName("LookupJobFamilies")
-            .WithSummary("List paginated job family options")
+            .WithSummary("Lookup Job Families")
             .WithDescription("Retrieves paginated unified option items for job families with optional keyword search.")
             .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
@@ -69,7 +69,7 @@ public static class OrganizationLookupOptionEndpoints
                 return Results.Ok(result);
             })
             .WithName("LookupDocumentTypes")
-            .WithSummary("List paginated document type options")
+            .WithSummary("Lookup Document Types")
             .WithDescription("Retrieves paginated unified option items for document types with optional keyword search.")
             .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
@@ -83,7 +83,7 @@ public static class OrganizationLookupOptionEndpoints
                 return Results.Ok(result);
             })
             .WithName("LookupPositions")
-            .WithSummary("List paginated position options")
+            .WithSummary("Lookup Positions")
             .WithDescription("Retrieves paginated unified option items for positions with optional organization unit filter and keyword search.")
             .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
@@ -97,7 +97,7 @@ public static class OrganizationLookupOptionEndpoints
                 return Results.Ok(result);
             })
             .WithName("LookupJobs")
-            .WithSummary("List paginated job options")
+            .WithSummary("lookup jobs")
             .WithDescription("Retrieves paginated unified option items for jobs with optional job family, job grade filters, and keyword search.")
             .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
@@ -111,7 +111,7 @@ public static class OrganizationLookupOptionEndpoints
                 return Results.Ok(result);
             })
             .WithName("LookupCostCenters")
-            .WithSummary("List paginated cost center options")
+            .WithSummary("Lookup cost centers")
             .WithDescription("Retrieves paginated unified option items for cost centers with optional legal entity, function type filters, and keyword search.")
             .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
@@ -125,7 +125,7 @@ public static class OrganizationLookupOptionEndpoints
                 return Results.Ok(result);
             })
             .WithName("LookupOrgUnits")
-            .WithSummary("List paginated organization unit options")
+            .WithSummary("Lookup  Org Units")
             .WithDescription("Retrieves paginated unified option items for organization units with optional legal entity filter and keyword search.")
             .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
@@ -139,7 +139,7 @@ public static class OrganizationLookupOptionEndpoints
                 return Results.Ok(result);
             })
             .WithName("LookupLegalEntities")
-            .WithSummary("List paginated legal entity options")
+            .WithSummary("Lookup  Legal Entities")
             .WithDescription("Retrieves paginated unified option items for legal entities with optional keyword search.")
             .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
