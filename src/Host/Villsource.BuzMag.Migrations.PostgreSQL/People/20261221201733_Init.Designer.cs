@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Villsource.FSH.Modules.People.Data;
+using Villsource.BuzMag.People.Data;
 
 #nullable disable
 
@@ -26,7 +26,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.CostAllocations.CostAllocationLine", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.CostAllocations.CostAllocationLine", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -85,7 +85,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.CostAllocations.CostAllocationSchedule", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.CostAllocations.CostAllocationSchedule", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -153,7 +153,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.Persons.EmergencyContact", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.Persons.EmergencyContact", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -227,7 +227,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.Persons.Person", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.Persons.Person", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -366,7 +366,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.Persons.PersonIdentification", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.Persons.PersonIdentification", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -446,7 +446,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.Persons.PersonNameHistory", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.Persons.PersonNameHistory", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -549,7 +549,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.PositionAssignments.PositionAssignment", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.PositionAssignments.PositionAssignment", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -674,7 +674,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.Transactions.WorkforceTransaction", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.Transactions.WorkforceTransaction", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -795,7 +795,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.WorkRelationships.WorkRelationship", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.WorkRelationships.WorkRelationship", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -919,7 +919,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.WorkRelationships.WorkRelationshipPeriod", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.WorkRelationships.WorkRelationshipPeriod", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -994,34 +994,34 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.CostAllocations.CostAllocationLine", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.CostAllocations.CostAllocationLine", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.People.Domain.CostAllocations.CostAllocationSchedule", null)
+                    b.HasOne("Villsource.BuzMag.People.Domain.CostAllocations.CostAllocationSchedule", null)
                         .WithMany("Lines")
                         .HasForeignKey("ScheduleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.CostAllocations.CostAllocationSchedule", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.CostAllocations.CostAllocationSchedule", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.People.Domain.WorkRelationships.WorkRelationship", null)
+                    b.HasOne("Villsource.BuzMag.People.Domain.WorkRelationships.WorkRelationship", null)
                         .WithMany("CostAllocationSchedules")
                         .HasForeignKey("WorkRelationshipId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.Persons.EmergencyContact", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.Persons.EmergencyContact", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.People.Domain.Persons.Person", null)
+                    b.HasOne("Villsource.BuzMag.People.Domain.Persons.Person", null)
                         .WithMany("EmergencyContacts")
                         .HasForeignKey("PersonId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.Persons.Person", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.Persons.Person", b =>
                 {
                     b.OwnsOne("Villsource.ObjectValue.Address", "CurrentAddress", b1 =>
                         {
@@ -1095,36 +1095,36 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.Persons.PersonIdentification", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.Persons.PersonIdentification", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.People.Domain.Persons.Person", null)
+                    b.HasOne("Villsource.BuzMag.People.Domain.Persons.Person", null)
                         .WithMany("Identifications")
                         .HasForeignKey("PersonId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.Persons.PersonNameHistory", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.Persons.PersonNameHistory", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.People.Domain.Persons.Person", null)
+                    b.HasOne("Villsource.BuzMag.People.Domain.Persons.Person", null)
                         .WithMany("NameHistory")
                         .HasForeignKey("PersonId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.PositionAssignments.PositionAssignment", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.PositionAssignments.PositionAssignment", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.People.Domain.WorkRelationships.WorkRelationship", null)
+                    b.HasOne("Villsource.BuzMag.People.Domain.WorkRelationships.WorkRelationship", null)
                         .WithMany("PositionAssignments")
                         .HasForeignKey("WorkRelationshipId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.WorkRelationships.WorkRelationship", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.WorkRelationships.WorkRelationship", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.People.Domain.Persons.Person", "Person")
+                    b.HasOne("Villsource.BuzMag.People.Domain.Persons.Person", "Person")
                         .WithMany()
                         .HasForeignKey("PersonId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1133,21 +1133,21 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                     b.Navigation("Person");
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.WorkRelationships.WorkRelationshipPeriod", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.WorkRelationships.WorkRelationshipPeriod", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.People.Domain.WorkRelationships.WorkRelationship", null)
+                    b.HasOne("Villsource.BuzMag.People.Domain.WorkRelationships.WorkRelationship", null)
                         .WithMany("Periods")
                         .HasForeignKey("WorkRelationshipId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.CostAllocations.CostAllocationSchedule", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.CostAllocations.CostAllocationSchedule", b =>
                 {
                     b.Navigation("Lines");
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.Persons.Person", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.Persons.Person", b =>
                 {
                     b.Navigation("EmergencyContacts");
 
@@ -1156,7 +1156,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                     b.Navigation("NameHistory");
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.People.Domain.WorkRelationships.WorkRelationship", b =>
+            modelBuilder.Entity("Villsource.BuzMag.People.Domain.WorkRelationships.WorkRelationship", b =>
                 {
                     b.Navigation("CostAllocationSchedules");
 

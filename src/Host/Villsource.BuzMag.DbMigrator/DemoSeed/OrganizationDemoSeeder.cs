@@ -1,17 +1,17 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Villsource.FSH.Modules.Organization.Contracts.Constants;
-using Villsource.FSH.Modules.Organization.Data;
-using Villsource.FSH.Modules.Organization.Domain.CostCenters;
-using Villsource.FSH.Modules.Organization.Domain.JobFamilies;
-using Villsource.FSH.Modules.Organization.Domain.JobGrades;
-using Villsource.FSH.Modules.Organization.Domain.Jobs;
-using Villsource.FSH.Modules.Organization.Domain.LegalEntities;
-using Villsource.FSH.Modules.Organization.Domain.OrganizationUnits;
-using Villsource.FSH.Modules.Organization.Domain.OrganizationUnitTypes;
-using Villsource.FSH.Modules.Organization.Domain.PositionDelegations;
+using Villsource.BuzMag.Organization.Contracts.Constants;
+using Villsource.BuzMag.Organization.Data;
+using Villsource.BuzMag.Organization.Domain.CostCenters;
+using Villsource.BuzMag.Organization.Domain.JobFamilies;
+using Villsource.BuzMag.Organization.Domain.JobGrades;
+using Villsource.BuzMag.Organization.Domain.Jobs;
+using Villsource.BuzMag.Organization.Domain.LegalEntities;
+using Villsource.BuzMag.Organization.Domain.OrganizationUnits;
+using Villsource.BuzMag.Organization.Domain.OrganizationUnitTypes;
+using Villsource.BuzMag.Organization.Domain.PositionDelegations;
 using Villsource.ObjectValue;
-using Position = Villsource.FSH.Modules.Organization.Domain.Positions.Position;
+using Position = Villsource.BuzMag.Organization.Domain.Positions.Position;
 
 namespace Villsource.BuzMag.DbMigrator.DemoSeed;
 

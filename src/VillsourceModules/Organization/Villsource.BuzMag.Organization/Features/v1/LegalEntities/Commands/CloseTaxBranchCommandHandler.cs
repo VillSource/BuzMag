@@ -1,0 +1,48 @@
+﻿using FSH.Framework.Core.Exceptions;
+using Mediator;
+using Microsoft.EntityFrameworkCore;
+using Villsource.BuzMag.Organization.Contracts.v1.LegalEntities.Commands;
+using Villsource.BuzMag.Organization.Data;
+
+namespace Villsource.BuzMag.Organization.Features.v1.LegalEntities;
+
+public sealed class CloseTaxBranchCommandHandler(
+    OrganizationDbContext dbContext)
+    : IRequestHandler<CloseTaxBranchCommand, string>
+{
+    public async ValueTask<string> Handle(
+        CloseTaxBranchCommand request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var legalEntity = await dbContext.LegalEntities
+                              .Include(e => e.Branches)
+                              .FirstOrDefaultAsync(
+                                  predicate: e => e.ReferenceId == request.LegalEntityRefId,
+                                  cancellationToken: cancellationToken)
+                              .ConfigureAwait(false)
+                          ?? throw new NotFoundException($"Legal entity '{request.LegalEntityRefId}' was not found.");
+
+        var branch = legalEntity.Branches.FirstOrDefault(b => b.ReferenceId == request.RefId)
+                     ?? throw new NotFoundException($"Tax branch '{request.RefId}' was not found in legal entity '{request.LegalEntityRefId}'.");
+
+        var hasCostCenterRef = await dbContext.CostCenters
+            .AnyAsync(cc => cc.DefaultTaxBranchId == branch.Id && !cc.IsDeleted && cc.IsActive, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (hasCostCenterRef)
+        {
+            throw new InvalidOperationException(
+                $"Cannot close tax branch '{request.RefId}' while it is assigned as DefaultTaxBranchId to active cost centers.");
+        }
+
+        legalEntity.CloseBranch(
+            branchRef: request.RefId,
+            closedDate: request.ClosedDate);
+
+        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return request.RefId;
+    }
+}

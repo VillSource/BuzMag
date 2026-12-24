@@ -98,37 +98,37 @@
   </Folder>
   <Folder Name="/VillsourceModules/CoreAi/">
     <Project Path="VillsourceModules/CoreAi/SignaRListner/SignaRListner.csproj" />
-    <Project Path="VillsourceModules/CoreAi/Villsource.Modules.CoreAi.Contracts/Villsource.Modules.CoreAi.Contracts.csproj" />
-    <Project Path="VillsourceModules/CoreAi/Villsource.Modules.CoreAi/Villsource.Modules.CoreAi.csproj" />
+    <Project Path="VillsourceModules/CoreAi/Villsource.BuzMag.CoreAi.Contracts/Villsource.BuzMag.CoreAi.Contracts.csproj" />
+    <Project Path="VillsourceModules/CoreAi/Villsource.BuzMag.CoreAi/Villsource.BuzMag.CoreAi.csproj" />
     <Project Path="VillsourceModules/CoreAi/Ai.console/Ai.console.csproj" />
   </Folder>
   <Folder Name="/VillsourceModules/Elsa/">
     <Project Path="VillsourceModules/Elsa/App1/src/App1.Wasm/App1.Wasm.csproj" />
     <Project Path="VillsourceModules/Elsa/App2/src/App2.Server/App2.Server.csproj" />
-    <Project Path="VillsourceModules/Elsa/Villsource.Modules.Elsa.Contracts/Villsource.Modules.Elsa.Contracts.csproj" />
-    <Project Path="VillsourceModules/Elsa/Villsource.Modules.Elsa.Core/Villsource.Modules.Elsa.Core.csproj" />
-    <Project Path="VillsourceModules/Elsa/Villsource.Modules.Elsa/Villsource.Modules.Elsa.csproj" />
+    <Project Path="VillsourceModules/Elsa/Villsource.BuzMag.Elsa.Contracts/Villsource.BuzMag.Elsa.Contracts.csproj" />
+    <Project Path="VillsourceModules/Elsa/Villsource.BuzMag.Elsa.Core/Villsource.BuzMag.Elsa.Core.csproj" />
+    <Project Path="VillsourceModules/Elsa/Villsource.BuzMag.Elsa/Villsource.BuzMag.Elsa.csproj" />
   </Folder>
   <Folder Name="/VillsourceModules/Oidc/">
-    <Project Path="VillsourceModules/Oidc/Villsource.Modules.Oidc.Contracts/Villsource.Modules.Oidc.Contracts.csproj" />
-    <Project Path="VillsourceModules/Oidc/Villsource.Modules.Oidc/Villsource.Modules.Oidc.csproj" />
+    <Project Path="VillsourceModules/Oidc/Villsource.BuzMag.Oidc.Contracts/Villsource.BuzMag.Oidc.Contracts.csproj" />
+    <Project Path="VillsourceModules/Oidc/Villsource.BuzMag.Oidc/Villsource.BuzMag.Oidc.csproj" />
   </Folder>
     
   <Folder Name="/VillsourceModules/Organization/">
-    <Project Path="VillsourceModules/Organization/Villsource.FSH.Modules.Organization.Contracts/Villsource.FSH.Modules.Organization.Contracts.csproj" />
-    <Project Path="VillsourceModules/Organization/Villsource.FSH.Modules.Organization.Tests/Villsource.FSH.Modules.Organization.Tests.csproj" />
-    <Project Path="VillsourceModules/Organization/Villsource.FSH.Modules.Organization.Workflows/Villsource.FSH.Modules.Organization.Workflows.csproj" />
-    <Project Path="VillsourceModules/Organization/Villsource.FSH.Modules.Organization/Villsource.FSH.Modules.Organization.csproj" />
+    <Project Path="VillsourceModules/Organization/Villsource.BuzMag.Organization.Contracts/Villsource.BuzMag.Organization.Contracts.csproj" />
+    <Project Path="VillsourceModules/Organization/Villsource.BuzMag.Organization.Tests/Villsource.BuzMag.Organization.Tests.csproj" />
+    <Project Path="VillsourceModules/Organization/Villsource.BuzMag.Organization.Workflows/Villsource.BuzMag.Organization.Workflows.csproj" />
+    <Project Path="VillsourceModules/Organization/Villsource.BuzMag.Organization/Villsource.BuzMag.Organization.csproj" />
   </Folder>
   <Folder Name="/VillsourceModules/People/">
-    <Project Path="VillsourceModules/People/Villsource.FSH.Modules.People.Contracts/Villsource.FSH.Modules.People.Contracts.csproj" />
-    <Project Path="VillsourceModules/People/Villsource.FSH.Modules.People.Tests/Villsource.FSH.Modules.People.Tests.csproj" />
-    <Project Path="VillsourceModules/People/Villsource.FSH.Modules.People.Workflows/Villsource.FSH.Modules.People.Workflows.csproj" />
-    <Project Path="VillsourceModules/People/Villsource.FSH.Modules.People/Villsource.FSH.Modules.People.csproj" />
+    <Project Path="VillsourceModules/People/Villsource.BuzMag.People.Contracts/Villsource.BuzMag.People.Contracts.csproj" />
+    <Project Path="VillsourceModules/People/Villsource.BuzMag.People.Tests/Villsource.BuzMag.People.Tests.csproj" />
+    <Project Path="VillsourceModules/People/Villsource.BuzMag.People.Workflows/Villsource.BuzMag.People.Workflows.csproj" />
+    <Project Path="VillsourceModules/People/Villsource.BuzMag.People/Villsource.BuzMag.People.csproj" />
   </Folder>
   <Folder Name="/VillsourceModules/Templates/">
     <File Path="VillsourceModules/Templates/.template.config/template.json" />
-    <Project Path="VillsourceModules/Templates/Villsource.Modules.BuzMagTemplate.Contracts/Villsource.Modules.BuzMagTemplate.Contracts.csproj" />
-    <Project Path="VillsourceModules/Templates/Villsource.Modules.BuzMagTemplate/Villsource.Modules.BuzMagTemplate.csproj" />
+    <Project Path="VillsourceModules/Templates/Villsource.BuzMag.Template.Contracts/Villsource.BuzMag.Template.Contracts.csproj" />
+    <Project Path="VillsourceModules/Templates/Villsource.BuzMag.Template/Villsource.BuzMag.Template.csproj" />
   </Folder>
 </Solution>

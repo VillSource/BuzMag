@@ -1,0 +1,13 @@
+﻿namespace Villsource.BuzMag.Organization.Contracts.v1.OrganizationUnits.Dtos;
+
+public sealed record OrganizationUnitLeadershipNodeDto(
+    int DepthFromTarget,
+    int OuDepth,
+    string OuRefId,
+    string OuCode,
+    string OuName,
+    bool OuIsActive,
+    string? ManagerPositionRefId,
+    string? ManagerPositionCode,
+    string? ManagerPositionTitle,
+    bool? ManagerPositionIsActive);

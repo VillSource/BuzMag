@@ -108,20 +108,20 @@ Microsoft.Extensions.DependencyInjection.MediatorDependencyInjectionExtensions.A
         typeof(FSH.Modules.Notifications.Contracts.v1.Commands.MarkNotificationReadCommand),
         typeof(FSH.Modules.Notifications.NotificationsModule),
         
-        typeof(Villsource.FSH.Modules.Organization.Contracts.OrganizationContractsMarker),
-        typeof(Villsource.FSH.Modules.Organization.OrganizationModule),
-        typeof(Villsource.FSH.Modules.People.Contracts.PeopleContractsMarker),
-        typeof(Villsource.FSH.Modules.People.PeopleModule),
+        typeof(Villsource.BuzMag.Organization.Contracts.OrganizationContractsMarker),
+        typeof(Villsource.BuzMag.Organization.OrganizationModule),
+        typeof(Villsource.BuzMag.People.Contracts.PeopleContractsMarker),
+        typeof(Villsource.BuzMag.People.PeopleModule),
         // typeof(Villsource.FSH.Modules.Employees.Contracts.EmployeesContractsMarker),
         // typeof(Villsource.FSH.Modules.Employees.EmployeesModule),
         // typeof(Villsource.Modules.HumanResource.Contracts.HumanResourceContractsMarker),
         // typeof(Villsource.Modules.HumanResource.HumanResourceModule),
-        typeof(Villsource.Modules.Elsa.Contracts.ElsaContractsMarker),
-        typeof(Villsource.Modules.Elsa.ElsaModule),
-        typeof(Villsource.Modules.Oidc.Contracts.OidcContractsMarker),
-        typeof(Villsource.Modules.Oidc.OidcModule),
-        typeof(Villsource.Modules.CoreAi.CoreAiModule),
-        typeof(Villsource.Modules.CoreAi.Contracts.CoreAiContractsMarker),
+        typeof(Villsource.BuzMag.Elsa.Contracts.ElsaContractsMarker),
+        typeof(Villsource.BuzMag.Elsa.ElsaModule),
+        typeof(Villsource.BuzMag.Oidc.Contracts.OidcContractsMarker),
+        typeof(Villsource.BuzMag.Oidc.OidcModule),
+        typeof(Villsource.BuzMag.CoreAi.CoreAiModule),
+        typeof(Villsource.BuzMag.CoreAi.Contracts.CoreAiContractsMarker),
     ];
 });
 
@@ -138,13 +138,13 @@ var moduleAssemblies = new Assembly[]
     typeof(FSH.Modules.Chat.ChatModule).Assembly,
     typeof(FSH.Modules.Notifications.NotificationsModule).Assembly,
     
-    typeof(Villsource.FSH.Modules.Organization.OrganizationModule).Assembly,
-    typeof(Villsource.FSH.Modules.People.PeopleModule).Assembly,
+    typeof(Villsource.BuzMag.Organization.OrganizationModule).Assembly,
+    typeof(Villsource.BuzMag.People.PeopleModule).Assembly,
     // typeof(Villsource.FSH.Modules.Employees.EmployeesModule).Assembly,
     // typeof(Villsource.Modules.HumanResource.HumanResourceModule).Assembly,
-    typeof(Villsource.Modules.Elsa.ElsaModule).Assembly,
-    typeof(Villsource.Modules.Oidc.OidcModule).Assembly,
-    typeof(Villsource.Modules.CoreAi.CoreAiModule).Assembly,
+    typeof(Villsource.BuzMag.Elsa.ElsaModule).Assembly,
+    typeof(Villsource.BuzMag.Oidc.OidcModule).Assembly,
+    typeof(Villsource.BuzMag.CoreAi.CoreAiModule).Assembly,
 };
 
 // Disable runtime-only concerns; persistence + multitenancy stay on so DbInitializers resolve. Caching

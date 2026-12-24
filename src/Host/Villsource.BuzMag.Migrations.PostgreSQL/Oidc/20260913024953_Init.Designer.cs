@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Villsource.Modules.Oidc.Data;
+using Villsource.BuzMag.Oidc.Data;
 
 #nullable disable
 
@@ -26,7 +26,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Oidc
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Villsource.Modules.Oidc.Domain.Ping", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Oidc.Domain.Ping", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");

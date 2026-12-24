@@ -1,0 +1,31 @@
+﻿using FluentValidation;
+using Villsource.BuzMag.Organization.Contracts.v1.OrganizationUnits.Commands;
+using Villsource.BuzMag.Organization.Domain.OrganizationUnits;
+using Villsource.Tool.UniqueKey;
+
+namespace Villsource.BuzMag.Organization.Features.v1.OrganizationUnits;
+
+public sealed class CreateOrganizationUnitCommandValidator : AbstractValidator<CreateOrganizationUnitCommand>
+{
+    public CreateOrganizationUnitCommandValidator()
+    {
+        RuleFor(x => x.Code)
+            .NotEmpty()
+            .MaximumLength(50)
+            .Must(code => OrganizationUnitRules.CodeRegex().IsMatch(code.Trim().ToUpperInvariant()))
+            .WithMessage("Code must be 2-50 uppercase alphanumeric characters, hyphens, or underscores.");
+
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(250);
+        RuleFor(x => x.InternationalName).NotEmpty().MaximumLength(250);
+
+        RuleFor(x => x.OrganizationUnitTypeRefId)
+            .NotEmpty()
+            .MaximumLength(VillsourceId.KeySizes);
+
+        RuleFor(x => x.Description).MaximumLength(1000);
+        RuleFor(x => x.LegalEntityRefId).MaximumLength(VillsourceId.KeySizes).When(x => !string.IsNullOrWhiteSpace(x.LegalEntityRefId));
+        RuleFor(x => x.ParentRefId).MaximumLength(VillsourceId.KeySizes).When(x => !string.IsNullOrWhiteSpace(x.ParentRefId));
+        RuleFor(x => x.DefaultCostCenterRefId).MaximumLength(VillsourceId.KeySizes).When(x => !string.IsNullOrWhiteSpace(x.DefaultCostCenterRefId));
+        RuleFor(x => x.ManagerPositionRefId).MaximumLength(VillsourceId.KeySizes).When(x => !string.IsNullOrWhiteSpace(x.ManagerPositionRefId));
+    }
+}

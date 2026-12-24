@@ -1,8 +1,8 @@
 ﻿using System.Reflection;
-using Villsource.FSH.Modules.Organization;
-using Villsource.FSH.Modules.Organization.Contracts;
-using Villsource.FSH.Modules.People;
-using Villsource.FSH.Modules.People.Contracts;
+using Villsource.BuzMag.Organization;
+using Villsource.BuzMag.Organization.Contracts;
+using Villsource.BuzMag.People;
+using Villsource.BuzMag.People.Contracts;
 
 namespace BuzMag;
 

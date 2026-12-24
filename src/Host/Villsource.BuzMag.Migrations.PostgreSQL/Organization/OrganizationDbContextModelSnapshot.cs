@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Villsource.FSH.Modules.Organization.Data;
+using Villsource.BuzMag.Organization.Data;
 
 #nullable disable
 
@@ -24,7 +24,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.CostCenters.CostCenter", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.CostCenters.CostCenter", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -136,7 +136,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.DocumentTypes.DocumentType", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.DocumentTypes.DocumentType", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -170,7 +170,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.ToTable("DocumentTypes", "organization");
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.JobFamilies.JobFamily", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.JobFamilies.JobFamily", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -246,7 +246,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.JobGrades.JobGrade", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.JobGrades.JobGrade", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -329,7 +329,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.Jobs.Job", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.Jobs.Job", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -415,7 +415,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.LegalEntities.LegalEntity", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.LegalEntities.LegalEntity", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -491,7 +491,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "Profile", "Villsource.FSH.Modules.Organization.Domain.LegalEntities.LegalEntity.Profile#CompanyProfile", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Profile", "Villsource.BuzMag.Organization.Domain.LegalEntities.LegalEntity.Profile#CompanyProfile", b1 =>
                         {
                             b1.IsRequired();
 
@@ -534,7 +534,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.LegalEntities.TaxBranch", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.LegalEntities.TaxBranch", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -602,7 +602,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "RegisteredAddress", "Villsource.FSH.Modules.Organization.Domain.LegalEntities.TaxBranch.RegisteredAddress#Address", b1 =>
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "RegisteredAddress", "Villsource.BuzMag.Organization.Domain.LegalEntities.TaxBranch.RegisteredAddress#Address", b1 =>
                         {
                             b1.Property<string>("Building")
                                 .HasMaxLength(100)
@@ -687,7 +687,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.OrganizationUnitTypes.OrganizationUnitType", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.OrganizationUnitTypes.OrganizationUnitType", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -766,7 +766,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.OrganizationUnits.OrganizationUnit", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.OrganizationUnits.OrganizationUnit", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -874,7 +874,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.PositionDelegations.PositionDelegation", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.PositionDelegations.PositionDelegation", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -970,7 +970,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.Positions.Position", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.Positions.Position", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -1107,25 +1107,25 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.CostCenters.CostCenter", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.CostCenters.CostCenter", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.LegalEntities.TaxBranch", "DefaultTaxBranch")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.LegalEntities.TaxBranch", "DefaultTaxBranch")
                         .WithMany()
                         .HasForeignKey("DefaultTaxBranchId")
                         .OnDelete(DeleteBehavior.NoAction);
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.LegalEntities.LegalEntity", "LegalEntity")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.LegalEntities.LegalEntity", "LegalEntity")
                         .WithMany()
                         .HasForeignKey("LegalEntityId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.CostCenters.CostCenter", "ParentCostCenter")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.CostCenters.CostCenter", "ParentCostCenter")
                         .WithMany("Children")
                         .HasForeignKey("ParentCostCenterId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.Positions.Position", "ResponsiblePosition")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.Positions.Position", "ResponsiblePosition")
                         .WithMany()
                         .HasForeignKey("ResponsiblePositionId")
                         .OnDelete(DeleteBehavior.NoAction);
@@ -1139,15 +1139,15 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.Navigation("ResponsiblePosition");
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.Jobs.Job", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.Jobs.Job", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.JobGrades.JobGrade", "DefaultJobGrade")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.JobGrades.JobGrade", "DefaultJobGrade")
                         .WithMany()
                         .HasForeignKey("DefaultJobGradeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.JobFamilies.JobFamily", "JobFamily")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.JobFamilies.JobFamily", "JobFamily")
                         .WithMany()
                         .HasForeignKey("JobFamilyId")
                         .OnDelete(DeleteBehavior.Restrict);
@@ -1157,39 +1157,39 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.Navigation("JobFamily");
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.LegalEntities.TaxBranch", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.LegalEntities.TaxBranch", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.LegalEntities.LegalEntity", null)
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.LegalEntities.LegalEntity", null)
                         .WithMany("Branches")
                         .HasForeignKey("LegalEntityId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.OrganizationUnits.OrganizationUnit", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.OrganizationUnits.OrganizationUnit", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.CostCenters.CostCenter", "DefaultCostCenter")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.CostCenters.CostCenter", "DefaultCostCenter")
                         .WithMany()
                         .HasForeignKey("DefaultCostCenterId")
                         .OnDelete(DeleteBehavior.NoAction);
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.LegalEntities.LegalEntity", "LegalEntity")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.LegalEntities.LegalEntity", "LegalEntity")
                         .WithMany()
                         .HasForeignKey("LegalEntityId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.Positions.Position", "ManagerPosition")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.Positions.Position", "ManagerPosition")
                         .WithMany()
                         .HasForeignKey("ManagerPositionId")
                         .OnDelete(DeleteBehavior.NoAction);
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.OrganizationUnitTypes.OrganizationUnitType", "OrganizationUnitType")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.OrganizationUnitTypes.OrganizationUnitType", "OrganizationUnitType")
                         .WithMany()
                         .HasForeignKey("OrganizationUnitTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.OrganizationUnits.OrganizationUnit", "Parent")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.OrganizationUnits.OrganizationUnit", "Parent")
                         .WithMany("Children")
                         .HasForeignKey("ParentId")
                         .OnDelete(DeleteBehavior.NoAction);
@@ -1205,21 +1205,21 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.Navigation("Parent");
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.PositionDelegations.PositionDelegation", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.PositionDelegations.PositionDelegation", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.Positions.Position", "DelegatePosition")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.Positions.Position", "DelegatePosition")
                         .WithMany()
                         .HasForeignKey("DelegatePositionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.Positions.Position", "DelegatorPosition")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.Positions.Position", "DelegatorPosition")
                         .WithMany()
                         .HasForeignKey("DelegatorPositionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.LegalEntities.LegalEntity", "LegalEntity")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.LegalEntities.LegalEntity", "LegalEntity")
                         .WithMany()
                         .HasForeignKey("LegalEntityId")
                         .OnDelete(DeleteBehavior.Restrict)
@@ -1232,48 +1232,48 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.Navigation("LegalEntity");
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.Positions.Position", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.Positions.Position", b =>
                 {
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.CostCenters.CostCenter", "CostCenter")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.CostCenters.CostCenter", "CostCenter")
                         .WithMany()
                         .HasForeignKey("CostCenterId")
                         .OnDelete(DeleteBehavior.NoAction);
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.Positions.Position", "DottedLinePosition")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.Positions.Position", "DottedLinePosition")
                         .WithMany()
                         .HasForeignKey("DottedLinePositionId")
                         .OnDelete(DeleteBehavior.NoAction);
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.JobGrades.JobGrade", "JobGrade")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.JobGrades.JobGrade", "JobGrade")
                         .WithMany()
                         .HasForeignKey("JobGradeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.Jobs.Job", "Job")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.Jobs.Job", "Job")
                         .WithMany()
                         .HasForeignKey("JobId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.LegalEntities.LegalEntity", "LegalEntity")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.LegalEntities.LegalEntity", "LegalEntity")
                         .WithMany()
                         .HasForeignKey("LegalEntityId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.OrganizationUnits.OrganizationUnit", "OrgUnit")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.OrganizationUnits.OrganizationUnit", "OrgUnit")
                         .WithMany()
                         .HasForeignKey("OrgUnitId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.Positions.Position", "ReportsToPosition")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.Positions.Position", "ReportsToPosition")
                         .WithMany("DirectReports")
                         .HasForeignKey("ReportsToPositionId")
                         .OnDelete(DeleteBehavior.Restrict);
 
-                    b.HasOne("Villsource.FSH.Modules.Organization.Domain.LegalEntities.TaxBranch", "WorkLocationTaxBranch")
+                    b.HasOne("Villsource.BuzMag.Organization.Domain.LegalEntities.TaxBranch", "WorkLocationTaxBranch")
                         .WithMany()
                         .HasForeignKey("WorkLocationTaxBranchId")
                         .OnDelete(DeleteBehavior.NoAction);
@@ -1295,22 +1295,22 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.Navigation("WorkLocationTaxBranch");
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.CostCenters.CostCenter", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.CostCenters.CostCenter", b =>
                 {
                     b.Navigation("Children");
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.LegalEntities.LegalEntity", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.LegalEntities.LegalEntity", b =>
                 {
                     b.Navigation("Branches");
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.OrganizationUnits.OrganizationUnit", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.OrganizationUnits.OrganizationUnit", b =>
                 {
                     b.Navigation("Children");
                 });
 
-            modelBuilder.Entity("Villsource.FSH.Modules.Organization.Domain.Positions.Position", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.Positions.Position", b =>
                 {
                     b.Navigation("DirectReports");
                 });

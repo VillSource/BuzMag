@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Villsource.Modules.CoreAi.Data;
+using Villsource.BuzMag.CoreAi.Data;
 
 #nullable disable
 
@@ -26,7 +26,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.CoreAi
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Villsource.Modules.CoreAi.Domain.Chats.Chat", b =>
+            modelBuilder.Entity("Villsource.BuzMag.CoreAi.Domain.Chats.Chat", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -83,7 +83,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.CoreAi
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.Modules.CoreAi.Domain.Chats.Message", b =>
+            modelBuilder.Entity("Villsource.BuzMag.CoreAi.Domain.Chats.Message", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -143,7 +143,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.CoreAi
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.Modules.CoreAi.Domain.ModelConfigs.Model", b =>
+            modelBuilder.Entity("Villsource.BuzMag.CoreAi.Domain.ModelConfigs.Model", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -210,7 +210,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.CoreAi
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.Modules.CoreAi.Domain.ModelConfigs.Provider", b =>
+            modelBuilder.Entity("Villsource.BuzMag.CoreAi.Domain.ModelConfigs.Provider", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -283,7 +283,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.CoreAi
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.Modules.CoreAi.Domain.Ping", b =>
+            modelBuilder.Entity("Villsource.BuzMag.CoreAi.Domain.Ping", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -328,9 +328,9 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.CoreAi
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.Modules.CoreAi.Domain.Chats.Message", b =>
+            modelBuilder.Entity("Villsource.BuzMag.CoreAi.Domain.Chats.Message", b =>
                 {
-                    b.HasOne("Villsource.Modules.CoreAi.Domain.Chats.Chat", "Chat")
+                    b.HasOne("Villsource.BuzMag.CoreAi.Domain.Chats.Chat", "Chat")
                         .WithMany("Messages")
                         .HasForeignKey("ChatId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -339,9 +339,9 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.CoreAi
                     b.Navigation("Chat");
                 });
 
-            modelBuilder.Entity("Villsource.Modules.CoreAi.Domain.ModelConfigs.Model", b =>
+            modelBuilder.Entity("Villsource.BuzMag.CoreAi.Domain.ModelConfigs.Model", b =>
                 {
-                    b.HasOne("Villsource.Modules.CoreAi.Domain.ModelConfigs.Provider", "Provider")
+                    b.HasOne("Villsource.BuzMag.CoreAi.Domain.ModelConfigs.Provider", "Provider")
                         .WithMany("Models")
                         .HasForeignKey("ProviderId")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -350,12 +350,12 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.CoreAi
                     b.Navigation("Provider");
                 });
 
-            modelBuilder.Entity("Villsource.Modules.CoreAi.Domain.Chats.Chat", b =>
+            modelBuilder.Entity("Villsource.BuzMag.CoreAi.Domain.Chats.Chat", b =>
                 {
                     b.Navigation("Messages");
                 });
 
-            modelBuilder.Entity("Villsource.Modules.CoreAi.Domain.ModelConfigs.Provider", b =>
+            modelBuilder.Entity("Villsource.BuzMag.CoreAi.Domain.ModelConfigs.Provider", b =>
                 {
                     b.Navigation("Models");
                 });

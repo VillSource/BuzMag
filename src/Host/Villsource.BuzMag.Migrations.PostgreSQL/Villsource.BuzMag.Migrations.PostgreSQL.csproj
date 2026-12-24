@@ -21,11 +21,11 @@
 	  <ProjectReference Include="..\..\Modules\Notifications\Modules.Notifications\Modules.Notifications.csproj" />
 	  <ProjectReference Include="..\..\Modules\Files\Modules.Files\Modules.Files.csproj" />
 	  <ProjectReference Include="..\..\VillsourceModules\BuzMag\BuzMag.csproj" />
-	  <ProjectReference Include="..\..\VillsourceModules\CoreAi\Villsource.Modules.CoreAi.Contracts\Villsource.Modules.CoreAi.Contracts.csproj" />
-	  <ProjectReference Include="..\..\VillsourceModules\CoreAi\Villsource.Modules.CoreAi\Villsource.Modules.CoreAi.csproj" />
-	  <ProjectReference Include="..\..\VillsourceModules\Elsa\Villsource.Modules.Elsa\Villsource.Modules.Elsa.csproj" />
-	  <ProjectReference Include="..\..\VillsourceModules\Oidc\Villsource.Modules.Oidc.Contracts\Villsource.Modules.Oidc.Contracts.csproj" />
-	  <ProjectReference Include="..\..\VillsourceModules\Oidc\Villsource.Modules.Oidc\Villsource.Modules.Oidc.csproj" />
+	  <ProjectReference Include="..\..\VillsourceModules\CoreAi\Villsource.BuzMag.CoreAi.Contracts\Villsource.BuzMag.CoreAi.Contracts.csproj" />
+	  <ProjectReference Include="..\..\VillsourceModules\CoreAi\Villsource.BuzMag.CoreAi\Villsource.BuzMag.CoreAi.csproj" />
+	  <ProjectReference Include="..\..\VillsourceModules\Elsa\Villsource.BuzMag.Elsa\Villsource.BuzMag.Elsa.csproj" />
+	  <ProjectReference Include="..\..\VillsourceModules\Oidc\Villsource.BuzMag.Oidc.Contracts\Villsource.BuzMag.Oidc.Contracts.csproj" />
+	  <ProjectReference Include="..\..\VillsourceModules\Oidc\Villsource.BuzMag.Oidc\Villsource.BuzMag.Oidc.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
