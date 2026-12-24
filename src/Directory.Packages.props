@@ -9,16 +9,16 @@
     <!-- Pack default lives in Directory.Build.props (false; source-ownership model). -->
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Elsa" Version="3.9.0" />
-    <PackageVersion Include="Elsa.Dashboard.Api" Version="3.9.0" />
-    <PackageVersion Include="Elsa.Labels" Version="3.9.0" />
-    <PackageVersion Include="Elsa.Persistence.EFCore.PostgreSql" Version="3.9.0" />
-    <PackageVersion Include="Elsa.Scheduling" Version="3.9.0" />
-    <PackageVersion Include="Elsa.Scheduling.Hangfire" Version="3.9.0" />
-    <PackageVersion Include="Elsa.Tenants" Version="3.9.0" />
-    <PackageVersion Include="Elsa.Tenants.AspNetCore" Version="3.9.0" />
-    <PackageVersion Include="Elsa.Workflows.Api" Version="3.9.0" />
-    <PackageVersion Include="Elsa.Workflows.Runtime.Dashboard" Version="3.9.0" />
+    <PackageVersion Include="Elsa" Version="3.11.3" />
+    <PackageVersion Include="Elsa.Dashboard.Api" Version="3.11.3" />
+    <PackageVersion Include="Elsa.Labels" Version="3.11.3" />
+    <PackageVersion Include="Elsa.Persistence.EFCore.PostgreSql" Version="3.11.3" />
+    <PackageVersion Include="Elsa.Scheduling" Version="3.11.3" />
+    <PackageVersion Include="Elsa.Scheduling.Hangfire" Version="3.11.3" />
+    <PackageVersion Include="Elsa.Tenants" Version="3.11.3" />
+    <PackageVersion Include="Elsa.Tenants.AspNetCore" Version="3.11.3" />
+    <PackageVersion Include="Elsa.Workflows.Api" Version="3.11.3" />
+    <PackageVersion Include="Elsa.Workflows.Runtime.Dashboard" Version="3.11.3" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.16" />
@@ -62,11 +62,11 @@
     <PackageVersion Include="Asp.Versioning.Http" Version="10.0.0" />
     <PackageVersion Include="Asp.Versioning.Mvc" Version="10.0.0" />
     <PackageVersion Include="Asp.Versioning.Mvc.ApiExplorer" Version="10.0.0" />
-    <PackageVersion Include="Finbuckle.MultiTenant" Version="10.1.0" />
-    <PackageVersion Include="Finbuckle.MultiTenant.AspNetCore" Version="10.1.0" />
-    <PackageVersion Include="Finbuckle.MultiTenant.EntityFrameworkCore" Version="10.1.0" />
-    <PackageVersion Include="Finbuckle.MultiTenant.Abstractions" Version="10.1.0" />
-    <PackageVersion Include="Finbuckle.MultiTenant.Identity.EntityFrameworkCore" Version="10.1.0" />
+    <PackageVersion Include="Finbuckle.MultiTenant" Version="10.2.2" />
+    <PackageVersion Include="Finbuckle.MultiTenant.AspNetCore" Version="10.2.2" />
+    <PackageVersion Include="Finbuckle.MultiTenant.EntityFrameworkCore" Version="10.2.2" />
+    <PackageVersion Include="Finbuckle.MultiTenant.Abstractions" Version="10.2.2" />
+    <PackageVersion Include="Finbuckle.MultiTenant.Identity.EntityFrameworkCore" Version="10.2.2" />
     <PackageVersion Include="FluentValidation" Version="12.1.1" />
     <PackageVersion Include="Hangfire" Version="1.8.23" />
     <PackageVersion Include="Hangfire.Core" Version="1.8.23" />
@@ -124,9 +124,9 @@
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
-    <PackageVersion Include="Testcontainers.PostgreSql" Version="4.11.0" />
-    <PackageVersion Include="Testcontainers.Redis" Version="4.11.0" />
-    <PackageVersion Include="Testcontainers.Minio" Version="4.11.0" />
+    <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.Redis" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.Minio" Version="4.15.0" />
   </ItemGroup>
   <ItemGroup Label="AWS">
     <PackageVersion Include="AWSSDK.S3" Version="4.0.23.4" />
@@ -140,14 +140,7 @@
     <!--    <PackageVersion Include="System.CommandLine" Version="2.0.5" />-->
   </ItemGroup>
   <ItemGroup Label="Transitive security pins">
-    <PackageVersion Include="MessagePack" Version="2.5.307" />
-    <!--    <PackageVersion Include="System.Security.Cryptography.Xml" Version="10.0.13" />-->
-    <!--    <PackageVersion Include="Microsoft.OpenApi" Version="2.11.0" />-->
-    <PackageVersion Include="SSH.NET" Version="2026.0.0" />
-    <!--    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Common" Version="10.0.13" />-->
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
-      <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
-    <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>
