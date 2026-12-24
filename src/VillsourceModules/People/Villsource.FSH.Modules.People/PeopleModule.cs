@@ -18,13 +18,13 @@ using Villsource.FSH.Modules.People.Contracts.Authorization;
 using Villsource.FSH.Modules.People.Contracts.Services;
 using Villsource.FSH.Modules.People.Data;
 using Villsource.FSH.Modules.People.Events;
-using Villsource.FSH.Modules.People.Features.v1.CostAllocations;
-using Villsource.FSH.Modules.People.Features.v1.Directory;
-using Villsource.FSH.Modules.People.Features.v1.Options;
-using Villsource.FSH.Modules.People.Features.v1.Persons;
-using Villsource.FSH.Modules.People.Features.v1.PositionAssignments;
-using Villsource.FSH.Modules.People.Features.v1.Transactions;
-using Villsource.FSH.Modules.People.Features.v1.WorkRelationships;
+using Villsource.FSH.Modules.People.Features.v1.CostAllocations.Endpoints;
+using Villsource.FSH.Modules.People.Features.v1.Directory.Endpoints;
+using Villsource.FSH.Modules.People.Features.v1.Options.Endpoints;
+using Villsource.FSH.Modules.People.Features.v1.Persons.Endpoints;
+using Villsource.FSH.Modules.People.Features.v1.PositionAssignments.Endpoints;
+using Villsource.FSH.Modules.People.Features.v1.Transactions.Endpoints;
+using Villsource.FSH.Modules.People.Features.v1.WorkRelationships.Endpoints;
 using Villsource.FSH.Modules.People.Jobs;
 using Villsource.FSH.Modules.People.Services;
 
@@ -42,6 +42,7 @@ public sealed class PeopleModule : IModule
         builder.Services.AddScoped<IDbInitializer, PeopleDbInitializer>();
 
         builder.Services.AddScoped<IOrganizationReferenceValidator, OrganizationReferenceValidator>();
+        builder.Services.AddScoped<IWorkRelationshipAggregateLoader, WorkRelationshipAggregateLoader>();
         builder.Services.AddScoped<IWorkforceTransactionRecorder, WorkforceTransactionRecorder>();
         builder.Services.AddScoped<IPeopleDirectoryService, PeopleDirectoryService>();
         builder.Services.AddScoped<IWorkerCostingResolver, WorkerCostingResolver>();

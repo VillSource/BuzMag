@@ -5,73 +5,6 @@ using Villsource.Tool.UniqueKey;
 
 namespace Villsource.FSH.Modules.People.Domain.PositionAssignments;
 
-public static class PositionAssignmentRules
-{
-    public const int MaxCodeLength = 64;
-    public const int MaxTitleLength = 200;
-    public const int MaxReasonLength = 500;
-    public const decimal MinFte = 0.01m;
-    public const decimal MaxSingleSeatFte = 100.00m;
-    public const decimal MaxCombinedWorkerFte = 200.00m;
-
-    public static void ValidateFte(decimal ftePercentage)
-    {
-        if (ftePercentage < MinFte || ftePercentage > MaxSingleSeatFte)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(ftePercentage),
-                $"FtePercentage must be between {MinFte} and {MaxSingleSeatFte}.");
-        }
-    }
-
-    public static (DateTimeOffset UtcFrom, DateTimeOffset? UtcTo) NormalizeAndValidateWindow(
-        DateTimeOffset effectiveFrom,
-        DateTimeOffset? effectiveTo)
-    {
-        var from = effectiveFrom.ToUniversalTime();
-        var to = effectiveTo?.ToUniversalTime();
-
-        if (to.HasValue && to.Value <= from)
-        {
-            throw new ArgumentException("EffectiveTo must be strictly after EffectiveFrom.", nameof(effectiveTo));
-        }
-
-        return (from, to);
-    }
-
-    public static bool WindowsOverlap(
-        DateTimeOffset aFrom,
-        DateTimeOffset? aTo,
-        DateTimeOffset bFrom,
-        DateTimeOffset? bTo) =>
-        (!aTo.HasValue || bFrom < aTo.Value) && (!bTo.HasValue || aFrom < bTo.Value);
-}
-
-public sealed record WorkerPositionAssignedDomainEvent(
-    Guid PositionAssignmentId,
-    string PositionAssignmentRefId,
-    Guid WorkRelationshipId,
-    string WorkRelationshipRefId,
-    string PersonRefId,
-    string LegalEntityRefId,
-    string PositionRefId,
-    string AssignmentType,
-    bool IsPrimary,
-    DateTimeOffset EffectiveFromUtc,
-    DateTimeOffset? EffectiveToUtc,
-    Guid EventId,
-    DateTimeOffset OccurredOnUtc) : DomainEvent(EventId, OccurredOnUtc);
-
-public sealed record WorkerPositionEndedDomainEvent(
-    Guid PositionAssignmentId,
-    string PositionAssignmentRefId,
-    string WorkRelationshipRefId,
-    string PersonRefId,
-    string PositionRefId,
-    DateTimeOffset EffectiveToUtc,
-    Guid EventId,
-    DateTimeOffset OccurredOnUtc) : DomainEvent(EventId, OccurredOnUtc);
-
 public sealed partial class PositionAssignment : BaseEntity<Guid>, IAuditableEntity, ISoftDeletable
 {
     private PositionAssignment() { }
@@ -233,7 +166,6 @@ public sealed partial class PositionAssignment : BaseEntity<Guid>, IAuditableEnt
 
         if (utcEnd <= EffectiveFrom)
         {
-            // Ending on or before the future start cancels/deactivates this slice immediately
             EffectiveTo = EffectiveFrom;
             IsActive = false;
         }

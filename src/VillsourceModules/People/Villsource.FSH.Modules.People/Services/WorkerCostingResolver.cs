@@ -1,9 +1,12 @@
+using FSH.Framework.Persistence;
+using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Villsource.FSH.Modules.Organization.Contracts.v1.CostCenters.Queries;
 using Villsource.FSH.Modules.People.Contracts.Services;
 using Villsource.FSH.Modules.People.Contracts.Services.Dtos;
 using Villsource.FSH.Modules.People.Data;
-using Mediator;
+using Villsource.FSH.Modules.People.Features.v1.CostAllocations.Mappers;
+using Villsource.FSH.Modules.People.Features.v1.CostAllocations.Specifications;
 
 namespace Villsource.FSH.Modules.People.Services;
 
@@ -22,15 +25,11 @@ public sealed class WorkerCostingResolver(
         }
 
         var utc = (asOfUtc ?? DateTimeOffset.UtcNow).ToUniversalTime();
-        var trimmedRef = workRelationshipRefId.Trim();
 
         var wr = await dbContext.WorkRelationships
-            .AsNoTracking()
-            .Include(x => x.Person)
-            .Include(x => x.PositionAssignments)
-            .Include(x => x.CostAllocationSchedules)
-                .ThenInclude(s => s.Lines)
-            .FirstOrDefaultAsync(x => x.ReferenceId == trimmedRef, cancellationToken)
+            .ApplySpecification(new GetWorkRelationshipWithCostAllocationsSpec(workRelationshipRefId, includePositionAssignments: true))
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
         if (wr is null || wr.Person is null)
@@ -45,10 +44,7 @@ public sealed class WorkerCostingResolver(
                 .Where(l => !l.IsDeleted)
                 .OrderByDescending(l => l.Percentage)
                 .ThenBy(l => l.CostCenterCode, StringComparer.Ordinal)
-                .Select(l => new EffectiveCostAllocationLineDto(
-                    CostCenterRefId: l.CostCenterRefId,
-                    CostCenterCode: l.CostCenterCode,
-                    Percentage: l.Percentage))
+                .Select(l => l.ToEffectiveLineDto())
                 .ToList();
 
             return new WorkerEffectiveCostingDto(

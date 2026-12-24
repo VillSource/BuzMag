@@ -5,84 +5,6 @@ using Villsource.Tool.UniqueKey;
 
 namespace Villsource.FSH.Modules.People.Domain.CostAllocations;
 
-public static class CostAllocationRules
-{
-    public const int MaxCodeLength = 64;
-    public const int MaxReasonLength = 500;
-    public const decimal ExpectedTotalPercentage = 100.00m;
-
-    public static void ValidateLines(IReadOnlyCollection<(string CostCenterRefId, string CostCenterCode, decimal Percentage)> lines)
-    {
-        ArgumentNullException.ThrowIfNull(lines);
-
-        if (lines.Count == 0)
-        {
-            throw new ArgumentException("A cost allocation schedule must contain at least one Cost Center line.", nameof(lines));
-        }
-
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        decimal total = 0m;
-
-        foreach (var (refId, code, pct) in lines)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(refId);
-            ArgumentException.ThrowIfNullOrWhiteSpace(code);
-
-            if (!seen.Add(refId.Trim()))
-            {
-                throw new InvalidOperationException($"Duplicate Cost Center '{refId}' in cost allocation schedule.");
-            }
-
-            if (pct <= 0m || pct > 100m)
-            {
-                throw new ArgumentOutOfRangeException(nameof(lines), "Each Cost Center allocation line percentage must be between 0.01 and 100.00.");
-            }
-
-            total += decimal.Round(pct, 2);
-        }
-
-        if (total != ExpectedTotalPercentage)
-        {
-            throw new InvalidOperationException($"Cost Center allocation percentages must sum to exactly 100.00% (actual: {total:F2}%).");
-        }
-    }
-}
-
-public sealed record WorkerCostAllocationScheduledDomainEvent(
-    Guid ScheduleId,
-    string ScheduleRefId,
-    string WorkRelationshipRefId,
-    string PersonRefId,
-    string LegalEntityRefId,
-    DateTimeOffset EffectiveFromUtc,
-    DateTimeOffset? EffectiveToUtc,
-    Guid EventId,
-    DateTimeOffset OccurredOnUtc) : DomainEvent(EventId, OccurredOnUtc);
-
-public sealed partial class CostAllocationLine : BaseEntity<Guid>, IAuditableEntity, ISoftDeletable
-{
-    private CostAllocationLine() { }
-
-    public Guid ScheduleId { get; private set; }
-    public string CostCenterRefId { get; private set; } = default!;
-    public string CostCenterCode { get; private set; } = default!;
-    public decimal Percentage { get; private set; }
-
-    internal static CostAllocationLine Create(
-        Guid scheduleId,
-        string costCenterRefId,
-        string costCenterCode,
-        decimal percentage) =>
-        new()
-        {
-            Id = Guid.CreateVersion7(),
-            ScheduleId = scheduleId,
-            CostCenterRefId = costCenterRefId.Trim(),
-            CostCenterCode = PersonRules.NormalizeRequiredText(costCenterCode, nameof(costCenterCode), CostAllocationRules.MaxCodeLength),
-            Percentage = decimal.Round(percentage, 2)
-        };
-}
-
 public sealed partial class CostAllocationSchedule : BaseEntity<Guid>, IAuditableEntity, ISoftDeletable
 {
     private readonly List<CostAllocationLine> _lines = [];
@@ -149,14 +71,7 @@ public sealed partial class CostAllocationSchedule : BaseEntity<Guid>, IAuditabl
     {
         if (IsDeleted) return;
         var utc = effectiveToUtc.ToUniversalTime();
-        if (utc <= EffectiveFrom)
-        {
-            EffectiveTo = EffectiveFrom;
-        }
-        else
-        {
-            EffectiveTo = utc;
-        }
+        EffectiveTo = utc <= EffectiveFrom ? EffectiveFrom : utc;
 
         if (!string.IsNullOrWhiteSpace(reason))
         {
@@ -169,9 +84,8 @@ public sealed partial class CostAllocationSchedule : BaseEntity<Guid>, IAuditabl
     internal void CancelScheduled()
     {
         if (IsDeleted) return;
-        var now = DateTimeOffset.UtcNow;
         IsDeleted = true;
-        DeletedOnUtc = now;
+        DeletedOnUtc = DateTimeOffset.UtcNow;
     }
 
     public bool IsEffectiveAt(DateTimeOffset asOfUtc)

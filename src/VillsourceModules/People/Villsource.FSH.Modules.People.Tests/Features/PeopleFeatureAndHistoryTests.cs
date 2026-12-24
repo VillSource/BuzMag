@@ -14,11 +14,12 @@ using Villsource.FSH.Modules.People.Contracts.v1.Persons;
 using Villsource.FSH.Modules.People.Contracts.v1.PositionAssignments;
 using Villsource.FSH.Modules.People.Contracts.v1.Transactions;
 using Villsource.FSH.Modules.People.Contracts.v1.WorkRelationships;
-using Villsource.FSH.Modules.People.Features.v1.CostAllocations;
-using Villsource.FSH.Modules.People.Features.v1.Persons;
-using Villsource.FSH.Modules.People.Features.v1.PositionAssignments;
-using Villsource.FSH.Modules.People.Features.v1.Transactions;
-using Villsource.FSH.Modules.People.Features.v1.WorkRelationships;
+using Villsource.FSH.Modules.People.Features.v1.Persons.Commands;
+using Villsource.FSH.Modules.People.Features.v1.PositionAssignments.Commands;
+using Villsource.FSH.Modules.People.Features.v1.PositionAssignments.Queries;
+using Villsource.FSH.Modules.People.Features.v1.Transactions.Commands;
+using Villsource.FSH.Modules.People.Features.v1.Transactions.Queries;
+using Villsource.FSH.Modules.People.Features.v1.WorkRelationships.Commands;
 using Villsource.FSH.Modules.People.Jobs;
 using Villsource.FSH.Modules.People.Services;
 using Villsource.FSH.Modules.People.Tests.Helpers;
@@ -92,7 +93,8 @@ public sealed class PeopleFeatureAndHistoryTests
 
         // 4. Schedule a FUTURE-DATED Promotion in Company A
         var futurePromoDate = DateTimeOffset.UtcNow.AddDays(30);
-        var transferHandler = new TransferWorkerPrimaryPositionCommandHandler(db, orgValidator, recorder, syncJob);
+        var aggregateLoader = new WorkRelationshipAggregateLoader(db);
+        var transferHandler = new TransferWorkerPrimaryPositionCommandHandler(db, aggregateLoader, orgValidator, recorder, syncJob);
         var futureSeatRef = await transferHandler.Handle(
             new TransferWorkerPrimaryPositionCommand(
                 WorkRelationshipRefId: wrCompanyARef,
