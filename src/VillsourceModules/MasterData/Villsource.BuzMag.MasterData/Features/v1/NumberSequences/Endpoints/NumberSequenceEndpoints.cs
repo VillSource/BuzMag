@@ -61,16 +61,6 @@ public static class NumberSequenceEndpoints
             .WithSummary("Preview formatted document number").WithDescription("Performs a dry-run preview of a saved rule or draft format template (including period/scope bucket keys) without mutating any running counter.")
             .Accepts<PreviewNumberSequenceQuery>("application/json").Produces<NumberSequencePreviewDto>(StatusCodes.Status200OK, "application/json").ProducesValidationProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound);
 
-        group.MapPost("/generate", async ([FromBody] GenerateDocumentNumberCommand cmd, ISender m, CancellationToken ct) => Results.Ok(await m.Send(cmd, ct).ConfigureAwait(false)))
-            .RequirePermission(MasterDataPermissions.NumberSequences.Generate).WithIdempotency().WithName("GenerateDocumentNumber")
-            .WithSummary("Generate next document number").WithDescription("Atomically resolves the highest-specificity matching rule and allocates the next formatted document number inside the appropriate scope and period bucket.")
-            .Accepts<GenerateDocumentNumberCommand>("application/json").Produces<GeneratedDocumentNumberDto>(StatusCodes.Status200OK, "application/json").ProducesValidationProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
-
-        group.MapPost("/generate-batch", async ([FromBody] GenerateDocumentNumberBatchCommand cmd, ISender m, CancellationToken ct) => Results.Ok(await m.Send(cmd, ct).ConfigureAwait(false)))
-            .RequirePermission(MasterDataPermissions.NumberSequences.Generate).WithIdempotency().WithName("GenerateDocumentNumberBatch")
-            .WithSummary("Generate batch of document numbers").WithDescription("Atomically reserves 1..1000 contiguous formatted document numbers in a single counter increment.")
-            .Accepts<GenerateDocumentNumberBatchCommand>("application/json").Produces<IReadOnlyList<GeneratedDocumentNumberDto>>(StatusCodes.Status200OK, "application/json").ProducesValidationProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
-
         group.MapGet("/{code}", async ([Description("Unique code of the number sequence rule (e.g. INV-STD, PO-STD).")] string code, ISender m, CancellationToken ct) => Results.Ok(await m.Send(new GetNumberSequenceRuleByCodeQuery(code), ct).ConfigureAwait(false)))
             .RequirePermission(MasterDataPermissions.NumberSequences.View).WithName("GetNumberSequenceRule")
             .WithSummary("Get number sequence rule by code").WithDescription("Retrieves full configuration details of a document number sequence rule.")

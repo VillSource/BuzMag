@@ -161,7 +161,7 @@ All endpoints live under **`/api/v1/master-data`**:
 - **Tax Codes:** `/tax-codes` (incl. `POST /tax-codes/calculate`, `PATCH /{refId}/set-default`)
 - **Payment Terms:** `/payment-terms` (incl. `POST /payment-terms/calculate-schedule`, `PATCH /{refId}/set-default`)
 - **Payment Methods:** `/payment-methods` (incl. `PATCH /{refId}/set-default`)
-- **Number Sequences:** `/number-sequences` (incl. `POST /preview`, `POST /generate`, `POST /generate-batch`, `GET /{refId}/counters`, `PUT /{refId}/counters/seed`)
+- **Number Sequences:** `/number-sequences` (incl. `POST /preview`, `GET /{refId}/counters`, `PUT /{refId}/counters/seed`). Document number generation is internal-only (via `INumberSequenceGeneratorService` or Mediator commands) and not exposed over HTTP to users.
 - **`/enum/*`** (returns `IReadOnlyList<UnifiedOptionItemDto>`): `exchange-rate-types`, `uom-dimensions`, `tax-types`, `payment-method-categories`, `region-types`, `rounding-modes`, `sequence-reset-policies`, `sequence-overflow-policies`, `sequence-template-tokens`
 - **`/lookup/*`** (returns `PagedResponse<UnifiedOptionItemDto>`): `currencies`, `countries`, `regions`, `units-of-measure`, `tax-codes`, `payment-terms`, `payment-methods`, `number-sequences`, `document-types`
 

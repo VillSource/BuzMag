@@ -96,7 +96,6 @@ public static class MasterDataPermissions
         public const string Update = $"Permissions.{Resource}.Update";
         public const string Activate = $"Permissions.{Resource}.Activate";
         public const string Delete = $"Permissions.{Resource}.Delete";
-        public const string Generate = $"Permissions.{Resource}.Generate";
         public const string ManageCounters = $"Permissions.{Resource}.ManageCounters";
     }
 
@@ -157,7 +156,6 @@ public static class MasterDataPermissions
         new("Update Number Sequences", ActionConstants.Update, NumberSequences.Resource),
         new("Activate Number Sequences", "Activate", NumberSequences.Resource),
         new("Delete Number Sequences", ActionConstants.Delete, NumberSequences.Resource),
-        new("Generate Document Numbers", "Generate", NumberSequences.Resource, IsBasic: true),
         new("Manage Sequence Counters", "ManageCounters", NumberSequences.Resource),
 
         new("Seed Master Data Defaults", "SeedDefaults", Admin.Resource)
