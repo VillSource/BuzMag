@@ -100,8 +100,8 @@ public static partial class PersonRules
     public static bool IsValidCountryCode(string? countryCode) =>
         !string.IsNullOrWhiteSpace(countryCode) && IsoCountryCodeRegex().IsMatch(countryCode.Trim().ToUpperInvariant());
 
-    public static string FormatFullName(string title, string firstName, string? middleName, string lastName) =>
+    public static string FormatFullName(string firstName, string? middleName, string lastName) =>
         string.IsNullOrWhiteSpace(middleName)
-            ? $"{title} {firstName} {lastName}".Trim()
-            : $"{title} {firstName} {middleName} {lastName}".Trim();
+            ? $"{firstName} {lastName}".Trim()
+            : $"{firstName} {middleName} {lastName}".Trim();
 }

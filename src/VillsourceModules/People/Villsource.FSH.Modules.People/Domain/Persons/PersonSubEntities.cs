@@ -23,8 +23,8 @@ public sealed partial class PersonNameHistory : BaseEntity<Guid>, IAuditableEnti
     public string? ChangeReason { get; private set; }
     public Guid? SourceTransactionId { get; private set; }
 
-    public string FullName => PersonRules.FormatFullName(Title, FirstName, MiddleName, LastName);
-    public string InternationalFullName => PersonRules.FormatFullName(InternationalTitle, InternationalFirstName, InternationalMiddleName, InternationalLastName);
+    public string FullName => PersonRules.FormatFullName( FirstName, MiddleName, LastName);
+    public string InternationalFullName => PersonRules.FormatFullName( InternationalFirstName, InternationalMiddleName, InternationalLastName);
 
     internal static PersonNameHistory Create(
         Guid personId,
