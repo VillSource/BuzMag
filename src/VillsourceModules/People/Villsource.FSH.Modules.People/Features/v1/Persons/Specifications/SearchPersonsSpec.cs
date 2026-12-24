@@ -93,15 +93,15 @@ internal sealed class SearchPersonsSpec : Specification<Person, PersonSearchRow>
                 p.MiddleName,
                 p.LastName,
                 p.MiddleName == null
-                    ? p.Title + " " + p.FirstName + " " + p.LastName
-                    : p.Title + " " + p.FirstName + " " + p.MiddleName + " " + p.LastName,
+                    ? p.FirstName + " " + p.LastName
+                    : p.FirstName + " " + p.MiddleName + " " + p.LastName,
                 p.InternationalTitle,
                 p.InternationalFirstName,
                 p.InternationalMiddleName,
                 p.InternationalLastName,
                 p.InternationalMiddleName == null
-                    ? p.InternationalTitle + " " + p.InternationalFirstName + " " + p.InternationalLastName
-                    : p.InternationalTitle + " " + p.InternationalFirstName + " " + p.InternationalMiddleName + " " + p.InternationalLastName,
+                    ? p.InternationalFirstName + " " + p.InternationalLastName
+                    : p.InternationalFirstName + " " + p.InternationalMiddleName + " " + p.InternationalLastName,
                 p.Nickname,
                 p.PrimaryWorkEmail,
                 p.WorkPhone,
