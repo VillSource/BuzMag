@@ -14,7 +14,6 @@ using Villsource.BuzMag.Organization.Contracts.Authorization;
 using Villsource.BuzMag.Organization.Contracts.Services;
 using Villsource.BuzMag.Organization.Data;
 using Villsource.BuzMag.Organization.Features.v1.CostCenters.Endpoints;
-using Villsource.BuzMag.Organization.Features.v1.DocumentTypes.Endpoints;
 using Villsource.BuzMag.Organization.Features.v1.EnumOptions.Endpoints;
 using Villsource.BuzMag.Organization.Features.v1.JobFamilies.Endpoints;
 using Villsource.BuzMag.Organization.Features.v1.JobGrades.Endpoints;
@@ -69,7 +68,6 @@ public sealed class OrganizationModule : IModule
         group.MapJobFamilyEndpoints();
         group.MapJobEndpoints();
         group.MapPositionDelegationEndpoints();
-        group.MapDocumentTypeEndpoints();
         group.MapPositionEndpoints();
         
         group.MapOrganizationEnumOptionEndpoints();

@@ -50,6 +50,8 @@
     <ProjectReference Include="..\..\VillsourceModules\BuzMag\BuzMag.csproj" />
     <ProjectReference Include="..\..\VillsourceModules\Elsa\Villsource.BuzMag.Elsa.Contracts\Villsource.BuzMag.Elsa.Contracts.csproj" />
     <ProjectReference Include="..\..\VillsourceModules\Elsa\Villsource.BuzMag.Elsa\Villsource.BuzMag.Elsa.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\MasterData\Villsource.BuzMag.MasterData.Contracts\Villsource.BuzMag.MasterData.Contracts.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\MasterData\Villsource.BuzMag.MasterData\Villsource.BuzMag.MasterData.csproj" />
     <ProjectReference Include="..\Villsource.BuzMag.Migrations.PostgreSQL\Villsource.BuzMag.Migrations.PostgreSQL.csproj" />
   </ItemGroup>
 

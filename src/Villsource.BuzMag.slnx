@@ -114,6 +114,11 @@
     <Project Path="VillsourceModules/Oidc/Villsource.BuzMag.Oidc/Villsource.BuzMag.Oidc.csproj" />
   </Folder>
     
+  <Folder Name="/VillsourceModules/MasterData/">
+    <Project Path="VillsourceModules/MasterData/Villsource.BuzMag.MasterData.Contracts/Villsource.BuzMag.MasterData.Contracts.csproj" />
+    <Project Path="VillsourceModules/MasterData/Villsource.BuzMag.MasterData.Tests/Villsource.BuzMag.MasterData.Tests.csproj" />
+    <Project Path="VillsourceModules/MasterData/Villsource.BuzMag.MasterData/Villsource.BuzMag.MasterData.csproj" />
+  </Folder>
   <Folder Name="/VillsourceModules/Organization/">
     <Project Path="VillsourceModules/Organization/Villsource.BuzMag.Organization.Contracts/Villsource.BuzMag.Organization.Contracts.csproj" />
     <Project Path="VillsourceModules/Organization/Villsource.BuzMag.Organization.Tests/Villsource.BuzMag.Organization.Tests.csproj" />

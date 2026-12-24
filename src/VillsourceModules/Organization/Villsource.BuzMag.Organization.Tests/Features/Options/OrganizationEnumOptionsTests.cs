@@ -1,3 +1,4 @@
+using Villsource.BuzMag.MasterData.Contracts.Documents;
 using Villsource.BuzMag.Organization.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.v1.EnumOptions.Queries;
 using Villsource.BuzMag.Organization.Features.v1.EnumOptions.Queries;
@@ -54,13 +55,13 @@ public sealed class OrganizationEnumOptionsTests
     [Fact]
     public async Task DocumentTypeEnumHandler_Should_Return_Registered_DocumentTypes()
     {
-        DocumentTypeConstants.Register(
+        var registry = new StubDocumentTypeRegistry(
         [
-            new OrgDocumentType("TEST_ENUM_PO", "Purchase Order", "Procurement", "Standard PO document"),
-            new OrgDocumentType("TEST_ENUM_LEAVE", "Leave Request", "HumanResource", "Employee leave application")
+            new DocumentTypeDefinition("TEST_ENUM_PO", "Purchase Order", "Procurement", "Standard PO document"),
+            new DocumentTypeDefinition("TEST_ENUM_LEAVE", "Leave Request", "HumanResource", "Employee leave application")
         ]);
 
-        var handler = new GetDocumentTypeEnumOptionsQueryHandler();
+        var handler = new GetDocumentTypeEnumOptionsQueryHandler(registry);
         var result = await handler.Handle(new GetDocumentTypeEnumOptionsQuery("Purchase"), CancellationToken.None);
 
         var po = result.FirstOrDefault(x => x.Value == "TEST_ENUM_PO");
@@ -70,6 +71,14 @@ public sealed class OrganizationEnumOptionsTests
         po.Disable.ShouldBeFalse();
         po.Metadata["code"].ShouldBe("TEST_ENUM_PO");
         po.Metadata["moduleName"].ShouldBe("Procurement");
+    }
+
+    private sealed class StubDocumentTypeRegistry(IReadOnlyList<DocumentTypeDefinition> items) : IDocumentTypeRegistry
+    {
+        public IReadOnlyList<DocumentTypeDefinition> All => items;
+        public DocumentTypeDefinition? Resolve(string code)
+            => items.FirstOrDefault(i => string.Equals(i.Code, code, StringComparison.OrdinalIgnoreCase));
+        public bool Exists(string code) => Resolve(code) is not null;
     }
 
     [Fact]

@@ -60,20 +60,6 @@ public static class OrganizationLookupOptionEndpoints
             .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
 
-        group.MapGet("/document-types", async (
-                [AsParameters] GetDocumentTypeLookupOptionsRequest request,
-                ISender mediator,
-                CancellationToken cancellationToken) =>
-            {
-                var result = await mediator.Send(request.ToQuery(), cancellationToken).ConfigureAwait(false);
-                return Results.Ok(result);
-            })
-            .WithName("LookupDocumentTypes")
-            .WithSummary("Lookup Document Types")
-            .WithDescription("Retrieves paginated unified option items for document types with optional keyword search.")
-            .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json")
-            .ProducesValidationProblem(StatusCodes.Status400BadRequest);
-
         group.MapGet("/positions", async (
                 [AsParameters] GetPositionLookupOptionsRequest request,
                 ISender mediator,

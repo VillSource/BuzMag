@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
-using Villsource.BuzMag.Organization.Contracts.Constants;
+using Villsource.BuzMag.MasterData.Contracts.Documents;
 using Villsource.BuzMag.Organization.Contracts.Events;
 using Villsource.BuzMag.Organization.Contracts.Services;
 using Villsource.BuzMag.People.Constants;
@@ -52,12 +52,11 @@ public sealed class PeopleModule : IModule
 
         builder.Services.AddValidatorsFromAssembly(typeof(PeopleModule).Assembly, ServiceLifetime.Singleton);
 
-        DocumentTypeConstants.Register([
-            new("PA", "Personnel Action", "People"),
-            new("TRF", "Position Transfer", "People"),
-            new("PRM", "Worker Promotion", "People"),
-            new("TRM", "Worker Termination", "People")
-        ]);
+        builder.Services.AddDocumentTypes(
+            new DocumentTypeDefinition("PA", "Personnel Action", "People"),
+            new DocumentTypeDefinition("TRF", "Position Transfer", "People"),
+            new DocumentTypeDefinition("PRM", "Worker Promotion", "People"),
+            new DocumentTypeDefinition("TRM", "Worker Termination", "People"));
 
         builder.Services.AddHealthChecks().AddDbContextCheck<PeopleDbContext>(
             name: "db:people",

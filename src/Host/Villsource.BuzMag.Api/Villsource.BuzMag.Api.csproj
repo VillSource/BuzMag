@@ -37,6 +37,8 @@
     <ProjectReference Include="..\..\VillsourceModules\CoreAi\Villsource.BuzMag.CoreAi\Villsource.BuzMag.CoreAi.csproj" />
     <ProjectReference Include="..\..\VillsourceModules\Elsa\Villsource.BuzMag.Elsa.Contracts\Villsource.BuzMag.Elsa.Contracts.csproj" />
     <ProjectReference Include="..\..\VillsourceModules\Elsa\Villsource.BuzMag.Elsa\Villsource.BuzMag.Elsa.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\MasterData\Villsource.BuzMag.MasterData.Contracts\Villsource.BuzMag.MasterData.Contracts.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\MasterData\Villsource.BuzMag.MasterData\Villsource.BuzMag.MasterData.csproj" />
     <ProjectReference Include="..\..\VillsourceModules\Oidc\Villsource.BuzMag.Oidc.Contracts\Villsource.BuzMag.Oidc.Contracts.csproj" />
     <ProjectReference Include="..\..\VillsourceModules\Oidc\Villsource.BuzMag.Oidc\Villsource.BuzMag.Oidc.csproj" />
     <ProjectReference Include="..\Villsource.BuzMag.Migrations.PostgreSQL\Villsource.BuzMag.Migrations.PostgreSQL.csproj" />

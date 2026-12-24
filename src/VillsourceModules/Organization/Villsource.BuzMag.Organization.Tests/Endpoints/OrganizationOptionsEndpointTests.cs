@@ -26,7 +26,6 @@ public sealed class OrganizationOptionsEndpointTests
     private static readonly string[] ExpectedEnumPaths =
     [
         "/api/v1/organizations/enum/cost-center-function-types",
-        "/api/v1/organizations/enum/document-types",
         "/api/v1/organizations/enum/job-level-categories"
     ];
 
@@ -35,7 +34,6 @@ public sealed class OrganizationOptionsEndpointTests
         "/api/v1/organizations/lookup/organization-unit-types",
         "/api/v1/organizations/lookup/job-grades",
         "/api/v1/organizations/lookup/job-families",
-        "/api/v1/organizations/lookup/document-types",
         "/api/v1/organizations/lookup/positions",
         "/api/v1/organizations/lookup/jobs",
         "/api/v1/organizations/lookup/cost-centers",

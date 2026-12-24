@@ -1,4 +1,5 @@
 using Mediator;
+using Villsource.BuzMag.MasterData.Contracts.Documents;
 using Villsource.BuzMag.Organization.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.v1.EnumOptions.Queries;
 using Villsource.ObjectValue;
@@ -50,7 +51,7 @@ public sealed class GetCostCenterFunctionTypeEnumOptionsQueryHandler
     }
 }
 
-public sealed class GetDocumentTypeEnumOptionsQueryHandler
+public sealed class GetDocumentTypeEnumOptionsQueryHandler(IDocumentTypeRegistry documentTypeRegistry)
     : IRequestHandler<GetDocumentTypeEnumOptionsQuery, IReadOnlyList<UnifiedOptionItemDto>>
 {
     public ValueTask<IReadOnlyList<UnifiedOptionItemDto>> Handle(
@@ -59,7 +60,7 @@ public sealed class GetDocumentTypeEnumOptionsQueryHandler
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var items = DocumentTypeConstants.All
+        var items = documentTypeRegistry.All
             .OrderBy(item => item.ModuleName, StringComparer.Ordinal)
             .ThenBy(item => item.Code, StringComparer.Ordinal)
             .Select(item => new UnifiedOptionItemDto(

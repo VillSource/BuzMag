@@ -5,18 +5,19 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Villsource.BuzMag.Organization.Contracts.Constants;
+using Villsource.BuzMag.MasterData.Contracts.Documents;
 using Villsource.BuzMag.Organization.Data;
 using Villsource.BuzMag.Organization.Domain.DocumentTypes;
 
 namespace Villsource.BuzMag.Organization.Services;
 
 /// <summary>
-/// Idempotently syncs module-registered <see cref="DocumentTypeConstants.All"/> entries into
+/// Idempotently syncs module-registered <see cref="IDocumentTypeRegistry.All"/> entries into
 /// the <c>organization.DocumentTypes</c> table on startup.
 /// </summary>
 internal sealed class DocumentTypeSyncHostedService(
     IServiceProvider serviceProvider,
+    IDocumentTypeRegistry documentTypeRegistry,
     ILogger<DocumentTypeSyncHostedService> logger) : BackgroundService
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
@@ -24,7 +25,7 @@ internal sealed class DocumentTypeSyncHostedService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var registered = DocumentTypeConstants.All;
+        var registered = documentTypeRegistry.All;
         if (registered.Count == 0)
         {
             return;

@@ -73,6 +73,8 @@ Microsoft.Extensions.DependencyInjection.MediatorDependencyInjectionExtensions.A
         typeof(FSH.Modules.Notifications.Contracts.v1.Commands.MarkNotificationReadCommand),
         typeof(FSH.Modules.Notifications.NotificationsModule),
 
+        typeof(Villsource.BuzMag.MasterData.Contracts.MasterDataContractsMarker),
+        typeof(Villsource.BuzMag.MasterData.MasterDataModule),
         typeof(Villsource.BuzMag.Organization.Contracts.OrganizationContractsMarker),
         typeof(Villsource.BuzMag.Organization.OrganizationModule),
         typeof(Villsource.BuzMag.People.Contracts.PeopleContractsMarker),
@@ -103,6 +105,7 @@ var moduleAssemblies = new Assembly[]
     typeof(FSH.Modules.Chat.ChatModule).Assembly,
     typeof(FSH.Modules.Notifications.NotificationsModule).Assembly,
     
+    typeof(Villsource.BuzMag.MasterData.MasterDataModule).Assembly,
     typeof(Villsource.BuzMag.Organization.OrganizationModule).Assembly,
     typeof(Villsource.BuzMag.People.PeopleModule).Assembly,
     // typeof(Villsource.FSH.Modules.Employees.EmployeesModule).Assembly,

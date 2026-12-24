@@ -9,6 +9,9 @@
     <!-- Pack default lives in Directory.Build.props (false; source-ownership model). -->
   </PropertyGroup>
   <ItemGroup>
+    <PackageVersion Include="DataStandardizer.Geography" Version="2.0.1" />
+    <PackageVersion Include="DataStandardizer.Language" Version="2.0.1" />
+    <PackageVersion Include="DataStandardizer.Money" Version="2.0.2" />
     <PackageVersion Include="Elsa" Version="3.11.3" />
     <PackageVersion Include="Elsa.Dashboard.Api" Version="3.11.3" />
     <PackageVersion Include="Elsa.Labels" Version="3.11.3" />
