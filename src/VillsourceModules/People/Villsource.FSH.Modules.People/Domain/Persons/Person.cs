@@ -42,8 +42,8 @@ public sealed partial class Person : AggregateRoot<Guid>, IAuditableEntity, ISof
 
     public bool IsActive { get; private set; } = true;
 
-    public string FullName => PersonRules.FormatFullName(FirstName, MiddleName, LastName);
-    public string InternationalFullName => PersonRules.FormatFullName(InternationalFirstName, InternationalMiddleName, InternationalLastName);
+    public string FullName => PersonRules.FormatFullName(Title, FirstName, MiddleName, LastName);
+    public string InternationalFullName => PersonRules.FormatFullName(InternationalTitle, InternationalFirstName, InternationalMiddleName, InternationalLastName);
 
     public IReadOnlyCollection<PersonNameHistory> NameHistory => _nameHistory.AsReadOnly();
     public IReadOnlyCollection<PersonIdentification> Identifications => _identifications.AsReadOnly();

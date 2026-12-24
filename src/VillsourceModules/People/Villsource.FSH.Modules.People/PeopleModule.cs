@@ -50,7 +50,7 @@ public sealed class PeopleModule : IModule
         builder.Services.AddScoped<IPeopleEffectiveStateSyncJob, PeopleEffectiveStateSyncJob>();
         builder.Services.AddScoped<IIntegrationEventHandler<PositionDeactivatedIntegrationEvent>, OrganizationPositionSyncHandler>();
 
-        builder.Services.AddValidatorsFromAssembly(typeof(PeopleModule).Assembly);
+        builder.Services.AddValidatorsFromAssembly(typeof(PeopleModule).Assembly, ServiceLifetime.Singleton);
 
         DocumentTypeConstants.Register([
             new("PA", "Personnel Action", "People"),

@@ -13,16 +13,17 @@ public sealed partial class IdentificationType
     public static readonly IdentificationType DriverLicense = new("DRIVER_LICENSE", "Driver License", 6);
     public static readonly IdentificationType ProfessionalLicense = new("PROFESSIONAL_LICENSE", "Professional License", 7);
 
+    private static readonly Lazy<string> AllowedKeysCache = new(() => string.Join(", ", Items.Select(i => i.Key)));
+
     public string DisplayName { get; }
     public int SortOrder { get; }
 
-    public static string AllowedKeysDescription => string.Join(", ", Items.Select(i => i.Key));
+    public static string AllowedKeysDescription => AllowedKeysCache.Value;
 
     public static IdentificationType FromKey(string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var normalized = key.Trim().ToUpperInvariant();
-        if (!TryGet(normalized, out var result))
+        if (!SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) || !TryGet(normalized, out var result))
         {
             throw new ArgumentException($"Invalid identification type '{key}'. Allowed values: {AllowedKeysDescription}.", nameof(key));
         }
@@ -31,7 +32,7 @@ public sealed partial class IdentificationType
     }
 
     public static bool IsValidKey(string? key) =>
-        !string.IsNullOrWhiteSpace(key) && TryGet(key.Trim().ToUpperInvariant(), out _);
+        SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) && TryGet(normalized, out _);
 }
 
 [SmartEnum<string>]
@@ -43,16 +44,17 @@ public sealed partial class Gender
     public static readonly Gender NonBinary = new("NON_BINARY", "Non-Binary", 4);
     public static readonly Gender Other = new("OTHER", "Other", 5);
 
+    private static readonly Lazy<string> AllowedKeysCache = new(() => string.Join(", ", Items.Select(i => i.Key)));
+
     public string DisplayName { get; }
     public int SortOrder { get; }
 
-    public static string AllowedKeysDescription => string.Join(", ", Items.Select(i => i.Key));
+    public static string AllowedKeysDescription => AllowedKeysCache.Value;
 
     public static Gender FromKey(string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var normalized = key.Trim().ToUpperInvariant();
-        if (!TryGet(normalized, out var result))
+        if (!SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) || !TryGet(normalized, out var result))
         {
             throw new ArgumentException($"Invalid gender '{key}'. Allowed values: {AllowedKeysDescription}.", nameof(key));
         }
@@ -61,7 +63,7 @@ public sealed partial class Gender
     }
 
     public static bool IsValidKey(string? key) =>
-        !string.IsNullOrWhiteSpace(key) && TryGet(key.Trim().ToUpperInvariant(), out _);
+        SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) && TryGet(normalized, out _);
 }
 
 [SmartEnum<string>]
@@ -76,16 +78,17 @@ public sealed partial class TerminationCategory
     public static readonly TerminationCategory CompanyTransfer = new("COMPANY_TRANSFER", "Inter-Company Transfer", 7);
     public static readonly TerminationCategory Deceased = new("DECEASED", "Deceased", 8);
 
+    private static readonly Lazy<string> AllowedKeysCache = new(() => string.Join(", ", Items.Select(i => i.Key)));
+
     public string DisplayName { get; }
     public int SortOrder { get; }
 
-    public static string AllowedKeysDescription => string.Join(", ", Items.Select(i => i.Key));
+    public static string AllowedKeysDescription => AllowedKeysCache.Value;
 
     public static TerminationCategory FromKey(string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var normalized = key.Trim().ToUpperInvariant();
-        if (!TryGet(normalized, out var result))
+        if (!SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) || !TryGet(normalized, out var result))
         {
             throw new ArgumentException($"Invalid termination category '{key}'. Allowed values: {AllowedKeysDescription}.", nameof(key));
         }
@@ -94,7 +97,7 @@ public sealed partial class TerminationCategory
     }
 
     public static bool IsValidKey(string? key) =>
-        !string.IsNullOrWhiteSpace(key) && TryGet(key.Trim().ToUpperInvariant(), out _);
+        SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) && TryGet(normalized, out _);
 }
 
 [SmartEnum<string>]
@@ -131,16 +134,17 @@ public sealed partial class WorkforceActionType
     public static readonly WorkforceActionType PreHireCancelled = new("PRE_HIRE_CANCELLED", "Pre-Hire Cancelled", 28);
     public static readonly WorkforceActionType ScheduledActionCancelled = new("SCHEDULED_ACTION_CANCELLED", "Scheduled Action Cancelled", 29);
 
+    private static readonly Lazy<string> AllowedKeysCache = new(() => string.Join(", ", Items.Select(i => i.Key)));
+
     public string DisplayName { get; }
     public int SortOrder { get; }
 
-    public static string AllowedKeysDescription => string.Join(", ", Items.Select(i => i.Key));
+    public static string AllowedKeysDescription => AllowedKeysCache.Value;
 
     public static WorkforceActionType FromKey(string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var normalized = key.Trim().ToUpperInvariant();
-        if (!TryGet(normalized, out var result))
+        if (!SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) || !TryGet(normalized, out var result))
         {
             throw new ArgumentException($"Invalid workforce action type '{key}'. Allowed values: {AllowedKeysDescription}.", nameof(key));
         }
@@ -149,7 +153,7 @@ public sealed partial class WorkforceActionType
     }
 
     public static bool IsValidKey(string? key) =>
-        !string.IsNullOrWhiteSpace(key) && TryGet(key.Trim().ToUpperInvariant(), out _);
+        SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) && TryGet(normalized, out _);
 }
 
 [SmartEnum<string>]
@@ -160,16 +164,17 @@ public sealed partial class TransactionLifecycleState
     public static readonly TransactionLifecycleState Superseded = new("SUPERSEDED", "Superseded", 3);
     public static readonly TransactionLifecycleState Cancelled = new("CANCELLED", "Cancelled", 4);
 
+    private static readonly Lazy<string> AllowedKeysCache = new(() => string.Join(", ", Items.Select(i => i.Key)));
+
     public string DisplayName { get; }
     public int SortOrder { get; }
 
-    public static string AllowedKeysDescription => string.Join(", ", Items.Select(i => i.Key));
+    public static string AllowedKeysDescription => AllowedKeysCache.Value;
 
     public static TransactionLifecycleState FromKey(string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var normalized = key.Trim().ToUpperInvariant();
-        if (!TryGet(normalized, out var result))
+        if (!SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) || !TryGet(normalized, out var result))
         {
             throw new ArgumentException($"Invalid transaction lifecycle state '{key}'. Allowed values: {AllowedKeysDescription}.", nameof(key));
         }
@@ -178,7 +183,7 @@ public sealed partial class TransactionLifecycleState
     }
 
     public static bool IsValidKey(string? key) =>
-        !string.IsNullOrWhiteSpace(key) && TryGet(key.Trim().ToUpperInvariant(), out _);
+        SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) && TryGet(normalized, out _);
 }
 
 [SmartEnum<string>]
@@ -189,16 +194,17 @@ public sealed partial class TransactionSourceChannel
     public static readonly TransactionSourceChannel Import = new("IMPORT", "Bulk Data Import", 3);
     public static readonly TransactionSourceChannel SystemJob = new("SYSTEM_JOB", "System Effective-Date Job", 4);
 
+    private static readonly Lazy<string> AllowedKeysCache = new(() => string.Join(", ", Items.Select(i => i.Key)));
+
     public string DisplayName { get; }
     public int SortOrder { get; }
 
-    public static string AllowedKeysDescription => string.Join(", ", Items.Select(i => i.Key));
+    public static string AllowedKeysDescription => AllowedKeysCache.Value;
 
     public static TransactionSourceChannel FromKey(string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var normalized = key.Trim().ToUpperInvariant();
-        if (!TryGet(normalized, out var result))
+        if (!SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) || !TryGet(normalized, out var result))
         {
             throw new ArgumentException($"Invalid transaction source channel '{key}'. Allowed values: {AllowedKeysDescription}.", nameof(key));
         }
@@ -207,5 +213,5 @@ public sealed partial class TransactionSourceChannel
     }
 
     public static bool IsValidKey(string? key) =>
-        !string.IsNullOrWhiteSpace(key) && TryGet(key.Trim().ToUpperInvariant(), out _);
+        SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) && TryGet(normalized, out _);
 }

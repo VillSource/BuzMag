@@ -24,7 +24,7 @@ internal sealed class SearchPersonsSpec : Specification<Person, PersonSearchRow>
 
     public SearchPersonsSpec(
         SearchPersonsQuery request,
-        IReadOnlyCollection<Guid>? allowedPersonIds = null,
+        IQueryable<Guid>? allowedPersonIds = null,
         bool useILike = true)
     {
         ArgumentNullException.ThrowIfNull(request);

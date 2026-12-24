@@ -50,4 +50,3 @@ public sealed record UpsertEmergencyContactRequest(
     int PriorityOrder = 1);
 
 public sealed record BindUserRequest(string UserId, string? Reason = null);
-public sealed record ReasonOnlyRequest(string? Reason = null);

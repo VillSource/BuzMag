@@ -19,7 +19,7 @@ public sealed class UpdateWorkRelationshipTermsCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
         var wr = await aggregateLoader
-            .RequireByRefIdAsync(request.WorkRelationshipRefId, cancellationToken)
+            .RequireByRefIdAsync(request.WorkRelationshipRefId, WorkRelationshipLoadInclude.Periods, cancellationToken)
             .ConfigureAwait(false);
 
         var before = wr.ToSnapshot();

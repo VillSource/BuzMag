@@ -28,41 +28,8 @@ public sealed class CancelScheduledTransactionCommandHandler(
 
         targetTx.MarkCancelled();
 
-        var nameSlices = await dbContext.PersonNameHistories
-            .Where(n => n.SourceTransactionId == targetTx.Id)
-            .ToListAsync(cancellationToken)
+        await CancelSpawnedSlicesAsync(targetTx.Id, targetTx.ActionType, targetTx.InitiatedByUserId, cancellationToken)
             .ConfigureAwait(false);
-        foreach (var ns in nameSlices)
-        {
-            ns.Delete(targetTx.InitiatedByUserId, DateTimeOffset.UtcNow);
-        }
-
-        var statusPeriods = await dbContext.WorkRelationshipPeriods
-            .Where(p => p.SourceTransactionId == targetTx.Id)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-        foreach (var sp in statusPeriods)
-        {
-            sp.CancelScheduled();
-        }
-
-        var assignments = await dbContext.PositionAssignments
-            .Where(a => a.SourceTransactionId == targetTx.Id)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-        foreach (var a in assignments)
-        {
-            a.CancelScheduled();
-        }
-
-        var costSchedules = await dbContext.CostAllocationSchedules
-            .Where(c => c.SourceTransactionId == targetTx.Id)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-        foreach (var cs in costSchedules)
-        {
-            cs.CancelScheduled();
-        }
 
         var reversal = transactionRecorder.CreateEntry(
             personId: targetTx.PersonId,
@@ -81,5 +48,82 @@ public sealed class CancelScheduledTransactionCommandHandler(
 
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return reversal.ReferenceId;
+    }
+
+    private async Task CancelSpawnedSlicesAsync(
+        Guid transactionId,
+        string actionTypeKey,
+        string? initiatedByUserId,
+        CancellationToken cancellationToken)
+    {
+        var action = WorkforceActionType.FromKey(actionTypeKey);
+        var nowUtc = DateTimeOffset.UtcNow;
+
+        bool checkNameSlices = action == WorkforceActionType.PersonCreated || action == WorkforceActionType.LegalNameChanged;
+        bool checkPeriods = action == WorkforceActionType.Hire
+            || action == WorkforceActionType.Rehire
+            || action == WorkforceActionType.ProbationConfirmed
+            || action == WorkforceActionType.LeaveStarted
+            || action == WorkforceActionType.LeaveReturned
+            || action == WorkforceActionType.Suspended
+            || action == WorkforceActionType.Reinstated
+            || action == WorkforceActionType.Terminated;
+        bool checkAssignments = action == WorkforceActionType.Hire
+            || action == WorkforceActionType.Rehire
+            || action == WorkforceActionType.Promotion
+            || action == WorkforceActionType.Transfer
+            || action == WorkforceActionType.PositionAssigned
+            || action == WorkforceActionType.PositionAssignmentUpdated
+            || action == WorkforceActionType.ActingAssigned;
+        bool checkCostSchedules = action == WorkforceActionType.Hire
+            || action == WorkforceActionType.CostAllocationChanged;
+
+        if (checkNameSlices)
+        {
+            var nameSlices = await dbContext.PersonNameHistories
+                .Where(n => n.SourceTransactionId == transactionId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            foreach (var ns in nameSlices)
+            {
+                ns.Delete(initiatedByUserId, nowUtc);
+            }
+        }
+
+        if (checkPeriods)
+        {
+            var statusPeriods = await dbContext.WorkRelationshipPeriods
+                .Where(p => p.SourceTransactionId == transactionId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            foreach (var sp in statusPeriods)
+            {
+                sp.CancelScheduled();
+            }
+        }
+
+        if (checkAssignments)
+        {
+            var assignments = await dbContext.PositionAssignments
+                .Where(a => a.SourceTransactionId == transactionId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            foreach (var a in assignments)
+            {
+                a.CancelScheduled();
+            }
+        }
+
+        if (checkCostSchedules)
+        {
+            var costSchedules = await dbContext.CostAllocationSchedules
+                .Where(c => c.SourceTransactionId == transactionId)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            foreach (var cs in costSchedules)
+            {
+                cs.CancelScheduled();
+            }
+        }
     }
 }

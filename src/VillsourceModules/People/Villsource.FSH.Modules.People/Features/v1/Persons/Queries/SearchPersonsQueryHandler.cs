@@ -17,32 +17,14 @@ public sealed class SearchPersonsQueryHandler(PeopleDbContext dbContext)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        Guid[]? allowedPersonIds = null;
+        IQueryable<Guid>? allowedPersonIds = null;
         if (!string.IsNullOrWhiteSpace(request.LegalEntityRefId))
         {
             string leRef = request.LegalEntityRefId.Trim();
-            allowedPersonIds = await dbContext.WorkRelationships
+            allowedPersonIds = dbContext.WorkRelationships
                 .AsNoTracking()
                 .Where(w => w.LegalEntityRefId == leRef)
-                .Select(w => w.PersonId)
-                .Distinct()
-                .ToArrayAsync(cancellationToken)
-                .ConfigureAwait(false);
-
-            if (allowedPersonIds.Length == 0)
-            {
-                int pageNumber = request.PageNumber is null or <= 0 ? 1 : request.PageNumber.Value;
-                int pageSize = request.PageSize is null or <= 0 ? 20 : Math.Min(request.PageSize.Value, 200);
-
-                return new PagedResponse<PersonSummaryDto>
-                {
-                    Items = Array.Empty<PersonSummaryDto>(),
-                    PageNumber = pageNumber,
-                    PageSize = pageSize,
-                    TotalCount = 0,
-                    TotalPages = 0
-                };
-            }
+                .Select(w => w.PersonId);
         }
 
         bool useILike = dbContext.Database.IsNpgsql();

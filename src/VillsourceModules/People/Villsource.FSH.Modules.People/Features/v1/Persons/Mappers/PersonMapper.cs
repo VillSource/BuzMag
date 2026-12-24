@@ -91,25 +91,27 @@ internal static partial class PersonMapper
         var slice = evaluatedUtc.HasValue ? person.GetNameSliceAsOf(evaluatedUtc.Value) : null;
         var baseDto = person.ToBaseDetailDto();
 
+        var title = slice?.Title ?? baseDto.Title;
         var first = slice?.FirstName ?? baseDto.FirstName;
         var middle = slice is not null ? slice.MiddleName : baseDto.MiddleName;
         var last = slice?.LastName ?? baseDto.LastName;
+        var intlTitle = slice?.InternationalTitle ?? baseDto.InternationalTitle;
         var intlFirst = slice?.InternationalFirstName ?? baseDto.InternationalFirstName;
         var intlMiddle = slice is not null ? slice.InternationalMiddleName : baseDto.InternationalMiddleName;
         var intlLast = slice?.InternationalLastName ?? baseDto.InternationalLastName;
 
         return baseDto with
         {
-            Title = slice?.Title ?? baseDto.Title,
+            Title = title,
             FirstName = first,
             MiddleName = middle,
             LastName = last,
-            FullName = PersonRules.FormatFullName(first, middle, last),
-            InternationalTitle = slice?.InternationalTitle ?? baseDto.InternationalTitle,
+            FullName = PersonRules.FormatFullName(title, first, middle, last),
+            InternationalTitle = intlTitle,
             InternationalFirstName = intlFirst,
             InternationalMiddleName = intlMiddle,
             InternationalLastName = intlLast,
-            InternationalFullName = PersonRules.FormatFullName(intlFirst, intlMiddle, intlLast),
+            InternationalFullName = PersonRules.FormatFullName(intlTitle, intlFirst, intlMiddle, intlLast),
             EvaluatedAsOfUtc = evaluatedUtc,
             SensitiveProfile = includeSensitive ? person.ToSensitiveProfileDto() : null
         };

@@ -25,7 +25,7 @@ internal static class WorkRelationshipStatusTransitionHelper
         CancellationToken cancellationToken)
     {
         var wr = await aggregateLoader
-            .RequireByRefIdAsync(workRelationshipRefId, cancellationToken)
+            .RequireByRefIdAsync(workRelationshipRefId, WorkRelationshipLoadInclude.Periods, cancellationToken)
             .ConfigureAwait(false);
 
         var before = wr.ToSnapshot();

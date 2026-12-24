@@ -18,8 +18,9 @@ public sealed partial class OrganizationPositionSyncHandler(
     {
         ArgumentNullException.ThrowIfNull(@event);
 
+        var nowUtc = DateTimeOffset.UtcNow;
         var matchingAssignments = await dbContext.PositionAssignments
-            .Where(a => a.PositionCode == @event.Code && (!a.EffectiveTo.HasValue || a.EffectiveTo > DateTimeOffset.UtcNow))
+            .Where(a => a.PositionCode == @event.Code && (!a.EffectiveTo.HasValue || a.EffectiveTo > nowUtc))
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
@@ -28,15 +29,24 @@ public sealed partial class OrganizationPositionSyncHandler(
             return;
         }
 
-        foreach (var assignment in matchingAssignments)
+        // Batch by distinct PositionRefId so multiple incumbents on the same position trigger only 1 Mediator lookup.
+        var groupedByPosition = matchingAssignments
+            .GroupBy(a => a.PositionRefId, StringComparer.Ordinal);
+
+        foreach (var group in groupedByPosition)
         {
             try
             {
                 var pos = await mediator
-                    .Send(new GetPositionByRefIdQuery(assignment.PositionRefId), ct)
+                    .Send(new GetPositionByRefIdQuery(group.Key), ct)
                     .ConfigureAwait(false);
 
-                if (!string.IsNullOrWhiteSpace(pos.OrgUnitRefId))
+                if (string.IsNullOrWhiteSpace(pos.OrgUnitRefId))
+                {
+                    continue;
+                }
+
+                foreach (var assignment in group)
                 {
                     assignment.SyncPositionSnapshot(
                         pos.Code,
@@ -48,7 +58,7 @@ public sealed partial class OrganizationPositionSyncHandler(
 #pragma warning disable CA1031 // Best-effort denormalized snapshot sync
             catch (Exception ex)
             {
-                LogSyncFailed(assignment.PositionRefId, ex);
+                LogSyncFailed(group.Key, ex);
             }
 #pragma warning restore CA1031
         }

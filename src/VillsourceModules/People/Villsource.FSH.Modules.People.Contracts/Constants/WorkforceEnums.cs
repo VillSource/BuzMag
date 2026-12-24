@@ -10,16 +10,17 @@ public sealed partial class WorkerType
     public static readonly WorkerType Intern = new("INTERN", "Intern / Trainee", 3);
     public static readonly WorkerType Advisor = new("ADVISOR", "Advisor / Committee Member", 4);
 
+    private static readonly Lazy<string> AllowedKeysCache = new(() => string.Join(", ", Items.Select(i => i.Key)));
+
     public string DisplayName { get; }
     public int SortOrder { get; }
 
-    public static string AllowedKeysDescription => string.Join(", ", Items.Select(i => i.Key));
+    public static string AllowedKeysDescription => AllowedKeysCache.Value;
 
     public static WorkerType FromKey(string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var normalized = key.Trim().ToUpperInvariant();
-        if (!TryGet(normalized, out var result))
+        if (!SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) || !TryGet(normalized, out var result))
         {
             throw new ArgumentException($"Invalid worker type '{key}'. Allowed values: {AllowedKeysDescription}.", nameof(key));
         }
@@ -28,7 +29,7 @@ public sealed partial class WorkerType
     }
 
     public static bool IsValidKey(string? key) =>
-        !string.IsNullOrWhiteSpace(key) && TryGet(key.Trim().ToUpperInvariant(), out _);
+        SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) && TryGet(normalized, out _);
 }
 
 [SmartEnum<string>]
@@ -41,16 +42,17 @@ public sealed partial class EngagementCategory
     public static readonly EngagementCategory Seasonal = new("SEASONAL", "Seasonal / Casual", 5);
     public static readonly EngagementCategory Consulting = new("CONSULTING", "Independent Consulting", 6);
 
+    private static readonly Lazy<string> AllowedKeysCache = new(() => string.Join(", ", Items.Select(i => i.Key)));
+
     public string DisplayName { get; }
     public int SortOrder { get; }
 
-    public static string AllowedKeysDescription => string.Join(", ", Items.Select(i => i.Key));
+    public static string AllowedKeysDescription => AllowedKeysCache.Value;
 
     public static EngagementCategory FromKey(string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var normalized = key.Trim().ToUpperInvariant();
-        if (!TryGet(normalized, out var result))
+        if (!SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) || !TryGet(normalized, out var result))
         {
             throw new ArgumentException($"Invalid engagement category '{key}'. Allowed values: {AllowedKeysDescription}.", nameof(key));
         }
@@ -59,7 +61,7 @@ public sealed partial class EngagementCategory
     }
 
     public static bool IsValidKey(string? key) =>
-        !string.IsNullOrWhiteSpace(key) && TryGet(key.Trim().ToUpperInvariant(), out _);
+        SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) && TryGet(normalized, out _);
 }
 
 [SmartEnum<string>]
@@ -73,18 +75,19 @@ public sealed partial class WorkRelationshipStatus
     public static readonly WorkRelationshipStatus Terminated = new("TERMINATED", "Terminated", 6);
     public static readonly WorkRelationshipStatus CancelledHire = new("CANCELLED_HIRE", "Cancelled Pre-Hire", 7);
 
+    private static readonly Lazy<string> AllowedKeysCache = new(() => string.Join(", ", Items.Select(i => i.Key)));
+
     public string DisplayName { get; }
     public int SortOrder { get; }
 
     public bool IsOperational => this == Probation || this == Active;
 
-    public static string AllowedKeysDescription => string.Join(", ", Items.Select(i => i.Key));
+    public static string AllowedKeysDescription => AllowedKeysCache.Value;
 
     public static WorkRelationshipStatus FromKey(string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var normalized = key.Trim().ToUpperInvariant();
-        if (!TryGet(normalized, out var result))
+        if (!SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) || !TryGet(normalized, out var result))
         {
             throw new ArgumentException($"Invalid work relationship status '{key}'. Allowed values: {AllowedKeysDescription}.", nameof(key));
         }
@@ -93,7 +96,7 @@ public sealed partial class WorkRelationshipStatus
     }
 
     public static bool IsValidKey(string? key) =>
-        !string.IsNullOrWhiteSpace(key) && TryGet(key.Trim().ToUpperInvariant(), out _);
+        SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) && TryGet(normalized, out _);
 }
 
 [SmartEnum<string>]
@@ -104,18 +107,19 @@ public sealed partial class PositionAssignmentType
     public static readonly PositionAssignmentType Acting = new("ACTING", "Acting / Interim", 3);
     public static readonly PositionAssignmentType Secondment = new("SECONDMENT", "Secondment", 4);
 
+    private static readonly Lazy<string> AllowedKeysCache = new(() => string.Join(", ", Items.Select(i => i.Key)));
+
     public string DisplayName { get; }
     public int SortOrder { get; }
 
     public bool ConsumesHeadcountByDefault => this != Acting;
 
-    public static string AllowedKeysDescription => string.Join(", ", Items.Select(i => i.Key));
+    public static string AllowedKeysDescription => AllowedKeysCache.Value;
 
     public static PositionAssignmentType FromKey(string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        var normalized = key.Trim().ToUpperInvariant();
-        if (!TryGet(normalized, out var result))
+        if (!SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) || !TryGet(normalized, out var result))
         {
             throw new ArgumentException($"Invalid position assignment type '{key}'. Allowed values: {AllowedKeysDescription}.", nameof(key));
         }
@@ -124,5 +128,5 @@ public sealed partial class PositionAssignmentType
     }
 
     public static bool IsValidKey(string? key) =>
-        !string.IsNullOrWhiteSpace(key) && TryGet(key.Trim().ToUpperInvariant(), out _);
+        SmartEnumLookupHelper.TryNormalizeKey(key, out var normalized) && TryGet(normalized, out _);
 }

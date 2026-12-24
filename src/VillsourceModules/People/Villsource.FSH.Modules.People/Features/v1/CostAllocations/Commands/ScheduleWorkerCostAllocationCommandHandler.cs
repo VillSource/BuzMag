@@ -19,8 +19,18 @@ public sealed class ScheduleWorkerCostAllocationCommandHandler(
         ArgumentNullException.ThrowIfNull(request);
 
         var wr = await aggregateLoader
-            .RequireByRefIdAsync(request.WorkRelationshipRefId, cancellationToken)
+            .RequireByRefIdAsync(request.WorkRelationshipRefId, WorkRelationshipLoadInclude.CostAllocations, cancellationToken)
             .ConfigureAwait(false);
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var line in request.Lines)
+        {
+            var trimmedRef = line.CostCenterRefId.Trim();
+            if (!seen.Add(trimmedRef))
+            {
+                throw new InvalidOperationException($"Duplicate Cost Center '{trimmedRef}' in cost allocation schedule.");
+            }
+        }
 
         var resolvedLines = new List<(string CostCenterRefId, string CostCenterCode, decimal Percentage)>(request.Lines.Count);
         foreach (var line in request.Lines)

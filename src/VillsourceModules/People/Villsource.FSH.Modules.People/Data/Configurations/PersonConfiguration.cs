@@ -26,6 +26,8 @@ public sealed class PersonConfiguration : IEntityTypeConfiguration<Person>
             .HasFilter("\"IsDeleted\" = FALSE");
         builder.HasIndex(p => new { p.IsActive, p.LastName, p.FirstName })
             .HasFilter("\"IsDeleted\" = FALSE");
+        builder.HasIndex(p => new { p.IsActive, p.InternationalLastName, p.InternationalFirstName })
+            .HasFilter("\"IsDeleted\" = FALSE");
 
         builder.Property(p => p.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
         builder.Property(p => p.UserId).HasMaxLength(PersonRules.MaxUserIdLength);

@@ -23,28 +23,42 @@ public sealed class EndPositionAssignmentCommandHandler(
             .ConfigureAwait(false)
             ?? throw new NotFoundException($"Position assignment '{request.AssignmentRefId}' was not found.");
 
-        var wr = await dbContext.WorkRelationships
-            .Include(w => w.Person)
-            .FirstOrDefaultAsync(w => w.Id == assignment.WorkRelationshipId, cancellationToken)
+        var owner = await dbContext.WorkRelationships
+            .AsNoTracking()
+            .Where(w => w.Id == assignment.WorkRelationshipId)
+            .Select(w => new
+            {
+                w.Id,
+                w.ReferenceId,
+                w.PersonId,
+                w.LegalEntityRefId,
+                PersonRefId = w.Person != null ? w.Person.ReferenceId : null
+            })
+            .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false)
             ?? throw new NotFoundException("Owning work relationship was not found.");
 
+        if (string.IsNullOrWhiteSpace(owner.PersonRefId))
+        {
+            throw new NotFoundException($"Person for work relationship '{owner.ReferenceId}' was not found.");
+        }
+
         var before = assignment.ToSnapshot();
-        assignment.End(request.EffectiveToUtc, wr.ReferenceId, wr.Person!.ReferenceId, request.Reason);
+        assignment.End(request.EffectiveToUtc, owner.ReferenceId, owner.PersonRefId, request.Reason);
 
         var actionType = assignment.AssignmentType == PositionAssignmentType.Acting.Key
             ? WorkforceActionType.ActingEnded
             : WorkforceActionType.PositionAssignmentEnded;
 
         transactionRecorder.CreateEntry(
-            personId: wr.PersonId,
-            personRefId: wr.Person.ReferenceId,
+            personId: owner.PersonId,
+            personRefId: owner.PersonRefId,
             actionType: actionType,
             summary: $"Ended '{assignment.AssignmentType}' seat '{assignment.PositionCode}' effective '{assignment.EffectiveTo:yyyy-MM-dd}'",
             effectiveDateUtc: assignment.EffectiveTo!.Value,
-            workRelationshipId: wr.Id,
-            workRelationshipRefId: wr.ReferenceId,
-            legalEntityRefId: wr.LegalEntityRefId,
+            workRelationshipId: owner.Id,
+            workRelationshipRefId: owner.ReferenceId,
+            legalEntityRefId: owner.LegalEntityRefId,
             reasonCode: request.Reason,
             sourceChannel: request.SourceChannel,
             sourceDocumentRef: request.SourceDocumentRef,

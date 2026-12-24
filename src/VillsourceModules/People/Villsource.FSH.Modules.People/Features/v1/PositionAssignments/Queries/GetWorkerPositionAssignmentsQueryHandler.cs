@@ -4,7 +4,6 @@ using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Villsource.FSH.Modules.People.Contracts.v1.PositionAssignments;
 using Villsource.FSH.Modules.People.Data;
-using Villsource.FSH.Modules.People.Features.v1.PositionAssignments.Mappers;
 using Villsource.FSH.Modules.People.Features.v1.PositionAssignments.Specifications;
 
 namespace Villsource.FSH.Modules.People.Features.v1.PositionAssignments.Queries;
@@ -18,20 +17,29 @@ public sealed class GetWorkerPositionAssignmentsQueryHandler(PeopleDbContext dbC
     {
         ArgumentNullException.ThrowIfNull(request);
         var utc = (request.AsOfUtc ?? DateTimeOffset.UtcNow).ToUniversalTime();
+        var wrRef = request.WorkRelationshipRefId.Trim();
 
-        var wr = await dbContext.WorkRelationships
-            .ApplySpecification(new GetWorkRelationshipWithPositionAssignmentsSpec(request.WorkRelationshipRefId))
+        var owner = await dbContext.WorkRelationships
+            .AsNoTracking()
+            .Where(w => w.ReferenceId == wrRef)
+            .Select(w => new
+            {
+                w.Id,
+                w.ReferenceId,
+                PersonRefId = w.Person != null ? w.Person.ReferenceId : string.Empty
+            })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false)
             ?? throw new NotFoundException($"Work relationship '{request.WorkRelationshipRefId}' was not found.");
 
-        var personRef = wr.Person?.ReferenceId ?? string.Empty;
-
-        return wr.PositionAssignments
-            .Where(a => !a.IsDeleted && (!request.ActiveOnlyAtAsOf || a.IsEffectiveAt(utc)))
-            .OrderByDescending(a => a.IsPrimary)
-            .ThenByDescending(a => a.EffectiveFrom)
-            .Select(a => a.ToDto(wr.ReferenceId, personRef, utc))
-            .ToList();
+        return await dbContext.PositionAssignments
+            .ApplySpecification(new GetPositionAssignmentsByWorkRelationshipIdSpec(
+                owner.Id,
+                owner.ReferenceId,
+                owner.PersonRefId,
+                request.ActiveOnlyAtAsOf,
+                utc))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 }

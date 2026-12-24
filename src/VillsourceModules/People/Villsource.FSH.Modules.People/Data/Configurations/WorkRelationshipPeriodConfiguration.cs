@@ -18,6 +18,8 @@ public sealed class WorkRelationshipPeriodConfiguration : IEntityTypeConfigurati
         builder.HasIndex(x => x.ReferenceId).IsUnique();
         builder.HasIndex(x => new { x.WorkRelationshipId, x.EffectiveFrom, x.EffectiveTo })
             .HasFilter("\"IsDeleted\" = FALSE");
+        builder.HasIndex(x => x.SourceTransactionId)
+            .HasFilter("\"SourceTransactionId\" IS NOT NULL AND \"IsDeleted\" = FALSE");
 
         builder.Property(x => x.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
         builder.Property(x => x.Status).HasMaxLength(40).IsRequired();

@@ -7,7 +7,12 @@ using Villsource.FSH.Modules.People.Domain.WorkRelationships;
 
 namespace Villsource.FSH.Modules.People.Features.v1.WorkRelationships.Specifications;
 
-internal sealed class SearchWorkRelationshipsSpec : Specification<WorkRelationship, WorkRelationshipSummaryDto>
+internal sealed record WorkRelationshipSearchRow(
+    Guid Id,
+    DateTimeOffset OriginalHireDate,
+    WorkRelationshipSummaryDto Dto);
+
+internal sealed class SearchWorkRelationshipsSpec : Specification<WorkRelationship, WorkRelationshipSearchRow>
 {
     private static readonly IReadOnlyDictionary<string, Expression<Func<WorkRelationship, object>>> SortMappings =
         new Dictionary<string, Expression<Func<WorkRelationship, object>>>(StringComparer.OrdinalIgnoreCase)
@@ -19,11 +24,9 @@ internal sealed class SearchWorkRelationshipsSpec : Specification<WorkRelationsh
             ["createdOnUtc"] = w => w.CreatedOnUtc
         };
 
-    public SearchWorkRelationshipsSpec(SearchWorkRelationshipsQuery request, bool useILike = true)
+    public SearchWorkRelationshipsSpec(SearchWorkRelationshipsQuery request, DateTimeOffset evaluatedUtc, bool useILike = true)
     {
         ArgumentNullException.ThrowIfNull(request);
-
-        var utc = (request.AsOfUtc ?? DateTimeOffset.UtcNow).ToUniversalTime();
 
         if (!string.IsNullOrWhiteSpace(request.LegalEntityRefId))
         {
@@ -57,8 +60,8 @@ internal sealed class SearchWorkRelationshipsSpec : Specification<WorkRelationsh
                 Where(w => w.Periods.Any(p =>
                     p.Status == statusKey &&
                     (!p.EffectiveTo.HasValue || p.EffectiveTo.Value > p.EffectiveFrom) &&
-                    p.EffectiveFrom <= utc &&
-                    (!p.EffectiveTo.HasValue || p.EffectiveTo.Value > utc)));
+                    p.EffectiveFrom <= evaluatedUtc &&
+                    (!p.EffectiveTo.HasValue || p.EffectiveTo.Value > evaluatedUtc)));
             }
             else
             {
@@ -72,8 +75,8 @@ internal sealed class SearchWorkRelationshipsSpec : Specification<WorkRelationsh
             Where(w => w.PositionAssignments.Any(a =>
                 a.OrgUnitRefId == ouRef &&
                 (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > a.EffectiveFrom) &&
-                a.EffectiveFrom <= utc &&
-                (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > utc)));
+                a.EffectiveFrom <= evaluatedUtc &&
+                (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > evaluatedUtc)));
         }
 
         if (!string.IsNullOrWhiteSpace(request.PositionRefId))
@@ -82,8 +85,8 @@ internal sealed class SearchWorkRelationshipsSpec : Specification<WorkRelationsh
             Where(w => w.PositionAssignments.Any(a =>
                 a.PositionRefId == posRef &&
                 (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > a.EffectiveFrom) &&
-                a.EffectiveFrom <= utc &&
-                (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > utc)));
+                a.EffectiveFrom <= evaluatedUtc &&
+                (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > evaluatedUtc)));
         }
 
         if (!string.IsNullOrWhiteSpace(request.Keyword))
@@ -119,55 +122,35 @@ internal sealed class SearchWorkRelationshipsSpec : Specification<WorkRelationsh
             applyDefaultOrdering: () => OrderBy(w => w.WorkerCode),
             sortMappings: SortMappings);
 
-        Select(w => new WorkRelationshipSummaryDto(
-            w.ReferenceId,
-            w.Person != null ? w.Person.ReferenceId : string.Empty,
-            w.Person != null ? w.Person.UserId : null,
-            w.Person != null
-                ? w.Person.Title + " " + w.Person.FirstName + " " + w.Person.LastName
-                : string.Empty,
-            w.Person != null
-                ? w.Person.InternationalTitle + " " + w.Person.InternationalFirstName + " " + w.Person.InternationalLastName
-                : string.Empty,
-            w.Person != null ? w.Person.PrimaryWorkEmail : string.Empty,
-            w.LegalEntityRefId,
-            w.WorkerCode,
-            w.WorkerType,
-            w.EngagementCategory,
-            w.Periods
-                .Where(p =>
-                    (!p.EffectiveTo.HasValue || p.EffectiveTo.Value > p.EffectiveFrom) &&
-                    p.EffectiveFrom <= utc &&
-                    (!p.EffectiveTo.HasValue || p.EffectiveTo.Value > utc))
-                .OrderByDescending(p => p.EffectiveFrom)
-                .Select(p => p.Status)
-                .FirstOrDefault() ?? w.CurrentStatus,
-            w.CurrentStatus,
-            w.IsPrimaryRelationship,
-            w.IsActive,
-            w.HireDate,
-            w.ProbationEndDate,
-            w.ExpectedEndDate,
-            w.TerminationDate,
-            w.PositionAssignments
-                .Where(a => a.IsPrimary && (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > a.EffectiveFrom) && a.EffectiveFrom <= utc && (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > utc))
-                .OrderByDescending(a => a.EffectiveFrom)
-                .Select(a => a.PositionRefId)
-                .FirstOrDefault(),
-            w.PositionAssignments
-                .Where(a => a.IsPrimary && (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > a.EffectiveFrom) && a.EffectiveFrom <= utc && (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > utc))
-                .OrderByDescending(a => a.EffectiveFrom)
-                .Select(a => a.PositionCode)
-                .FirstOrDefault(),
-            w.PositionAssignments
-                .Where(a => a.IsPrimary && (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > a.EffectiveFrom) && a.EffectiveFrom <= utc && (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > utc))
-                .OrderByDescending(a => a.EffectiveFrom)
-                .Select(a => a.PositionTitle)
-                .FirstOrDefault(),
-            w.PositionAssignments
-                .Where(a => a.IsPrimary && (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > a.EffectiveFrom) && a.EffectiveFrom <= utc && (!a.EffectiveTo.HasValue || a.EffectiveTo.Value > utc))
-                .OrderByDescending(a => a.EffectiveFrom)
-                .Select(a => a.OrgUnitRefId)
-                .FirstOrDefault()));
+        Select(w => new WorkRelationshipSearchRow(
+            w.Id,
+            w.OriginalHireDate,
+            new WorkRelationshipSummaryDto(
+                w.ReferenceId,
+                w.Person != null ? w.Person.ReferenceId : string.Empty,
+                w.Person != null ? w.Person.UserId : null,
+                w.Person != null
+                    ? w.Person.Title + " " + w.Person.FirstName + " " + w.Person.LastName
+                    : string.Empty,
+                w.Person != null
+                    ? w.Person.InternationalTitle + " " + w.Person.InternationalFirstName + " " + w.Person.InternationalLastName
+                    : string.Empty,
+                w.Person != null ? w.Person.PrimaryWorkEmail : string.Empty,
+                w.LegalEntityRefId,
+                w.WorkerCode,
+                w.WorkerType,
+                w.EngagementCategory,
+                w.CurrentStatus,
+                w.CurrentStatus,
+                w.IsPrimaryRelationship,
+                w.IsActive,
+                w.HireDate,
+                w.ProbationEndDate,
+                w.ExpectedEndDate,
+                w.TerminationDate,
+                null,
+                null,
+                null,
+                null)));
     }
 }

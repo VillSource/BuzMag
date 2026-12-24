@@ -21,6 +21,8 @@ public sealed class PersonNameHistoryConfiguration : IEntityTypeConfiguration<Pe
         builder.HasIndex(x => x.ReferenceId).IsUnique();
         builder.HasIndex(x => new { x.PersonId, x.EffectiveFrom, x.EffectiveTo })
             .HasFilter("\"IsDeleted\" = FALSE");
+        builder.HasIndex(x => x.SourceTransactionId)
+            .HasFilter("\"SourceTransactionId\" IS NOT NULL AND \"IsDeleted\" = FALSE");
 
         builder.Property(x => x.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
         builder.Property(x => x.Title).HasMaxLength(PersonRules.MaxTitleLength).IsRequired();

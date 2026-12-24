@@ -6,12 +6,9 @@ namespace Villsource.FSH.Modules.People.Features.v1.Transactions.Specifications;
 
 internal sealed class GetPersonTimelineSpec : Specification<WorkforceTransaction, WorkforceTransactionSummaryDto>
 {
-    public GetPersonTimelineSpec(string personRefId, string? workRelationshipRefId = null)
+    public GetPersonTimelineSpec(Guid personId, string? workRelationshipRefId = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(personRefId);
-        var pRef = personRefId.Trim();
-
-        Where(t => t.PersonRefId == pRef);
+        Where(t => t.PersonId == personId);
 
         if (!string.IsNullOrWhiteSpace(workRelationshipRefId))
         {

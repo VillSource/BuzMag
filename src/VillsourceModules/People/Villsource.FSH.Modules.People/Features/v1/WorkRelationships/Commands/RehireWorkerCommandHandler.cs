@@ -20,8 +20,12 @@ public sealed class RehireWorkerCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        var includes = request.InitialPrimaryPosition is not null
+            ? WorkRelationshipLoadInclude.Periods | WorkRelationshipLoadInclude.PositionAssignments
+            : WorkRelationshipLoadInclude.Periods;
+
         var wr = await aggregateLoader
-            .RequireByRefIdAsync(request.WorkRelationshipRefId, cancellationToken)
+            .RequireByRefIdAsync(request.WorkRelationshipRefId, includes, cancellationToken)
             .ConfigureAwait(false);
 
         var before = wr.ToSnapshot();

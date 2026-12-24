@@ -18,18 +18,20 @@ public sealed class GetPersonTimelineQueryHandler(PeopleDbContext dbContext)
         ArgumentNullException.ThrowIfNull(request);
 
         var pRef = request.PersonRefId.Trim();
-        var exists = await dbContext.Persons
+        Guid? personId = await dbContext.Persons
             .AsNoTracking()
-            .AnyAsync(p => p.ReferenceId == pRef, cancellationToken)
+            .Where(p => p.ReferenceId == pRef)
+            .Select(p => (Guid?)p.Id)
+            .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        if (!exists)
+        if (!personId.HasValue)
         {
             throw new NotFoundException($"Person '{request.PersonRefId}' was not found.");
         }
 
         return await dbContext.WorkforceTransactions
-            .ApplySpecification(new GetPersonTimelineSpec(pRef, request.WorkRelationshipRefId))
+            .ApplySpecification(new GetPersonTimelineSpec(personId.Value, request.WorkRelationshipRefId))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }

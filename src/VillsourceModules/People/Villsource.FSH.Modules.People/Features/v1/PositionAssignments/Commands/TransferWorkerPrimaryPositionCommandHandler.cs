@@ -21,7 +21,7 @@ public sealed class TransferWorkerPrimaryPositionCommandHandler(
         ArgumentNullException.ThrowIfNull(request);
 
         var wr = await aggregateLoader
-            .RequireByRefIdAsync(request.WorkRelationshipRefId, cancellationToken)
+            .RequireByRefIdAsync(request.WorkRelationshipRefId, WorkRelationshipLoadInclude.PositionAssignments, cancellationToken)
             .ConfigureAwait(false);
 
         var legalEntity = await orgValidator

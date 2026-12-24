@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Villsource.FSH.Modules.People.Contracts.Authorization;
 using Villsource.FSH.Modules.People.Contracts.v1.WorkRelationships;
-using Villsource.FSH.Modules.People.Features.v1.Persons.Endpoints;
+using Villsource.FSH.Modules.People.Features.v1.Common;
 
 namespace Villsource.FSH.Modules.People.Features.v1.WorkRelationships.Endpoints;
 

@@ -18,22 +18,36 @@ public sealed class DeletePersonCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        var pRef = request.PersonRefId.Trim();
+        Guid? personId = await dbContext.Persons
+            .AsNoTracking()
+            .Where(p => p.ReferenceId == pRef)
+            .Select(p => (Guid?)p.Id)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!personId.HasValue)
+        {
+            throw new NotFoundException($"Person '{request.PersonRefId}' was not found.");
+        }
+
+        var hasActiveRelationships = await dbContext.WorkRelationships
+            .AnyAsync(w => w.PersonId == personId.Value && w.IsActive, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (hasActiveRelationships)
+        {
+            throw new InvalidOperationException("Cannot delete a person while active work relationships exist.");
+        }
+
         var person = await dbContext.Persons
             .Include(p => p.NameHistory)
             .Include(p => p.Identifications)
             .Include(p => p.EmergencyContacts)
-            .FirstOrDefaultAsync(p => p.ReferenceId == request.PersonRefId.Trim(), cancellationToken)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(p => p.Id == personId.Value, cancellationToken)
             .ConfigureAwait(false)
             ?? throw new NotFoundException($"Person '{request.PersonRefId}' was not found.");
-
-        var hasAnyRelationships = await dbContext.WorkRelationships
-            .AnyAsync(w => w.PersonId == person.Id && w.IsActive, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (hasAnyRelationships)
-        {
-            throw new InvalidOperationException("Cannot delete a person while active work relationships exist.");
-        }
 
         var before = person.ToProfileSnapshot();
         person.Delete();

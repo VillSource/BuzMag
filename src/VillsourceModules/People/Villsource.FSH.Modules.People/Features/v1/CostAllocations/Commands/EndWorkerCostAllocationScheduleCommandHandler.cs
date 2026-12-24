@@ -26,24 +26,38 @@ public sealed class EndWorkerCostAllocationScheduleCommandHandler(
             .ConfigureAwait(false)
             ?? throw new NotFoundException($"Cost allocation schedule '{request.ScheduleRefId}' was not found.");
 
-        var wr = await dbContext.WorkRelationships
-            .Include(w => w.Person)
-            .FirstOrDefaultAsync(w => w.Id == schedule.WorkRelationshipId, cancellationToken)
+        var owner = await dbContext.WorkRelationships
+            .AsNoTracking()
+            .Where(w => w.Id == schedule.WorkRelationshipId)
+            .Select(w => new
+            {
+                w.Id,
+                w.ReferenceId,
+                w.PersonId,
+                w.LegalEntityRefId,
+                PersonRefId = w.Person != null ? w.Person.ReferenceId : null
+            })
+            .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false)
             ?? throw new NotFoundException("Owning work relationship was not found.");
+
+        if (string.IsNullOrWhiteSpace(owner.PersonRefId))
+        {
+            throw new NotFoundException($"Person for work relationship '{owner.ReferenceId}' was not found.");
+        }
 
         var before = new { schedule.ReferenceId, schedule.EffectiveFrom, schedule.EffectiveTo };
         schedule.CloseAt(request.EffectiveToUtc, request.Reason);
 
         transactionRecorder.CreateEntry(
-            personId: wr.PersonId,
-            personRefId: wr.Person!.ReferenceId,
+            personId: owner.PersonId,
+            personRefId: owner.PersonRefId,
             actionType: WorkforceActionType.CostAllocationChanged,
             summary: $"Ended Cost Center allocation schedule '{schedule.ReferenceId}' at '{schedule.EffectiveTo:yyyy-MM-dd}'",
             effectiveDateUtc: schedule.EffectiveTo!.Value,
-            workRelationshipId: wr.Id,
-            workRelationshipRefId: wr.ReferenceId,
-            legalEntityRefId: wr.LegalEntityRefId,
+            workRelationshipId: owner.Id,
+            workRelationshipRefId: owner.ReferenceId,
+            legalEntityRefId: owner.LegalEntityRefId,
             reasonCode: request.Reason,
             sourceChannel: request.SourceChannel,
             sourceDocumentRef: request.SourceDocumentRef,

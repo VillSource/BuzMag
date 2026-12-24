@@ -89,6 +89,16 @@ public sealed class HireWorkerCommandHandler(
 
         if (request.InitialCostAllocations is { Count: > 0 })
         {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var line in request.InitialCostAllocations)
+            {
+                var trimmedRef = line.CostCenterRefId.Trim();
+                if (!seen.Add(trimmedRef))
+                {
+                    throw new InvalidOperationException($"Duplicate Cost Center '{trimmedRef}' in initial cost allocation schedule.");
+                }
+            }
+
             var resolvedLines = new List<(string CostCenterRefId, string CostCenterCode, decimal Percentage)>(request.InitialCostAllocations.Count);
             foreach (var line in request.InitialCostAllocations)
             {

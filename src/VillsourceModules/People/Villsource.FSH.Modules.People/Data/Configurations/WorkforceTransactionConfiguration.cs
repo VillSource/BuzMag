@@ -17,8 +17,14 @@ public sealed class WorkforceTransactionConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.Id).ValueGeneratedNever();
 
         builder.HasIndex(x => x.ReferenceId).IsUnique();
+        builder.HasIndex(x => x.RecordedOnUtc);
         builder.HasIndex(x => new { x.PersonId, x.EffectiveDateUtc, x.RecordedOnUtc });
+        builder.HasIndex(x => new { x.PersonRefId, x.EffectiveDateUtc, x.RecordedOnUtc });
         builder.HasIndex(x => new { x.WorkRelationshipId, x.EffectiveDateUtc });
+        builder.HasIndex(x => new { x.WorkRelationshipRefId, x.RecordedOnUtc })
+            .HasFilter("\"WorkRelationshipRefId\" IS NOT NULL");
+        builder.HasIndex(x => new { x.LegalEntityRefId, x.RecordedOnUtc })
+            .HasFilter("\"LegalEntityRefId\" IS NOT NULL");
         builder.HasIndex(x => new { x.LifecycleState, x.EffectiveDateUtc });
 
         builder.Property(x => x.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();

@@ -27,7 +27,7 @@ public sealed class UpdatePositionAssignmentCommandHandler(
             ?? throw new NotFoundException($"Position assignment '{request.AssignmentRefId}' was not found.");
 
         var wr = await aggregateLoader
-            .RequireByIdAsync(assignment.WorkRelationshipId, cancellationToken)
+            .RequireByIdAsync(assignment.WorkRelationshipId, WorkRelationshipLoadInclude.PositionAssignments, cancellationToken)
             .ConfigureAwait(false);
 
         if (!string.IsNullOrWhiteSpace(request.WorkLocationTaxBranchRefId))

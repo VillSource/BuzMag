@@ -22,6 +22,8 @@ public sealed class PositionAssignmentConfiguration : IEntityTypeConfiguration<P
             .HasFilter("\"IsDeleted\" = FALSE");
         builder.HasIndex(x => new { x.PersonId, x.EffectiveFrom, x.EffectiveTo })
             .HasFilter("\"IsDeleted\" = FALSE");
+        builder.HasIndex(x => x.SourceTransactionId)
+            .HasFilter("\"SourceTransactionId\" IS NOT NULL AND \"IsDeleted\" = FALSE");
 
         builder.Property(x => x.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
         builder.Property(x => x.LegalEntityRefId).HasMaxLength(VillsourceId.KeySizes).IsRequired();

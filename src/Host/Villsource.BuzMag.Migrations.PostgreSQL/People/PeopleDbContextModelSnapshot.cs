@@ -138,6 +138,9 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
 
                     b.HasKey("Id");
 
+                    b.HasIndex("SourceTransactionId")
+                        .HasFilter("\"SourceTransactionId\" IS NOT NULL AND \"IsDeleted\" = FALSE");
+
                     b.HasIndex("ReferenceId", "TenantId")
                         .IsUnique()
                         .HasDatabaseName("IX_CostAllocationSchedules_ReferenceId");
@@ -355,6 +358,9 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                         .HasDatabaseName("IX_Persons_UserId")
                         .HasFilter("\"UserId\" IS NOT NULL AND \"IsDeleted\" = FALSE");
 
+                    b.HasIndex("IsActive", "InternationalLastName", "InternationalFirstName")
+                        .HasFilter("\"IsDeleted\" = FALSE");
+
                     b.HasIndex("IsActive", "LastName", "FirstName")
                         .HasFilter("\"IsDeleted\" = FALSE");
 
@@ -534,6 +540,9 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
 
                     b.HasKey("Id");
 
+                    b.HasIndex("SourceTransactionId")
+                        .HasFilter("\"SourceTransactionId\" IS NOT NULL AND \"IsDeleted\" = FALSE");
+
                     b.HasIndex("ReferenceId", "TenantId")
                         .IsUnique()
                         .HasDatabaseName("IX_PersonNameHistories_ReferenceId");
@@ -652,6 +661,9 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SourceTransactionId")
+                        .HasFilter("\"SourceTransactionId\" IS NOT NULL AND \"IsDeleted\" = FALSE");
 
                     b.HasIndex("ReferenceId", "TenantId")
                         .IsUnique()
@@ -777,6 +789,11 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
 
                     b.HasKey("Id");
 
+                    b.HasIndex("RecordedOnUtc");
+
+                    b.HasIndex("LegalEntityRefId", "RecordedOnUtc")
+                        .HasFilter("\"LegalEntityRefId\" IS NOT NULL");
+
                     b.HasIndex("LifecycleState", "EffectiveDateUtc");
 
                     b.HasIndex("ReferenceId", "TenantId")
@@ -785,7 +802,12 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
 
                     b.HasIndex("WorkRelationshipId", "EffectiveDateUtc");
 
+                    b.HasIndex("WorkRelationshipRefId", "RecordedOnUtc")
+                        .HasFilter("\"WorkRelationshipRefId\" IS NOT NULL");
+
                     b.HasIndex("PersonId", "EffectiveDateUtc", "RecordedOnUtc");
+
+                    b.HasIndex("PersonRefId", "EffectiveDateUtc", "RecordedOnUtc");
 
                     b.ToTable("WorkforceTransactions", "people");
 
@@ -978,6 +1000,9 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.People
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SourceTransactionId")
+                        .HasFilter("\"SourceTransactionId\" IS NOT NULL AND \"IsDeleted\" = FALSE");
 
                     b.HasIndex("ReferenceId", "TenantId")
                         .IsUnique()

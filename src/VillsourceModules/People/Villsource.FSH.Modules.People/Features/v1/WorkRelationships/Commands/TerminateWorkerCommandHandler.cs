@@ -19,7 +19,7 @@ public sealed class TerminateWorkerCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
         var wr = await aggregateLoader
-            .RequireByRefIdAsync(request.WorkRelationshipRefId, cancellationToken)
+            .RequireByRefIdAsync(request.WorkRelationshipRefId, WorkRelationshipLoadInclude.All, cancellationToken)
             .ConfigureAwait(false);
 
         var before = wr.ToSnapshot();
