@@ -488,7 +488,7 @@ public sealed class ElsaFlowchartBuilder
                 }
             }
 
-            if (act.Type is "Elsa.FlowDecision" or "Villsource.FSH.Modules.Organization.Workflows.Activities.ChainOfCommand.IsInChainOfCommand")
+            if (act.Type is "Elsa.FlowDecision" or "Villsource.BuzMag.Organization.Workflows.Activities.ChainOfCommand.IsInChainOfCommand")
             {
                 var outPorts = connections.Where(c => c.Source.Activity == act.Id).Select(c => c.Source.Port).ToHashSet();
                 if (!outPorts.Contains("True") && !outPorts.Contains("False"))
@@ -534,10 +534,10 @@ public sealed class ElsaWorkflowBuilderPlugin
         6. Elsa.SetOutput | inputs: OutputName(String), OutputValue(Object) | ports out: Done
         7. Elsa.RunJavaScript | inputs: Script(String, JavaScript), PossibleOutcomes(List<String>) | outputs: Result(Object)
         8. Elsa.Delay | inputs: TimeSpan(TimeSpan e.g. "00:01:00")
-        9. Villsource.Modules.Elsa.Core.Activities.CompareValues | inputs: Left(Object), Operator(String: ==,!=,>,<,>=,<=), Right(Object) | outputs: Result(Boolean)
+        9. Villsource.BuzMag.Elsa.Core.Activities.CompareValues | inputs: Left(Object), Operator(String: ==,!=,>,<,>=,<=), Right(Object) | outputs: Result(Boolean)
 
         === ORGANIZATION CHAIN-OF-COMMAND ACTIVITIES ===
-        Namespace prefix: Villsource.FSH.Modules.Organization.Workflows.Activities.ChainOfCommand.
+        Namespace prefix: Villsource.BuzMag.Organization.Workflows.Activities.ChainOfCommand.
         1. ResolveDirectManager | inputs: PositionRefId(String), ClimbToFirstActive(Boolean), IncludeInactive(Boolean) | outputs: IsFound(Boolean), Result(ChainOfCommandPositionDto)
         2. ResolveEffectiveManager | inputs: PositionRefId(String), DocumentTypeCode(String), FallbackToOuManager(Boolean), ClimbToFirstActive(Boolean) | outputs: EffectiveApproverPosition(ChainOfCommandPositionDto), NominalManagerPosition(ChainOfCommandPositionDto), IsDelegated(Boolean), IsFound(Boolean), Result(EffectiveManagerResolutionDto)
         3. ResolveManagerByApprovalLimit | inputs: PositionRefId(String), RequiredAmount(Decimal), Currency(String), DocumentTypeCode(String), FallbackToOuManager(Boolean) | outputs: EffectiveApproverPosition(ChainOfCommandPositionDto), IsDelegated(Boolean), IsFound(Boolean), Result(EffectiveManagerResolutionDto)
@@ -604,7 +604,7 @@ public sealed class ElsaWorkflowBuilderPlugin
     [RequiresUnreferencedCode("")]
     [RequiresDynamicCode("")]
     public string AddActivity(
-        [Description("typeName เต็มจาก Catalog เช่น Elsa.Start, Elsa.FlowDecision, Villsource.FSH.Modules.Organization.Workflows.Activities.ChainOfCommand.ResolveEffectiveManager")] string typeName,
+        [Description("typeName เต็มจาก Catalog เช่น Elsa.Start, Elsa.FlowDecision, Villsource.BuzMag.Organization.Workflows.Activities.ChainOfCommand.ResolveEffectiveManager")] string typeName,
         [Description("ชื่อแสดงผลบน Flowchart")] string displayText,
         [Description("JSON object ของ inputs รูปแบบ: {\"PositionRefId\":{\"typeName\":\"String\",\"expression\":{\"type\":\"JavaScript\",\"value\":\"getInput('PositionRef')\"}}} (ถ้าไม่มีใส่ \"{}\")")] string inputsJson = "{}",
         [Description("JSON object ของ outputs รูปแบบ: {\"Result\":{\"typeName\":\"ChainOfCommandPositionDto\",\"memoryReference\":{\"id\":\"var-xxxx\"}}} (ถ้าไม่มีใส่ \"{}\")")] string outputsJson = "{}",

@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Villsource.Modules.Oidc.Data;
+using Villsource.BuzMag.Oidc.Data;
 
 #nullable disable
 
@@ -23,7 +23,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Oidc
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Villsource.Modules.Oidc.Data.Entities.OidcApplication", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Oidc.Data.Entities.OidcApplication", b =>
                 {
                     b.Property<string>("Id")
                         .ValueGeneratedOnAdd()
@@ -88,7 +88,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Oidc
                     b.ToTable("OpenIddictApplications", "oidc");
                 });
 
-            modelBuilder.Entity("Villsource.Modules.Oidc.Data.Entities.OidcAuthorization", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Oidc.Data.Entities.OidcAuthorization", b =>
                 {
                     b.Property<string>("Id")
                         .ValueGeneratedOnAdd()
@@ -130,7 +130,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Oidc
                     b.ToTable("OpenIddictAuthorizations", "oidc");
                 });
 
-            modelBuilder.Entity("Villsource.Modules.Oidc.Data.Entities.OidcScope", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Oidc.Data.Entities.OidcScope", b =>
                 {
                     b.Property<string>("Id")
                         .ValueGeneratedOnAdd()
@@ -171,7 +171,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Oidc
                     b.ToTable("OpenIddictScopes", "oidc");
                 });
 
-            modelBuilder.Entity("Villsource.Modules.Oidc.Data.Entities.OidcToken", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Oidc.Data.Entities.OidcToken", b =>
                 {
                     b.Property<string>("Id")
                         .ValueGeneratedOnAdd()
@@ -231,7 +231,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Oidc
                     b.ToTable("OpenIddictTokens", "oidc");
                 });
 
-            modelBuilder.Entity("Villsource.Modules.Oidc.Domain.Ping", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Oidc.Domain.Ping", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -270,22 +270,22 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Oidc
                     b.ToTable("Ping", "oidc");
                 });
 
-            modelBuilder.Entity("Villsource.Modules.Oidc.Data.Entities.OidcAuthorization", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Oidc.Data.Entities.OidcAuthorization", b =>
                 {
-                    b.HasOne("Villsource.Modules.Oidc.Data.Entities.OidcApplication", "Application")
+                    b.HasOne("Villsource.BuzMag.Oidc.Data.Entities.OidcApplication", "Application")
                         .WithMany("Authorizations")
                         .HasForeignKey("ApplicationId");
 
                     b.Navigation("Application");
                 });
 
-            modelBuilder.Entity("Villsource.Modules.Oidc.Data.Entities.OidcToken", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Oidc.Data.Entities.OidcToken", b =>
                 {
-                    b.HasOne("Villsource.Modules.Oidc.Data.Entities.OidcApplication", "Application")
+                    b.HasOne("Villsource.BuzMag.Oidc.Data.Entities.OidcApplication", "Application")
                         .WithMany("Tokens")
                         .HasForeignKey("ApplicationId");
 
-                    b.HasOne("Villsource.Modules.Oidc.Data.Entities.OidcAuthorization", "Authorization")
+                    b.HasOne("Villsource.BuzMag.Oidc.Data.Entities.OidcAuthorization", "Authorization")
                         .WithMany("Tokens")
                         .HasForeignKey("AuthorizationId");
 
@@ -294,14 +294,14 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Oidc
                     b.Navigation("Authorization");
                 });
 
-            modelBuilder.Entity("Villsource.Modules.Oidc.Data.Entities.OidcApplication", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Oidc.Data.Entities.OidcApplication", b =>
                 {
                     b.Navigation("Authorizations");
 
                     b.Navigation("Tokens");
                 });
 
-            modelBuilder.Entity("Villsource.Modules.Oidc.Data.Entities.OidcAuthorization", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Oidc.Data.Entities.OidcAuthorization", b =>
                 {
                     b.Navigation("Tokens");
                 });

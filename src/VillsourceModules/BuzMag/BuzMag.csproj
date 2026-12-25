@@ -7,10 +7,14 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\Employees\Villsource.FSH.Modules.Employees.Contracts\Villsource.FSH.Modules.Employees.Contracts.csproj" />
-      <ProjectReference Include="..\Employees\Villsource.FSH.Modules.Employees\Villsource.FSH.Modules.Employees.csproj" />
-      <ProjectReference Include="..\Organization\Villsource.FSH.Modules.Organization.Contracts\Villsource.FSH.Modules.Organization.Contracts.csproj" />
-      <ProjectReference Include="..\Organization\Villsource.FSH.Modules.Organization\Villsource.FSH.Modules.Organization.csproj" />
+      <ProjectReference Include="..\Organization\Villsource.BuzMag.Organization.Contracts\Villsource.BuzMag.Organization.Contracts.csproj" />
+      <ProjectReference Include="..\Organization\Villsource.BuzMag.Organization\Villsource.BuzMag.Organization.csproj" />
+      <ProjectReference Include="..\People\Villsource.BuzMag.People.Contracts\Villsource.BuzMag.People.Contracts.csproj" />
+      <ProjectReference Include="..\People\Villsource.BuzMag.People\Villsource.BuzMag.People.csproj" />
+      <ProjectReference Include="..\TimeAttendance\Villsource.BuzMag.TimeAttendance.Contracts\Villsource.BuzMag.TimeAttendance.Contracts.csproj" />
+      <ProjectReference Include="..\TimeAttendance\Villsource.BuzMag.TimeAttendance\Villsource.BuzMag.TimeAttendance.csproj" />
+      <ProjectReference Include="..\Leave\Villsource.BuzMag.Leave.Contracts\Villsource.BuzMag.Leave.Contracts.csproj" />
+      <ProjectReference Include="..\Leave\Villsource.BuzMag.Leave\Villsource.BuzMag.Leave.csproj" />
     </ItemGroup>
 
 </Project>

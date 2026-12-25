@@ -1,0 +1,6 @@
+using FSH.Framework.Web.Modules;
+using System.Runtime.CompilerServices;
+using Villsource.BuzMag.Elsa;
+
+[assembly: FshModule(typeof(ElsaModule), 900)]
+[assembly: InternalsVisibleTo("Villsource.BuzMag.Elsa.Tests")]

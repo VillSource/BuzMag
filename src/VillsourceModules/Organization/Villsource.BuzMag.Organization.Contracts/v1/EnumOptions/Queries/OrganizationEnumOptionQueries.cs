@@ -1,0 +1,7 @@
+using Mediator;
+using Villsource.ObjectValue;
+
+namespace Villsource.BuzMag.Organization.Contracts.v1.EnumOptions.Queries;
+
+public sealed record GetJobLevelCategoryEnumOptionsQuery(
+    string? Keyword = null) : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;

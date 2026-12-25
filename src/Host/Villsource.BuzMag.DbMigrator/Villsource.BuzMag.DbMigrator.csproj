@@ -48,8 +48,16 @@
     <ProjectReference Include="..\..\Modules\Tickets\Modules.Tickets.Contracts\Modules.Tickets.Contracts.csproj" />
     <ProjectReference Include="..\..\Modules\Webhooks\Modules.Webhooks\Modules.Webhooks.csproj" />
     <ProjectReference Include="..\..\VillsourceModules\BuzMag\BuzMag.csproj" />
-    <ProjectReference Include="..\..\VillsourceModules\Elsa\Villsource.Modules.Elsa.Contracts\Villsource.Modules.Elsa.Contracts.csproj" />
-    <ProjectReference Include="..\..\VillsourceModules\Elsa\Villsource.Modules.Elsa\Villsource.Modules.Elsa.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\Elsa\Villsource.BuzMag.Elsa.Contracts\Villsource.BuzMag.Elsa.Contracts.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\Elsa\Villsource.BuzMag.Elsa\Villsource.BuzMag.Elsa.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\Workflows\Villsource.BuzMag.Workflows.Contracts\Villsource.BuzMag.Workflows.Contracts.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\Workflows\Villsource.BuzMag.Workflows\Villsource.BuzMag.Workflows.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\MasterData\Villsource.BuzMag.MasterData.Contracts\Villsource.BuzMag.MasterData.Contracts.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\MasterData\Villsource.BuzMag.MasterData\Villsource.BuzMag.MasterData.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\TimeAttendance\Villsource.BuzMag.TimeAttendance.Contracts\Villsource.BuzMag.TimeAttendance.Contracts.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\TimeAttendance\Villsource.BuzMag.TimeAttendance\Villsource.BuzMag.TimeAttendance.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\Leave\Villsource.BuzMag.Leave.Contracts\Villsource.BuzMag.Leave.Contracts.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\Leave\Villsource.BuzMag.Leave\Villsource.BuzMag.Leave.csproj" />
     <ProjectReference Include="..\Villsource.BuzMag.Migrations.PostgreSQL\Villsource.BuzMag.Migrations.PostgreSQL.csproj" />
   </ItemGroup>
 

@@ -28,10 +28,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics.CodeAnalysis;
-using Villsource.FSH.Modules.Organization.Data;
-using Villsource.FSH.Modules.Organization.Domain;
-using Villsource.FSH.Modules.Organization.Domain.CostCenters;
-using Villsource.FSH.Modules.Organization.Domain.LegalEntities;
+using Villsource.BuzMag.Organization.Data;
+using Villsource.BuzMag.Organization.Domain;
+using Villsource.BuzMag.Organization.Domain.CostCenters;
+using Villsource.BuzMag.Organization.Domain.LegalEntities;
 
 namespace Villsource.BuzMag.DbMigrator.DemoSeed;
 

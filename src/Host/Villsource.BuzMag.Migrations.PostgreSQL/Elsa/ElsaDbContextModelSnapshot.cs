@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using Villsource.Modules.Elsa.Data;
+using Villsource.BuzMag.Elsa.Data;
 
 #nullable disable
 
@@ -23,7 +23,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Elsa
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Villsource.Modules.Elsa.Domain.ApprovalInbox", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Elsa.Domain.ApprovalInbox", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()

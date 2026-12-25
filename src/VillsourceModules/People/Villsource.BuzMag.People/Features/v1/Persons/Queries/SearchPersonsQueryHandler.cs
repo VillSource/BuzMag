@@ -1,0 +1,74 @@
+using FSH.Framework.Persistence;
+using FSH.Framework.Shared.Persistence;
+using Mediator;
+using Microsoft.EntityFrameworkCore;
+using Villsource.BuzMag.People.Contracts.v1.Persons;
+using Villsource.BuzMag.People.Data;
+using Villsource.BuzMag.People.Features.v1.Persons.Specifications;
+
+namespace Villsource.BuzMag.People.Features.v1.Persons.Queries;
+
+public sealed class SearchPersonsQueryHandler(PeopleDbContext dbContext)
+    : IRequestHandler<SearchPersonsQuery, PagedResponse<PersonSummaryDto>>
+{
+    public async ValueTask<PagedResponse<PersonSummaryDto>> Handle(
+        SearchPersonsQuery request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        IQueryable<Guid>? allowedPersonIds = null;
+        if (!string.IsNullOrWhiteSpace(request.LegalEntityRefId))
+        {
+            string leRef = request.LegalEntityRefId.Trim();
+            allowedPersonIds = dbContext.WorkRelationships
+                .AsNoTracking()
+                .Where(w => w.LegalEntityRefId == leRef)
+                .Select(w => w.PersonId);
+        }
+
+        bool useILike = dbContext.Database.IsNpgsql();
+        var spec = new SearchPersonsSpec(request, allowedPersonIds, useILike);
+
+        var pagedRows = await dbContext.Persons
+            .ApplySpecification(spec)
+            .ToPagedResponseAsync(request, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (pagedRows.Items.Count == 0)
+        {
+            return new PagedResponse<PersonSummaryDto>
+            {
+                Items = Array.Empty<PersonSummaryDto>(),
+                PageNumber = pagedRows.PageNumber,
+                PageSize = pagedRows.PageSize,
+                TotalCount = pagedRows.TotalCount,
+                TotalPages = pagedRows.TotalPages
+            };
+        }
+
+        var pagePersonIds = pagedRows.Items.Select(r => r.PersonId).Distinct().ToArray();
+        var activeCounts = await dbContext.WorkRelationships
+            .AsNoTracking()
+            .Where(w => pagePersonIds.Contains(w.PersonId) && w.IsActive)
+            .GroupBy(w => w.PersonId)
+            .Select(g => new { PersonId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.PersonId, x => x.Count, cancellationToken)
+            .ConfigureAwait(false);
+
+        var items = pagedRows.Items
+            .Select(r => activeCounts.TryGetValue(r.PersonId, out int count)
+                ? r.Dto with { ActiveRelationshipCount = count }
+                : r.Dto)
+            .ToList();
+
+        return new PagedResponse<PersonSummaryDto>
+        {
+            Items = items,
+            PageNumber = pagedRows.PageNumber,
+            PageSize = pagedRows.PageSize,
+            TotalCount = pagedRows.TotalCount,
+            TotalPages = pagedRows.TotalPages
+        };
+    }
+}

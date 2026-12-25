@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>Villsource.BuzMag.People.Tests</RootNamespace>
+        <AssemblyName>Villsource.BuzMag.People.Tests</AssemblyName>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+        <NoWarn>$(NoWarn);CA1515;CA1861;CA1707;CA1308;S2376;S4581</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="AutoFixture" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="NSubstitute" />
+        <PackageReference Include="Shouldly" />
+        <PackageReference Include="xunit" />
+        <PackageReference Include="xunit.runner.visualstudio" />
+        <PackageReference Include="coverlet.collector" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+        <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Elsa\Villsource.BuzMag.Elsa.Core\Villsource.BuzMag.Elsa.Core.csproj" />
+        <ProjectReference Include="..\..\Organization\Villsource.BuzMag.Organization\Villsource.BuzMag.Organization.csproj" />
+        <ProjectReference Include="..\..\Organization\Villsource.BuzMag.Organization.Contracts\Villsource.BuzMag.Organization.Contracts.csproj" />
+        <ProjectReference Include="..\Villsource.BuzMag.People\Villsource.BuzMag.People.csproj" />
+        <ProjectReference Include="..\Villsource.BuzMag.People.Contracts\Villsource.BuzMag.People.Contracts.csproj" />
+        <ProjectReference Include="..\Villsource.BuzMag.People.Workflows\Villsource.BuzMag.People.Workflows.csproj" />
+    </ItemGroup>
+
+</Project>
