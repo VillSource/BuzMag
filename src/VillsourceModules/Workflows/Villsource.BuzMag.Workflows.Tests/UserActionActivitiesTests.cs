@@ -390,6 +390,53 @@ public sealed class UserActionActivitiesTests
         ], ignoreOrder: true);
     }
 
+    [Theory]
+    [InlineData("\"Approve\"", UserActionType.Approve)]
+    [InlineData("\"approve\"", UserActionType.Approve)]
+    [InlineData("\"user-action:approve\"", UserActionType.Approve)]
+    [InlineData("\"user-action:REJECT\"", UserActionType.Reject)]
+    [InlineData("1", UserActionType.Approve)]
+    public void TriggerUserActionRequest_Should_Deserialize_Valid_Action_Formats(
+        string actionJson,
+        UserActionType expectedAction)
+    {
+        string json = $$"""
+            {
+              "instanceId": "811bf240d043c92b",
+              "correlationId": "a",
+              "activityId": "8a5cd312516de6ax",
+              "action": {{actionJson}}
+            }
+            """;
+
+        var request = System.Text.Json.JsonSerializer.Deserialize<TriggerUserActionRequest>(
+            json,
+            System.Text.Json.JsonSerializerOptions.Web);
+
+        request.ShouldNotBeNull();
+        request.Action.ShouldBe(expectedAction);
+    }
+
+    [Theory]
+    [InlineData("\"invalid\"")]
+    [InlineData("\"user-action:\"")]
+    [InlineData("999")]
+    public void TriggerUserActionRequest_Should_Reject_Invalid_Action_Formats(string actionJson)
+    {
+        string json = $$"""
+            {
+              "instanceId": "811bf240d043c92b",
+              "correlationId": "a",
+              "action": {{actionJson}}
+            }
+            """;
+
+        Should.Throw<System.Text.Json.JsonException>(() =>
+            System.Text.Json.JsonSerializer.Deserialize<TriggerUserActionRequest>(
+                json,
+                System.Text.Json.JsonSerializerOptions.Web));
+    }
+
     private static TriggerUserActionCommand CreateCommand(
         string instanceId,
         string correlationId,

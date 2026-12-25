@@ -5,7 +5,7 @@ namespace Villsource.BuzMag.Workflows.Constants;
 public static class WorkflowActivityConstants
 {
     public const string Category = "BuzMag Workflows";
-    public const string UserActionEventPrefix = "user-action:";
+    public const string UserActionEventPrefix = UserActionTypeJsonConverter.EventNamePrefix;
 
     public static string BuildUserActionEventName(UserActionType action, string? customActionName = null)
     {

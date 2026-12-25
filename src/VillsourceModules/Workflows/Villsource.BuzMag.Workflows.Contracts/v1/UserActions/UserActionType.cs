@@ -1,8 +1,11 @@
+using System.Text.Json.Serialization;
+
 namespace Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
 
 /// <summary>
 /// Supported user action types for Elsa <c>UserActionEvent</c> activities.
 /// </summary>
+[JsonConverter(typeof(UserActionTypeJsonConverter))]
 public enum UserActionType
 {
     Submit = 0,
