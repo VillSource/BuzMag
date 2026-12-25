@@ -12,23 +12,24 @@ namespace Villsource.BuzMag.Workflows.Activities;
 /// is derived from <see cref="ActionName"/> using the fixed format <c>user-action:&lt;action-name&gt;</c>.
 /// </summary>
 [Activity(
+    Version = 1,
     Namespace = "Villsource.BuzMag.Workflows",
     Category = WorkflowActivityConstants.Category,
     DisplayName = "Custom User Action",
-    Description = "Waits for a custom user action event with fixed event name format 'user-action:<action-name>'.",
+    Description = "Waits for a custom user action event with fixed event name format 'user-action:custom:<action-name>'.",
     Kind = ActivityKind.Trigger)]
 public class CustomUserActionEvent : UserActionActivityBase
 {
     private const string DefaultActionName = "custom";
 
     public CustomUserActionEvent()
-        : base(WorkflowActivityConstants.BuildUserActionEventName(DefaultActionName))
+        : base(WorkflowActivityConstants.BuildCustomUserActionEventName(DefaultActionName))
     {
     }
 
     [Input(
         DisplayName = "Action Name",
-        Description = "The custom user action name. Automatically formatted as 'user-action:<action-name>'.",
+        Description = "The custom user action name. Automatically formatted as 'user-action:custom:<action-name>'.",
         UIHint = InputUIHints.SingleLine,
         DefaultValue = DefaultActionName,
         Order = -1)]
@@ -43,6 +44,6 @@ public class CustomUserActionEvent : UserActionActivityBase
             actionName = DefaultActionName;
         }
 
-        return WorkflowActivityConstants.BuildUserActionEventName(actionName);
+        return WorkflowActivityConstants.BuildCustomUserActionEventName(actionName);
     }
 }

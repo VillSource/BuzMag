@@ -29,15 +29,10 @@ public sealed partial class TriggerUserActionCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        string resolvedAction = WorkflowActivityConstants.ResolveActionName(
-            command.Action,
-            command.CustomActionName);
+        var (isCustom, eventName, resolvedAction) =
+            WorkflowActivityConstants.ResolveUserActionTarget(command.Action);
 
-        string eventName = command.Action == UserActionType.Custom
-            ? WorkflowActivityConstants.BuildUserActionEventName(command.CustomActionName!)
-            : WorkflowActivityConstants.BuildUserActionEventName(command.Action);
-
-        string activityTypeName = command.Action == UserActionType.Custom
+        string activityTypeName = isCustom
             ? ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>()
             : ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>();
 
@@ -47,8 +42,6 @@ public sealed partial class TriggerUserActionCommandHandler(
         var bookmarkFilter = new BookmarkFilter
         {
             WorkflowInstanceId = command.InstanceId,
-            CorrelationId = command.CorrelationId,
-            ActivityInstanceId = command.ActivityId,
             Name = activityTypeName,
             Hash = bookmarkHash
         };
@@ -64,15 +57,11 @@ public sealed partial class TriggerUserActionCommandHandler(
                 activityTypeName,
                 eventName,
                 resolvedAction,
-                command.InstanceId,
-                command.CorrelationId,
-                command.ActivityId);
+                command.InstanceId);
 
             return new TriggerUserActionResponse(
                 EventName: eventName,
                 InstanceId: command.InstanceId,
-                CorrelationId: command.CorrelationId,
-                ActivityId: command.ActivityId,
                 Action: resolvedAction,
                 Dispatched: false);
         }
@@ -87,15 +76,11 @@ public sealed partial class TriggerUserActionCommandHandler(
             activityTypeName,
             eventName,
             resolvedAction,
-            command.InstanceId,
-            command.CorrelationId,
-            command.ActivityId);
+            command.InstanceId);
 
         var metadata = new StimulusMetadata
         {
             WorkflowInstanceId = command.InstanceId,
-            CorrelationId = command.CorrelationId,
-            ActivityInstanceId = command.ActivityId,
             Input = new Dictionary<string, object>
             {
                 [Event.EventInputWorkflowInputKey] = eventPayload
@@ -111,35 +96,29 @@ public sealed partial class TriggerUserActionCommandHandler(
         return new TriggerUserActionResponse(
             EventName: eventName,
             InstanceId: command.InstanceId,
-            CorrelationId: command.CorrelationId,
-            ActivityId: command.ActivityId,
             Action: resolvedAction,
             Dispatched: result.WorkflowInstanceResponses.Count > 0);
     }
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "No matching {ActivityTypeName} bookmark found for {EventName} ({Action}) on instance {InstanceId}, correlation {CorrelationId}, activity {ActivityId}; skipping dispatch")]
+        Message = "No matching {ActivityTypeName} bookmark found for {EventName} ({Action}) on instance {InstanceId}; skipping dispatch")]
     private static partial void LogBookmarkNotFound(
         ILogger logger,
         string activityTypeName,
         string eventName,
         string action,
-        string instanceId,
-        string correlationId,
-        string? activityId);
+        string instanceId);
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "Dispatching {ActivityTypeName} stimulus {EventName} ({Action}) to instance {InstanceId}, correlation {CorrelationId}, activity {ActivityId}")]
+        Message = "Dispatching {ActivityTypeName} stimulus {EventName} ({Action}) to instance {InstanceId}")]
     private static partial void LogDispatchingUserAction(
         ILogger logger,
         string activityTypeName,
         string eventName,
         string action,
-        string instanceId,
-        string correlationId,
-        string? activityId);
+        string instanceId);
 
     private sealed record UserActionEventPayload(
         string Action,

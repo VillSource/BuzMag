@@ -20,6 +20,26 @@ public static class UserActionEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        group.MapGet("/{instanceId}", async (
+                [FromRoute] string instanceId,
+                ISender mediator,
+                CancellationToken cancellationToken) =>
+            {
+                var query = new ListUserActionsQuery(InstanceId: instanceId);
+
+                IReadOnlyList<PendingUserActionDto> result = await mediator
+                    .Send(query, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return Results.Ok(result);
+            })
+            .RequirePermission(WorkflowsPermissions.UserActions.View)
+            .WithName("ListWorkflowUserActions")
+            .WithSummary("List pending user action bookmarks")
+            .WithDescription("Returns active Elsa bookmarks waiting for a UserActionEvent or CustomUserActionEvent matching the specified workflow instanceId.")
+            .Produces<IReadOnlyList<PendingUserActionDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
         group.MapPost("/", async (
                 [FromBody] TriggerUserActionRequest request,
                 ISender mediator,
@@ -27,10 +47,7 @@ public static class UserActionEndpoints
             {
                 var command = new TriggerUserActionCommand(
                     InstanceId: request.InstanceId,
-                    CorrelationId: request.CorrelationId,
-                    ActivityId: request.ActivityId,
                     Action: request.Action,
-                    CustomActionName: request.CustomActionName,
                     Payload: request.Payload,
                     Metadata: request.Metadata);
 
@@ -43,7 +60,7 @@ public static class UserActionEndpoints
             .RequirePermission(WorkflowsPermissions.UserActions.Execute)
             .WithName("TriggerWorkflowUserAction")
             .WithSummary("Trigger a UserActionEvent on a running workflow instance")
-            .WithDescription("Sends the supplied payload to the target UserActionEvent matching InstanceId, CorrelationId, and optional ActivityId.")
+            .WithDescription("Sends the supplied payload to the target UserActionEvent matching InstanceId.")
             .Produces<TriggerUserActionResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 

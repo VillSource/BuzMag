@@ -209,7 +209,7 @@ public sealed class UserActionActivitiesTests
         var bookmark = result.WorkflowState.Bookmarks.Single();
         bookmark.Name.ShouldBe(ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>());
         bookmark.Metadata.ShouldNotBeNull();
-        bookmark.Metadata["eventName"].ShouldBe("user-action:escalate_to_vp");
+        bookmark.Metadata["eventName"].ShouldBe("user-action:custom:escalate_to_vp");
         bookmark.Metadata["displayLabel"].ShouldBe("Escalate to VP");
     }
 
@@ -239,9 +239,7 @@ public sealed class UserActionActivitiesTests
 
         var command = CreateCommand(
             instanceId: "inst-1",
-            correlationId: "corr-1",
-            activityId: "act-1",
-            action: UserActionType.Approve,
+            action: "Approve",
             payload: new { Comment = "LGTM" });
 
         var response = await handler.Handle(command, CancellationToken.None);
@@ -253,8 +251,6 @@ public sealed class UserActionActivitiesTests
         await bookmarkStore.Received(1).FindAsync(
             Arg.Is<BookmarkFilter>(f =>
                 f.WorkflowInstanceId == "inst-1" &&
-                f.CorrelationId == "corr-1" &&
-                f.ActivityInstanceId == "act-1" &&
                 f.Name == ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>() &&
                 f.Hash == "hash-approve"),
             Arg.Any<CancellationToken>());
@@ -264,8 +260,6 @@ public sealed class UserActionActivitiesTests
             Arg.Is<EventStimulus>(s => s.EventName == "user-action:approve"),
             Arg.Is<StimulusMetadata>(m =>
                 m.WorkflowInstanceId == "inst-1" &&
-                m.CorrelationId == "corr-1" &&
-                m.ActivityInstanceId == "act-1" &&
                 m.Input != null &&
                 m.Input.ContainsKey(Event.EventInputWorkflowInputKey)),
             Arg.Any<CancellationToken>());
@@ -297,32 +291,25 @@ public sealed class UserActionActivitiesTests
 
         var command = CreateCommand(
             instanceId: "inst-2",
-            correlationId: "corr-2",
-            action: UserActionType.Custom,
-            customActionName: "Escalate");
+            action: "Escalate");
 
         var response = await handler.Handle(command, CancellationToken.None);
 
-        response.EventName.ShouldBe("user-action:escalate");
+        response.EventName.ShouldBe("user-action:custom:escalate");
         response.Action.ShouldBe("Escalate");
         response.Dispatched.ShouldBeTrue();
 
         await bookmarkStore.Received(1).FindAsync(
             Arg.Is<BookmarkFilter>(f =>
                 f.WorkflowInstanceId == "inst-2" &&
-                f.CorrelationId == "corr-2" &&
-                f.ActivityInstanceId == null &&
                 f.Name == ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>() &&
                 f.Hash == "hash-escalate"),
             Arg.Any<CancellationToken>());
 
         await stimulusSender.Received(1).SendAsync(
             ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>(),
-            Arg.Is<EventStimulus>(s => s.EventName == "user-action:escalate"),
-            Arg.Is<StimulusMetadata>(m =>
-                m.WorkflowInstanceId == "inst-2" &&
-                m.CorrelationId == "corr-2" &&
-                m.ActivityInstanceId == null),
+            Arg.Is<EventStimulus>(s => s.EventName == "user-action:custom:escalate"),
+            Arg.Is<StimulusMetadata>(m => m.WorkflowInstanceId == "inst-2"),
             Arg.Any<CancellationToken>());
     }
 
@@ -348,9 +335,7 @@ public sealed class UserActionActivitiesTests
 
         var command = CreateCommand(
             instanceId: "inst-missing",
-            correlationId: "corr-missing",
-            activityId: "act-1",
-            action: UserActionType.Approve);
+            action: "Approve");
 
         var response = await handler.Handle(command, CancellationToken.None);
 
@@ -366,18 +351,88 @@ public sealed class UserActionActivitiesTests
     }
 
     [Fact]
+    public async Task ListUserActionsQueryHandler_Should_Filter_And_Map_User_Action_Bookmarks()
+    {
+        string userActionType = ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>();
+        string customActionType = ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>();
+        var older = DateTimeOffset.UtcNow.AddMinutes(-10);
+        var newer = DateTimeOffset.UtcNow.AddMinutes(-2);
+
+        var bookmarkStore = Substitute.For<IBookmarkStore>();
+        bookmarkStore
+            .FindManyAsync(Arg.Any<BookmarkFilter>(), Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new StoredBookmark
+                {
+                    Id = "bm-custom",
+                    WorkflowInstanceId = "inst-1",
+                    CorrelationId = "corr-1",
+                    ActivityInstanceId = "act-2",
+                    Name = customActionType,
+                    Payload = new EventStimulus("user-action:custom:escalate"),
+                    Metadata = new Dictionary<string, string> { ["metadata"] = "{\"color\":\"orange\"}" },
+                    CreatedAt = newer
+                },
+                new StoredBookmark
+                {
+                    Id = "bm-builtin",
+                    WorkflowInstanceId = "inst-1",
+                    CorrelationId = "corr-1",
+                    ActivityInstanceId = "act-1",
+                    Name = userActionType,
+                    Metadata = new Dictionary<string, string> { ["eventName"] = "user-action:approve" },
+                    CreatedAt = older
+                }
+            ]);
+
+        var handler = new ListUserActionsQueryHandler(bookmarkStore);
+        var query = new ListUserActionsQuery(InstanceId: "inst-1");
+
+        var results = await handler.Handle(query, CancellationToken.None);
+
+        await bookmarkStore.Received(1).FindManyAsync(
+            Arg.Is<BookmarkFilter>(f =>
+                f.WorkflowInstanceId == "inst-1" &&
+                f.Names != null &&
+                f.Names.Count == 2 &&
+                f.Names.Contains(userActionType) &&
+                f.Names.Contains(customActionType)),
+            Arg.Any<CancellationToken>());
+
+        results.Count.ShouldBe(2);
+        results[0].EventName.ShouldBe("user-action:approve");
+        results[0].Action.ShouldBe("approve");
+        results[0].Metadata.ShouldBeNull();
+
+        results[1].EventName.ShouldBe("user-action:custom:escalate");
+        results[1].Action.ShouldBe("escalate");
+        results[1].Metadata.ShouldNotBeNull();
+        results[1].Metadata!["color"]!.ToString().ShouldBe("orange");
+    }
+
+    [Fact]
+    public void ListUserActionsQueryValidator_Should_Validate_InstanceId()
+    {
+        var validator = new ListUserActionsQueryValidator();
+
+        validator.Validate(new ListUserActionsQuery(InstanceId: "")).IsValid.ShouldBeFalse();
+        validator.Validate(new ListUserActionsQuery(InstanceId: "   ")).IsValid.ShouldBeFalse();
+        validator.Validate(new ListUserActionsQuery(InstanceId: "inst-1")).IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
     public void TriggerUserActionCommandValidator_Should_Validate_Required_And_Optional_Fields()
     {
         var validator = new TriggerUserActionCommandValidator();
 
-        validator.Validate(CreateCommand(instanceId: "", correlationId: "corr-1")).IsValid.ShouldBeFalse();
-        validator.Validate(CreateCommand(instanceId: "inst-1", correlationId: "")).IsValid.ShouldBeFalse();
-        validator.Validate(CreateCommand(instanceId: "inst-1", correlationId: "corr-1", activityId: "   ")).IsValid.ShouldBeFalse();
-        validator.Validate(CreateCommand(instanceId: "inst-1", correlationId: "corr-1", action: UserActionType.Custom)).IsValid.ShouldBeFalse();
+        validator.Validate(CreateCommand(instanceId: "")).IsValid.ShouldBeFalse();
+        validator.Validate(CreateCommand(instanceId: "inst-1", action: "")).IsValid.ShouldBeFalse();
+        validator.Validate(CreateCommand(instanceId: "inst-1", action: "user-action:")).IsValid.ShouldBeFalse();
+        validator.Validate(CreateCommand(instanceId: "inst-1", action: "user-action:custom:")).IsValid.ShouldBeFalse();
 
-        validator.Validate(CreateCommand(instanceId: "inst-1", correlationId: "corr-1")).IsValid.ShouldBeTrue();
-        validator.Validate(CreateCommand(instanceId: "inst-1", correlationId: "corr-1", activityId: "act-1")).IsValid.ShouldBeTrue();
-        validator.Validate(CreateCommand(instanceId: "inst-1", correlationId: "corr-1", action: UserActionType.Custom, customActionName: "escalate")).IsValid.ShouldBeTrue();
+        validator.Validate(CreateCommand(instanceId: "inst-1", action: "Approve")).IsValid.ShouldBeTrue();
+        validator.Validate(CreateCommand(instanceId: "inst-1", action: "escalate")).IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -458,7 +513,7 @@ public sealed class UserActionActivitiesTests
             new EventStimulus("user-action:reject"));
         string expectedCustomActionHash = stimulusHasher.Hash(
             ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>(),
-            new EventStimulus("user-action:requestinfo"));
+            new EventStimulus("user-action:custom:requestinfo"));
 
         triggers.Count.ShouldBe(2);
         triggers.Select(t => t.Hash).ShouldBe(
@@ -469,25 +524,23 @@ public sealed class UserActionActivitiesTests
         triggers.Select(t => ((EventStimulus)t.Payload!).EventName).ShouldBe(
         [
             "user-action:reject",
-            "user-action:requestinfo"
+            "user-action:custom:requestinfo"
         ], ignoreOrder: true);
     }
 
     [Theory]
-    [InlineData("\"Approve\"", UserActionType.Approve)]
-    [InlineData("\"approve\"", UserActionType.Approve)]
-    [InlineData("\"user-action:approve\"", UserActionType.Approve)]
-    [InlineData("\"user-action:REJECT\"", UserActionType.Reject)]
-    [InlineData("1", UserActionType.Approve)]
-    public void TriggerUserActionRequest_Should_Deserialize_Valid_Action_Formats(
+    [InlineData("\"Approve\"", "Approve")]
+    [InlineData("\"approve\"", "approve")]
+    [InlineData("\"user-action:approve\"", "user-action:approve")]
+    [InlineData("\"escalate\"", "escalate")]
+    [InlineData("\"user-action:custom:escalate\"", "user-action:custom:escalate")]
+    public void TriggerUserActionRequest_Should_Deserialize_Action_Strings(
         string actionJson,
-        UserActionType expectedAction)
+        string expectedAction)
     {
         string json = $$"""
             {
               "instanceId": "811bf240d043c92b",
-              "correlationId": "a",
-              "activityId": "8a5cd312516de6ax",
               "action": {{actionJson}}
             }
             """;
@@ -500,33 +553,10 @@ public sealed class UserActionActivitiesTests
         request.Action.ShouldBe(expectedAction);
     }
 
-    [Theory]
-    [InlineData("\"invalid\"")]
-    [InlineData("\"user-action:\"")]
-    [InlineData("999")]
-    public void TriggerUserActionRequest_Should_Reject_Invalid_Action_Formats(string actionJson)
-    {
-        string json = $$"""
-            {
-              "instanceId": "811bf240d043c92b",
-              "correlationId": "a",
-              "action": {{actionJson}}
-            }
-            """;
-
-        Should.Throw<System.Text.Json.JsonException>(() =>
-            System.Text.Json.JsonSerializer.Deserialize<TriggerUserActionRequest>(
-                json,
-                System.Text.Json.JsonSerializerOptions.Web));
-    }
-
     private static TriggerUserActionCommand CreateCommand(
         string instanceId,
-        string correlationId,
-        string? activityId = null,
-        UserActionType action = UserActionType.Submit,
-        string? customActionName = null,
+        string action = "Submit",
         object? payload = null,
         Dictionary<string, object?>? metadata = null) =>
-        new(instanceId, correlationId, activityId, action, customActionName, payload, metadata);
+        new(instanceId, action, payload, metadata);
 }

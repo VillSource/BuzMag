@@ -15,6 +15,7 @@ namespace Villsource.BuzMag.Workflows.Activities;
 /// in the format <c>user-action:&lt;action&gt;</c>.
 /// </summary>
 [Activity(
+    Version = 1,
     Namespace = "Villsource.BuzMag.Workflows",
     Category = WorkflowActivityConstants.Category,
     DisplayName = "User Action",

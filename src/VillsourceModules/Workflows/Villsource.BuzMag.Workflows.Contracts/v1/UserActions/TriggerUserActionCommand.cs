@@ -3,26 +3,22 @@ using Mediator;
 namespace Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
 
 /// <summary>
-/// Request body for triggering a <c>UserActionEvent</c> activity in a running workflow instance.
+/// Request body for triggering a <c>UserActionEvent</c> or <c>CustomUserActionEvent</c> activity
+/// in a running workflow instance. Built-in names (Submit, Approve, Reject, Withdrawn, Return)
+/// target <c>user-action:&lt;action&gt;</c>; any other name targets <c>user-action:custom:&lt;action&gt;</c>.
 /// </summary>
 public sealed record TriggerUserActionRequest(
     string InstanceId,
-    string CorrelationId,
-    string? ActivityId = null,
-    UserActionType Action = UserActionType.Submit,
-    string? CustomActionName = null,
+    string Action,
     object? Payload = null,
     Dictionary<string, object?>? Metadata = null);
 
 /// <summary>
-/// Command dispatched to publish a user action payload to the target Elsa <c>UserActionEvent</c>.
+/// Command dispatched to publish a user action payload to the target Elsa user action event.
 /// </summary>
 public sealed record TriggerUserActionCommand(
     string InstanceId,
-    string CorrelationId,
-    string? ActivityId,
-    UserActionType Action,
-    string? CustomActionName,
+    string Action,
     object? Payload,
     Dictionary<string, object?>? Metadata) : ICommand<TriggerUserActionResponse>;
 
@@ -32,7 +28,5 @@ public sealed record TriggerUserActionCommand(
 public sealed record TriggerUserActionResponse(
     string EventName,
     string InstanceId,
-    string CorrelationId,
-    string? ActivityId,
     string Action,
     bool Dispatched);
