@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Villsource.BuzMag.Organization.Domain.CostCenters;
-using Villsource.BuzMag.Organization.Domain.DocumentTypes;
 using Villsource.BuzMag.Organization.Domain.JobFamilies;
 using Villsource.BuzMag.Organization.Domain.JobGrades;
 using Villsource.BuzMag.Organization.Domain.Jobs;
@@ -37,7 +36,6 @@ public sealed class OrganizationDbContext(
     public DbSet<JobFamily> JobFamilies => Set<JobFamily>();
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<PositionDelegation> PositionDelegations => Set<PositionDelegation>();
-    public DbSet<DocumentType> DocumentTypes => Set<DocumentType>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

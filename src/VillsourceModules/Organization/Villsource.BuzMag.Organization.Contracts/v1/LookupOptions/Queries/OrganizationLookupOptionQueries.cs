@@ -36,14 +36,6 @@ public sealed record GetJobFamilyLookupOptionsQuery : ILookupOptionsQuery, IRequ
     public bool? IsActive { get; set; }
 }
 
-public sealed record GetDocumentTypeLookupOptionsQuery : ILookupOptionsQuery, IRequest<PagedResponse<UnifiedOptionItemDto>>
-{
-    public int? PageNumber { get; set; }
-    public int? PageSize { get; set; }
-    public string? Sort { get; set; }
-    public string? Keyword { get; set; }
-}
-
 public sealed record GetPositionLookupOptionsQuery : ILookupOptionsQuery, IRequest<PagedResponse<UnifiedOptionItemDto>>
 {
     public int? PageNumber { get; set; }

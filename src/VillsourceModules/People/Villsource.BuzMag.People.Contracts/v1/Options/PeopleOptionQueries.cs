@@ -10,8 +10,6 @@ public sealed record GetWorkerTypeEnumOptionsQuery(string? Keyword = null) : IRe
 public sealed record GetEngagementCategoryEnumOptionsQuery(string? Keyword = null) : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;
 public sealed record GetWorkRelationshipStatusEnumOptionsQuery(string? Keyword = null) : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;
 public sealed record GetPositionAssignmentTypeEnumOptionsQuery(string? Keyword = null) : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;
-public sealed record GetIdentificationTypeEnumOptionsQuery(string? Keyword = null) : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;
-public sealed record GetGenderEnumOptionsQuery(string? Keyword = null) : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;
 public sealed record GetTerminationCategoryEnumOptionsQuery(string? Keyword = null) : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;
 public sealed record GetWorkforceActionTypeEnumOptionsQuery(string? Keyword = null) : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;
 

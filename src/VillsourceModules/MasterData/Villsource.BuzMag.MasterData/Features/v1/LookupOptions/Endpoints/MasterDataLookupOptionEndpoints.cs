@@ -29,6 +29,9 @@ public static class MasterDataLookupOptionEndpoints
         group.MapGet("/languages", async ([AsParameters] GetLanguageLookupOptionsQuery q, ISender m, CancellationToken ct) => Results.Ok(await m.Send(q, ct).ConfigureAwait(false)))
             .WithName("LookupLanguages").WithSummary("Lookup languages").WithDescription("Retrieves paginated unified option items for global ISO 639-1 languages keyed by language code.")
             .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json").ProducesValidationProblem(StatusCodes.Status400BadRequest);
+        group.MapGet("/time-zones", async ([AsParameters] GetTimeZoneLookupOptionsQuery q, ISender m, CancellationToken ct) => Results.Ok(await m.Send(q, ct).ConfigureAwait(false)))
+            .WithName("LookupTimeZones").WithSummary("Lookup time zones").WithDescription("Retrieves paginated unified option items for canonical IANA time zones keyed by IANA ID.")
+            .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json").ProducesValidationProblem(StatusCodes.Status400BadRequest);
         group.MapGet("/units-of-measure", async ([AsParameters] GetUnitOfMeasureLookupOptionsQuery q, ISender m, CancellationToken ct) => Results.Ok(await m.Send(q, ct).ConfigureAwait(false)))
             .WithName("LookupUnitsOfMeasure").WithSummary("Lookup units of measure").WithDescription("Retrieves paginated unified option items for units of measure keyed by UoM code.")
             .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json").ProducesValidationProblem(StatusCodes.Status400BadRequest);

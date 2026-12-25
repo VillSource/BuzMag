@@ -1,19 +1,18 @@
 using FSH.Framework.Core.Exceptions;
-using Microsoft.EntityFrameworkCore;
-using Villsource.FSH.Exceptions;
-using Villsource.BuzMag.Organization.Data;
+using Villsource.BuzMag.MasterData.Contracts.Documents;
 using Villsource.BuzMag.Organization.Domain.PositionDelegations;
 
 namespace Villsource.BuzMag.Organization.Features.v1.PositionDelegations;
 
 internal static class DocumentTypeScopeValidator
 {
-    public static async Task EnsureRegisteredAsync(
-        OrganizationDbContext dbContext,
+    public static void EnsureRegistered(
+        IDocumentTypeRegistry documentTypeRegistry,
         DelegationType delegationType,
-        string? documentTypeScope,
-        CancellationToken cancellationToken)
+        string? documentTypeScope)
     {
+        ArgumentNullException.ThrowIfNull(documentTypeRegistry);
+
         if (!delegationType.RequiresDocumentScope)
         {
             return;
@@ -27,14 +26,7 @@ internal static class DocumentTypeScopeValidator
 
         var codes = normalized.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        var registeredCodes = await dbContext.DocumentTypes
-            .AsNoTracking()
-            .Where(d => codes.Contains(d.Code))
-            .Select(d => d.Code)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        var missing = codes.Except(registeredCodes, StringComparer.OrdinalIgnoreCase).ToArray();
+        var missing = codes.Where(code => !documentTypeRegistry.Exists(code)).ToArray();
         if (missing.Length > 0)
         {
             throw new NotFoundException(

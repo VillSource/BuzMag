@@ -1,3 +1,4 @@
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Villsource.BuzMag.People.Domain.Persons;

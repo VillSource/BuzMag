@@ -45,26 +45,6 @@ public sealed class GetPositionAssignmentTypeEnumOptionsQueryHandler
     }
 }
 
-public sealed class GetIdentificationTypeEnumOptionsQueryHandler
-    : IRequestHandler<GetIdentificationTypeEnumOptionsQuery, IReadOnlyList<UnifiedOptionItemDto>>
-{
-    public ValueTask<IReadOnlyList<UnifiedOptionItemDto>> Handle(GetIdentificationTypeEnumOptionsQuery request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        return ValueTask.FromResult(EnumOptionsProjection.FilterAndMap(IdentificationType.Items, x => x.Key, x => x.DisplayName, x => x.SortOrder, request.Keyword));
-    }
-}
-
-public sealed class GetGenderEnumOptionsQueryHandler
-    : IRequestHandler<GetGenderEnumOptionsQuery, IReadOnlyList<UnifiedOptionItemDto>>
-{
-    public ValueTask<IReadOnlyList<UnifiedOptionItemDto>> Handle(GetGenderEnumOptionsQuery request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        return ValueTask.FromResult(EnumOptionsProjection.FilterAndMap(Gender.Items, x => x.Key, x => x.DisplayName, x => x.SortOrder, request.Keyword));
-    }
-}
-
 public sealed class GetTerminationCategoryEnumOptionsQueryHandler
     : IRequestHandler<GetTerminationCategoryEnumOptionsQuery, IReadOnlyList<UnifiedOptionItemDto>>
 {

@@ -28,6 +28,8 @@
       <PackageReference Include="DataStandardizer.Language" />
       <PackageReference Include="DataStandardizer.Money" />
       <PackageReference Include="Riok.Mapperly" />
+      <PackageReference Include="TimeZoneConverter" />
+      <PackageReference Include="TimeZoneNames" />
     </ItemGroup>
 
 </Project>

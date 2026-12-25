@@ -1,6 +1,7 @@
 using FSH.Framework.Core.Exceptions;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.People.Contracts.Constants;
 using Villsource.BuzMag.People.Contracts.v1.Persons;
 using Villsource.BuzMag.People.Data;

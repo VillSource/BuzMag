@@ -39,22 +39,6 @@ public static class CostCenterEndpoints
             .Produces<PagedResponse<CostCenterSummaryResponse>>(StatusCodes.Status200OK, "application/json")
             .ProducesValidationProblem(StatusCodes.Status400BadRequest);
 
-        group.MapGet("/function-types", async (
-                ISender mediator,
-                CancellationToken cancellationToken) =>
-            {
-                var result = await mediator.Send(
-                    request: new GetCostCenterFunctionTypesQuery(),
-                    cancellationToken: cancellationToken);
-                return Results.Ok(result.ToResponse());
-            })
-            .RequirePermission(OrganizationPermissions.CostCenters.View)
-            .WithName("GetCostCenterFunctionTypes")
-            .WithSummary("List accounting function types")
-            .WithDescription(
-                "Retrieves standard IAS 1 / TFRS 1 functional cost classifications and their financial statement mapping metadata.")
-            .Produces<IReadOnlyList<CostCenterFunctionTypeResponse>>(StatusCodes.Status200OK, "application/json");
-
         group.MapGet("/{refId}", async (
                 [Description("Unique reference ID of the cost center.")]
                 string refId,

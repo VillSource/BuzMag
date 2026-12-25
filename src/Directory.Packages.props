@@ -32,6 +32,8 @@
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.4.0" />
     <PackageVersion Include="Riok.Mapperly" Version="4.3.1" />
     <PackageVersion Include="Thinktecture.Runtime.Extensions" Version="10.5.0" />
+    <PackageVersion Include="TimeZoneConverter" Version="8.0.1" />
+    <PackageVersion Include="TimeZoneNames" Version="7.0.0" />
   </ItemGroup>
   <ItemGroup Label="Aspire">
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="13.4.0" />

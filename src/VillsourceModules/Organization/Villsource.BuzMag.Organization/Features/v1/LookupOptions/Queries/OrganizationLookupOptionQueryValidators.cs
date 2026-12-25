@@ -1,5 +1,5 @@
 using FluentValidation;
-using Villsource.BuzMag.Organization.Contracts.Constants;
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.v1.LookupOptions.Queries;
 using Villsource.Tool.UniqueKey;
 
@@ -47,13 +47,6 @@ public sealed class GetJobFamilyLookupOptionsQueryValidator
 {
     public GetJobFamilyLookupOptionsQueryValidator() =>
         Include(new LookupOptionsPaginationValidator<GetJobFamilyLookupOptionsQuery>());
-}
-
-public sealed class GetDocumentTypeLookupOptionsQueryValidator
-    : AbstractValidator<GetDocumentTypeLookupOptionsQuery>
-{
-    public GetDocumentTypeLookupOptionsQueryValidator() =>
-        Include(new LookupOptionsPaginationValidator<GetDocumentTypeLookupOptionsQuery>());
 }
 
 public sealed class GetPositionLookupOptionsQueryValidator

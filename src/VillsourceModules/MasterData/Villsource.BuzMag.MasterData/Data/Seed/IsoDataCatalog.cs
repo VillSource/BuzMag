@@ -3,6 +3,8 @@ using System.Reflection;
 using DataStandardizer.Geography;
 using DataStandardizer.Language;
 using DataStandardizer.Money;
+using TimeZoneConverter;
+using TimeZoneNames;
 using Villsource.BuzMag.MasterData.Contracts.Constants;
 
 namespace Villsource.BuzMag.MasterData.Data.Seed;
@@ -27,6 +29,18 @@ internal sealed record GlobalLanguageSeed(
     bool IsRightToLeft,
     int SortOrder);
 
+internal sealed record GlobalTimeZoneSeed(
+    string Code,
+    string? WindowsId,
+    string? CountryCode,
+    string Name,
+    string InternationalName,
+    string? StandardAbbreviation,
+    string? DaylightAbbreviation,
+    int BaseUtcOffsetMinutes,
+    bool SupportsDaylightSaving,
+    int SortOrder);
+
 /// <summary>
 /// Builds complete global ISO catalogs from DataStandardizer (ISO 3166-1, ISO 3166-2, ISO 4217, ISO 639-1)
 /// enriched with existing Thai/phone/currency/postal metadata.
@@ -37,11 +51,13 @@ internal static class IsoDataCatalog
     private static readonly Lazy<IReadOnlyList<IsoCountrySeed>> CountriesLazy = new(BuildCountries);
     private static readonly Lazy<IReadOnlyList<GlobalRegionSeed>> RegionsLazy = new(BuildRegions);
     private static readonly Lazy<IReadOnlyList<GlobalLanguageSeed>> LanguagesLazy = new(BuildLanguages);
+    private static readonly Lazy<IReadOnlyList<GlobalTimeZoneSeed>> TimeZonesLazy = new(BuildTimeZones);
 
     internal static IReadOnlyList<IsoCurrencySeed> Currencies => CurrenciesLazy.Value;
     internal static IReadOnlyList<IsoCountrySeed> Countries => CountriesLazy.Value;
     internal static IReadOnlyList<GlobalRegionSeed> Regions => RegionsLazy.Value;
     internal static IReadOnlyList<GlobalLanguageSeed> Languages => LanguagesLazy.Value;
+    internal static IReadOnlyList<GlobalTimeZoneSeed> TimeZones => TimeZonesLazy.Value;
 
     private static List<IsoCurrencySeed> BuildCurrencies()
     {
@@ -328,6 +344,123 @@ internal static class IsoDataCatalog
             .OrderBy(l => l.SortOrder)
             .ThenBy(l => l.Code, StringComparer.Ordinal)
             .ToList();
+    }
+
+    private static List<GlobalTimeZoneSeed> BuildTimeZones()
+    {
+        var preferredSort = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Asia/Bangkok"] = 1,
+            ["UTC"] = 2,
+            ["Asia/Singapore"] = 3,
+            ["Asia/Kuala_Lumpur"] = 4,
+            ["Asia/Jakarta"] = 5,
+            ["Asia/Ho_Chi_Minh"] = 6,
+            ["Asia/Manila"] = 7,
+            ["Asia/Vientiane"] = 8,
+            ["Asia/Phnom_Penh"] = 9,
+            ["Asia/Yangon"] = 10,
+            ["Asia/Tokyo"] = 11,
+            ["Asia/Seoul"] = 12,
+            ["Asia/Shanghai"] = 13,
+            ["Asia/Hong_Kong"] = 14,
+            ["Asia/Taipei"] = 15,
+            ["Asia/Kolkata"] = 16,
+            ["Asia/Dubai"] = 17,
+            ["Europe/London"] = 18,
+            ["Europe/Paris"] = 19,
+            ["Europe/Berlin"] = 20,
+            ["America/New_York"] = 21,
+            ["America/Chicago"] = 22,
+            ["America/Denver"] = 23,
+            ["America/Los_Angeles"] = 24,
+            ["Australia/Sydney"] = 25
+        };
+
+        var countryByZone = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string alpha2 in Countries.Select(country => country.Alpha2Code))
+        {
+            var countryZones = TZNames.GetTimeZonesForCountry(alpha2, "en");
+            if (countryZones is null) continue;
+
+            foreach (string ianaId in countryZones.Keys.Where(k => !string.IsNullOrWhiteSpace(k)))
+            {
+                countryByZone.TryAdd(ianaId.Trim(), alpha2);
+            }
+        }
+
+        // Canonical IANA zones associated with ISO 3166-1 countries + explicit UTC
+        var candidateIds = new HashSet<string>(countryByZone.Keys, StringComparer.OrdinalIgnoreCase)
+        {
+            "UTC"
+        };
+
+        var result = new Dictionary<string, GlobalTimeZoneSeed>(StringComparer.OrdinalIgnoreCase);
+        foreach (string id in candidateIds)
+        {
+            if (id.Length > 64) continue;
+            if (!TZConvert.TryGetTimeZoneInfo(id, out var tzInfo) || tzInfo is null) continue;
+
+            // We store the Windows time zone ID string itself for cross-platform interoperability metadata.
+#pragma warning disable S6575
+            string? windowsId = TZConvert.TryIanaToWindows(id, out string? winId) ? winId : null;
+#pragma warning restore S6575
+            string? countryCode = countryByZone.GetValueOrDefault(id);
+
+            TimeZoneValues? enNames = TryGet(() => TZNames.GetNamesForTimeZone(id, "en"));
+            TimeZoneValues? thNames = TryGet(() => TZNames.GetNamesForTimeZone(id, "th"));
+            TimeZoneValues? enAbbr = TryGet(() => TZNames.GetAbbreviationsForTimeZone(id, "en"));
+
+            string intlName = FirstNonEmpty(enNames?.Generic, enNames?.Standard, id);
+            string localName = FirstNonEmpty(thNames?.Generic, thNames?.Standard, intlName);
+            string? stdAbbr = NormalizeAbbr(enAbbr?.Standard ?? enAbbr?.Generic);
+            string? dstAbbr = tzInfo.SupportsDaylightSavingTime ? NormalizeAbbr(enAbbr?.Daylight) : null;
+
+            int offsetMinutes = (int)Math.Round(tzInfo.BaseUtcOffset.TotalMinutes);
+            if (offsetMinutes is < -720 or > 840) continue;
+
+            int sortOrder = preferredSort.GetValueOrDefault(id, 1000);
+
+            result[id] = new GlobalTimeZoneSeed(
+                Code: id,
+                WindowsId: windowsId,
+                CountryCode: countryCode,
+                Name: localName,
+                InternationalName: intlName,
+                StandardAbbreviation: stdAbbr,
+                DaylightAbbreviation: dstAbbr,
+                BaseUtcOffsetMinutes: offsetMinutes,
+                SupportsDaylightSaving: tzInfo.SupportsDaylightSavingTime,
+                SortOrder: sortOrder);
+        }
+
+        return result.Values
+            .OrderBy(t => t.SortOrder)
+            .ThenBy(t => t.BaseUtcOffsetMinutes)
+            .ThenBy(t => t.Code, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private static TimeZoneValues? TryGet(Func<TimeZoneValues> getter)
+    {
+        try
+        {
+            return getter();
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static string FirstNonEmpty(params string?[] candidates) =>
+        candidates.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c))?.Trim() ?? string.Empty;
+
+    private static string? NormalizeAbbr(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        string trimmed = value.Trim();
+        return trimmed.Length <= 16 ? trimmed : trimmed[..16];
     }
 
     private static RegionType MapCategoryToRegionType(string? categoryName)

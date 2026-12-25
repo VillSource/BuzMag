@@ -11,6 +11,7 @@ using Villsource.BuzMag.MasterData.Domain.NumberSequences;
 using Villsource.BuzMag.MasterData.Domain.PaymentMethods;
 using Villsource.BuzMag.MasterData.Domain.PaymentTerms;
 using Villsource.BuzMag.MasterData.Domain.TaxCodes;
+using Villsource.BuzMag.MasterData.Domain.TimeZones;
 using Villsource.BuzMag.MasterData.Domain.UnitsOfMeasure;
 
 namespace Villsource.BuzMag.MasterData.Data.Seed;
@@ -68,6 +69,7 @@ internal static class MasterDataDefaultSeeder
         int countries = await SeedCountriesAsync(dbContext, cancellationToken).ConfigureAwait(false);
         int regions = await SeedRegionsAsync(dbContext, cancellationToken).ConfigureAwait(false);
         int languages = await SeedLanguagesAsync(dbContext, cancellationToken).ConfigureAwait(false);
+        int timeZones = await SeedTimeZonesAsync(dbContext, cancellationToken).ConfigureAwait(false);
 
         // Tenant-scoped operational defaults
         int uoms = await SeedUnitsOfMeasureAsync(dbContext, cancellationToken).ConfigureAwait(false);
@@ -82,6 +84,7 @@ internal static class MasterDataDefaultSeeder
             countries,
             regions,
             languages,
+            timeZones,
             uoms,
             conversions,
             taxCodes,
@@ -245,6 +248,38 @@ internal static class MasterDataDefaultSeeder
         if (toAdd.Count == 0) return 0;
 
         await dbContext.Languages.AddRangeAsync(toAdd, ct).ConfigureAwait(false);
+        await dbContext.SaveChangesAsync(ct).ConfigureAwait(false);
+        return toAdd.Count;
+    }
+
+    private static async Task<int> SeedTimeZonesAsync(MasterDataDbContext dbContext, CancellationToken ct)
+    {
+        var existing = await dbContext.TimeZones
+            .AsNoTracking()
+            .IgnoreQueryFilters([QueryFilters.SoftDelete])
+            .Select(x => x.Code)
+            .ToHashSetAsync(StringComparer.OrdinalIgnoreCase, ct)
+            .ConfigureAwait(false);
+
+        var toAdd = IsoDataCatalog.TimeZones
+            .Where(seed => !existing.Contains(seed.Code))
+            .Select(seed => IsoTimeZone.Create(
+                code: seed.Code,
+                name: seed.Name,
+                internationalName: seed.InternationalName,
+                baseUtcOffsetMinutes: seed.BaseUtcOffsetMinutes,
+                supportsDaylightSaving: seed.SupportsDaylightSaving,
+                windowsId: seed.WindowsId,
+                countryCode: seed.CountryCode,
+                standardAbbreviation: seed.StandardAbbreviation,
+                daylightAbbreviation: seed.DaylightAbbreviation,
+                sortOrder: seed.SortOrder,
+                isSystemSeeded: true))
+            .ToList();
+
+        if (toAdd.Count == 0) return 0;
+
+        await dbContext.TimeZones.AddRangeAsync(toAdd, ct).ConfigureAwait(false);
         await dbContext.SaveChangesAsync(ct).ConfigureAwait(false);
         return toAdd.Count;
     }

@@ -20,6 +20,7 @@ public sealed class CalculationAndSeederTests
         first.CountriesAdded.ShouldBeGreaterThanOrEqualTo(249);
         first.RegionsAdded.ShouldBeGreaterThan(3000);
         first.LanguagesAdded.ShouldBeGreaterThanOrEqualTo(180);
+        first.TimeZonesAdded.ShouldBeGreaterThanOrEqualTo(350);
         first.UnitsOfMeasureAdded.ShouldBeGreaterThanOrEqualTo(35);
         first.UomConversionsAdded.ShouldBeGreaterThanOrEqualTo(20);
         first.TaxCodesAdded.ShouldBeGreaterThanOrEqualTo(12);
@@ -33,11 +34,25 @@ public sealed class CalculationAndSeederTests
         db.Languages.Single(l => l.Code == "TH").Name.ShouldBe("ภาษาไทย");
         db.Languages.Single(l => l.Code == "AR").IsRightToLeft.ShouldBeTrue();
 
+        var bangkok = db.TimeZones.Single(t => t.Code == "Asia/Bangkok");
+        bangkok.CountryCode.ShouldBe("TH");
+        bangkok.BaseUtcOffsetMinutes.ShouldBe(420);
+        bangkok.UtcOffsetLabel.ShouldBe("UTC+07:00");
+        bangkok.WindowsId.ShouldBe("SE Asia Standard Time");
+
+        var utc = db.TimeZones.Single(t => t.Code == "UTC");
+        utc.BaseUtcOffsetMinutes.ShouldBe(0);
+        utc.UtcOffsetLabel.ShouldBe("UTC+00:00");
+
+        var ny = db.TimeZones.Single(t => t.Code == "America/New_York");
+        ny.SupportsDaylightSaving.ShouldBeTrue();
+
         var second = await MasterDataDefaultSeeder.SeedAllAsync(db, CancellationToken.None);
         second.CurrenciesAdded.ShouldBe(0);
         second.CountriesAdded.ShouldBe(0);
         second.RegionsAdded.ShouldBe(0);
         second.LanguagesAdded.ShouldBe(0);
+        second.TimeZonesAdded.ShouldBe(0);
         second.UnitsOfMeasureAdded.ShouldBe(0);
         second.UomConversionsAdded.ShouldBe(0);
         second.TaxCodesAdded.ShouldBe(0);

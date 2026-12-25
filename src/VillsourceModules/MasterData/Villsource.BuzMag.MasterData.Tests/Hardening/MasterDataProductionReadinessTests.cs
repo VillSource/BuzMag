@@ -15,6 +15,7 @@ using Villsource.BuzMag.MasterData.Contracts.v1.ExchangeRates;
 using Villsource.BuzMag.MasterData.Contracts.v1.Geography;
 using Villsource.BuzMag.MasterData.Contracts.v1.LookupOptions.Queries;
 using Villsource.BuzMag.MasterData.Contracts.v1.NumberSequences;
+using Villsource.BuzMag.MasterData.Contracts.v1.TimeZones;
 using Villsource.BuzMag.MasterData.Contracts.v1.UnitsOfMeasure;
 using Villsource.BuzMag.MasterData.Data;
 using Villsource.BuzMag.MasterData.Data.Seed;
@@ -23,12 +24,14 @@ using Villsource.BuzMag.MasterData.Domain.ExchangeRates;
 using Villsource.BuzMag.MasterData.Domain.Geography;
 using Villsource.BuzMag.MasterData.Domain.Languages;
 using Villsource.BuzMag.MasterData.Domain.NumberSequences;
+using Villsource.BuzMag.MasterData.Domain.TimeZones;
 using Villsource.BuzMag.MasterData.Domain.UnitsOfMeasure;
 using Villsource.BuzMag.MasterData.Features.v1.Currencies.Queries;
 using Villsource.BuzMag.MasterData.Features.v1.ExchangeRates.Commands;
 using Villsource.BuzMag.MasterData.Features.v1.Geography.Commands;
 using Villsource.BuzMag.MasterData.Features.v1.LookupOptions.Queries;
 using Villsource.BuzMag.MasterData.Features.v1.NumberSequences.Commands;
+using Villsource.BuzMag.MasterData.Features.v1.TimeZones.Queries;
 using Villsource.BuzMag.MasterData.Features.v1.UnitsOfMeasure.Commands;
 using Villsource.BuzMag.MasterData.Services;
 using Villsource.BuzMag.MasterData.Tests.Support;
@@ -45,9 +48,9 @@ public sealed class MasterDataProductionReadinessTests
         var model = db.Model;
 
         var entityTypes = model.GetEntityTypes().ToList();
-        entityTypes.Count.ShouldBe(12);
+        entityTypes.Count.ShouldBe(13);
 
-        Type[] globalTypes = [typeof(Currency), typeof(Country), typeof(Region), typeof(Language)];
+        Type[] globalTypes = [typeof(Currency), typeof(Country), typeof(Region), typeof(Language), typeof(IsoTimeZone)];
         foreach (var entityType in entityTypes)
         {
             var multiTenantAnnotation = entityType.FindAnnotation("Finbuckle:MultiTenant");
@@ -387,6 +390,47 @@ public sealed class MasterDataProductionReadinessTests
         }
 
         missing.ShouldBeEmpty($"Missing FluentValidation validators for: {string.Join(", ", missing)}");
+    }
+
+    [Fact]
+    public async Task TimeZone_Queries_And_Lookup_Should_Filter_And_Return_Metadata()
+    {
+        using var db = MasterDataTestDbFactory.Create();
+        await MasterDataDefaultSeeder.SeedAllAsync(db, CancellationToken.None);
+
+        var getHandler = new GetTimeZoneByCodeQueryHandler(db);
+        var bangkok = await getHandler.Handle(new GetTimeZoneByCodeQuery("asia/bangkok"), CancellationToken.None);
+        bangkok.Code.ShouldBe("Asia/Bangkok");
+        bangkok.CountryCode.ShouldBe("TH");
+        bangkok.UtcOffsetLabel.ShouldBe("UTC+07:00");
+
+        await Should.ThrowAsync<NotFoundException>(
+            () => getHandler.Handle(new GetTimeZoneByCodeQuery("Mars/Olympus_Mons"), CancellationToken.None).AsTask());
+
+        var searchHandler = new SearchTimeZonesQueryHandler(db);
+        var byCountry = await searchHandler.Handle(
+            new SearchTimeZonesQuery(CountryCode: "TH", PageSize: 20),
+            CancellationToken.None);
+        byCountry.Items.ShouldNotBeEmpty();
+        byCountry.Items.ShouldContain(t => t.Code == "Asia/Bangkok");
+
+        var byOffset = await searchHandler.Handle(
+            new SearchTimeZonesQuery(BaseUtcOffsetMinutes: 420, Keyword: "Bangkok"),
+            CancellationToken.None);
+        byOffset.Items.Count.ShouldBe(1);
+
+        var lookupHandler = new GetTimeZoneLookupOptionsQueryHandler(db);
+        var lookup = await lookupHandler.Handle(
+            new GetTimeZoneLookupOptionsQuery(Keyword: "Bangkok", CountryCode: "TH", PageSize: 10),
+            CancellationToken.None);
+        lookup.Items.Count.ShouldBe(1);
+        var item = lookup.Items.Single();
+        item.Value.ShouldBe("Asia/Bangkok");
+        item.Label.ShouldContain("UTC+07:00");
+        item.Metadata.ShouldNotBeNull();
+        item.Metadata!["countryCode"].ShouldBe("TH");
+        item.Metadata["windowsId"].ShouldBe("SE Asia Standard Time");
+        item.Metadata["baseUtcOffsetMinutes"].ShouldBe(420);
     }
 
     private sealed class StubCurrentUser(Guid userId) : ICurrentUser

@@ -1,7 +1,6 @@
-﻿
 using Thinktecture;
 
-namespace Villsource.BuzMag.Organization.Contracts.Constants;
+namespace Villsource.BuzMag.MasterData.Contracts.Constants;
 
 /// <summary>
 /// Functional cost classification aligned with IAS 1 / TFRS 1 (Classification of Expenses by Function)
@@ -49,7 +48,6 @@ public sealed partial class CostCenterFunctionType
     public string FinancialStatementLine { get; }
     public bool IsDirectOperatingCost { get; }
     public bool RequiresPeriodEndAllocation { get; }
-
 
     public static string AllowedKeysDescription =>
         string.Join(", ", Items.Select(i => i.Key));

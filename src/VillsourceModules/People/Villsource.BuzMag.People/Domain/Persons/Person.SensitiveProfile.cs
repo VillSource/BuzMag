@@ -1,3 +1,4 @@
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.People.Contracts.Constants;
 using Villsource.ObjectValue;
 
@@ -16,8 +17,8 @@ public sealed partial class Person
         EnsureNotDeleted();
 
         var resolvedGender = string.IsNullOrWhiteSpace(gender)
-            ? Contracts.Constants.Gender.Unspecified
-            : Contracts.Constants.Gender.FromKey(gender);
+            ? MasterData.Contracts.Constants.Gender.Unspecified
+            : MasterData.Contracts.Constants.Gender.FromKey(gender);
         var normNationality = PersonRules.NormalizeOptionalCountryCode(nationalityCode, nameof(nationalityCode));
         var normPersonalEmail = PersonRules.NormalizeOptionalEmail(personalEmail, nameof(personalEmail));
         var normMobile = PersonRules.NormalizeOptionalText(mobilePhone, PersonRules.MaxPhoneLength, nameof(mobilePhone));

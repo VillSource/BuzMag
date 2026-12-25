@@ -13,6 +13,7 @@ using Villsource.BuzMag.MasterData.Domain.NumberSequences;
 using Villsource.BuzMag.MasterData.Domain.PaymentMethods;
 using Villsource.BuzMag.MasterData.Domain.PaymentTerms;
 using Villsource.BuzMag.MasterData.Domain.TaxCodes;
+using Villsource.BuzMag.MasterData.Domain.TimeZones;
 using Villsource.BuzMag.MasterData.Domain.UnitsOfMeasure;
 
 namespace Villsource.BuzMag.MasterData.Data;
@@ -31,6 +32,7 @@ public sealed class MasterDataDbContext(
     public DbSet<Country> Countries => Set<Country>();
     public DbSet<Region> Regions => Set<Region>();
     public DbSet<Language> Languages => Set<Language>();
+    public DbSet<IsoTimeZone> TimeZones => Set<IsoTimeZone>();
     public DbSet<UnitOfMeasure> UnitsOfMeasure => Set<UnitOfMeasure>();
     public DbSet<UnitOfMeasureConversion> UomConversions => Set<UnitOfMeasureConversion>();
     public DbSet<TaxCode> TaxCodes => Set<TaxCode>();

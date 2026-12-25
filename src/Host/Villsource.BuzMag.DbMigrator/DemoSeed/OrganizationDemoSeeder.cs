@@ -1,5 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.Constants;
 using Villsource.BuzMag.Organization.Data;
 using Villsource.BuzMag.Organization.Domain.CostCenters;

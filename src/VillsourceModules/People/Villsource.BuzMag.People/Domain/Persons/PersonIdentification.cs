@@ -1,3 +1,4 @@
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using FSH.Framework.Core.Domain;
 using Villsource.Tool.UniqueKey;
 
@@ -27,7 +28,7 @@ public sealed partial class PersonIdentification : BaseEntity<Guid>, IAuditableE
         bool isPrimary,
         string? attachmentFileRefId)
     {
-        var resolvedType = Contracts.Constants.IdentificationType.FromKey(identificationType);
+        var resolvedType = MasterData.Contracts.Constants.IdentificationType.FromKey(identificationType);
         var normalizedCountry = PersonRules.NormalizeAndValidateCountryCode(issuingCountryCode, nameof(issuingCountryCode));
         var normalizedDocNo = PersonRules.NormalizeRequiredText(documentNumber, nameof(documentNumber), PersonRules.MaxDocumentNumberLength);
 
@@ -59,7 +60,7 @@ public sealed partial class PersonIdentification : BaseEntity<Guid>, IAuditableE
         bool isPrimary,
         string? attachmentFileRefId)
     {
-        var resolvedType = Contracts.Constants.IdentificationType.FromKey(identificationType);
+        var resolvedType = MasterData.Contracts.Constants.IdentificationType.FromKey(identificationType);
         var normalizedCountry = PersonRules.NormalizeAndValidateCountryCode(issuingCountryCode, nameof(issuingCountryCode));
         var normalizedDocNo = PersonRules.NormalizeRequiredText(documentNumber, nameof(documentNumber), PersonRules.MaxDocumentNumberLength);
 

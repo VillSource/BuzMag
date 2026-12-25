@@ -1,4 +1,5 @@
 using FluentValidation;
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.People.Contracts.Constants;
 using Villsource.BuzMag.People.Contracts.v1.Persons;
 using Villsource.BuzMag.People.Domain.Persons;

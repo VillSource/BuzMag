@@ -29,3 +29,12 @@ public sealed record GetSequenceOverflowPolicyEnumOptionsQuery(string? Keyword =
 
 public sealed record GetSequenceTemplateTokenEnumOptionsQuery(string? Keyword = null)
     : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;
+
+public sealed record GetGenderEnumOptionsQuery(string? Keyword = null)
+    : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;
+
+public sealed record GetIdentificationTypeEnumOptionsQuery(string? Keyword = null)
+    : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;
+
+public sealed record GetCostCenterFunctionTypeEnumOptionsQuery(string? Keyword = null)
+    : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;

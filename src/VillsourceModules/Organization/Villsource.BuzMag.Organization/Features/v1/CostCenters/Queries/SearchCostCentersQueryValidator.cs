@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+using FluentValidation;
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.v1.CostCenters.Queries;
 using Villsource.Tool.UniqueKey;

@@ -128,3 +128,45 @@ public sealed class GetSequenceTemplateTokenEnumOptionsQueryHandler : IRequestHa
         return ValueTask.FromResult(MasterDataEnumHelper.FilterByKeyword(items, request.Keyword));
     }
 }
+
+public sealed class GetGenderEnumOptionsQueryHandler : IRequestHandler<GetGenderEnumOptionsQuery, IReadOnlyList<UnifiedOptionItemDto>>
+{
+    public ValueTask<IReadOnlyList<UnifiedOptionItemDto>> Handle(GetGenderEnumOptionsQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var items = Gender.Items.OrderBy(i => i.SortOrder).Select(i => new UnifiedOptionItemDto(
+            i.Key, i.DisplayName, null, false,
+            new Dictionary<string, object> { ["key"] = i.Key, ["sortOrder"] = i.SortOrder }));
+        return ValueTask.FromResult(MasterDataEnumHelper.FilterByKeyword(items, request.Keyword));
+    }
+}
+
+public sealed class GetIdentificationTypeEnumOptionsQueryHandler : IRequestHandler<GetIdentificationTypeEnumOptionsQuery, IReadOnlyList<UnifiedOptionItemDto>>
+{
+    public ValueTask<IReadOnlyList<UnifiedOptionItemDto>> Handle(GetIdentificationTypeEnumOptionsQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var items = IdentificationType.Items.OrderBy(i => i.SortOrder).Select(i => new UnifiedOptionItemDto(
+            i.Key, i.DisplayName, null, false,
+            new Dictionary<string, object> { ["key"] = i.Key, ["sortOrder"] = i.SortOrder }));
+        return ValueTask.FromResult(MasterDataEnumHelper.FilterByKeyword(items, request.Keyword));
+    }
+}
+
+public sealed class GetCostCenterFunctionTypeEnumOptionsQueryHandler : IRequestHandler<GetCostCenterFunctionTypeEnumOptionsQuery, IReadOnlyList<UnifiedOptionItemDto>>
+{
+    public ValueTask<IReadOnlyList<UnifiedOptionItemDto>> Handle(GetCostCenterFunctionTypeEnumOptionsQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var items = CostCenterFunctionType.Items.Select(i => new UnifiedOptionItemDto(
+            i.Key, i.DisplayName, i.FinancialStatementLine, false,
+            new Dictionary<string, object>
+            {
+                ["key"] = i.Key,
+                ["financialStatementLine"] = i.FinancialStatementLine,
+                ["isDirectOperatingCost"] = i.IsDirectOperatingCost,
+                ["requiresPeriodEndAllocation"] = i.RequiresPeriodEndAllocation
+            }));
+        return ValueTask.FromResult(MasterDataEnumHelper.FilterByKeyword(items, request.Keyword));
+    }
+}

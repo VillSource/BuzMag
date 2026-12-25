@@ -1,3 +1,4 @@
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.People.Domain.Persons.Events;
 using Villsource.ObjectValue;
@@ -37,7 +38,7 @@ public sealed partial class Person : AggregateRoot<Guid>, IAuditableEntity, ISof
 
     // Sensitive Demographics
     public DateOnly? DateOfBirth { get; private set; }
-    public string Gender { get; private set; } = Contracts.Constants.Gender.Unspecified.Key;
+    public string Gender { get; private set; } = MasterData.Contracts.Constants.Gender.Unspecified.Key;
     public string? NationalityCode { get; private set; }
 
     public bool IsActive { get; private set; } = true;
@@ -84,8 +85,8 @@ public sealed partial class Person : AggregateRoot<Guid>, IAuditableEntity, ISof
         var normWorkEmail = PersonRules.NormalizeAndValidateEmail(primaryWorkEmail, nameof(primaryWorkEmail));
         var normPersonalEmail = PersonRules.NormalizeOptionalEmail(personalEmail, nameof(personalEmail));
         var resolvedGender = string.IsNullOrWhiteSpace(gender)
-            ? Contracts.Constants.Gender.Unspecified
-            : Contracts.Constants.Gender.FromKey(gender);
+            ? MasterData.Contracts.Constants.Gender.Unspecified
+            : MasterData.Contracts.Constants.Gender.FromKey(gender);
         var normNationality = PersonRules.NormalizeOptionalCountryCode(nationalityCode, nameof(nationalityCode));
         var normUserId = PersonRules.NormalizeOptionalText(userId, PersonRules.MaxUserIdLength, nameof(userId));
 

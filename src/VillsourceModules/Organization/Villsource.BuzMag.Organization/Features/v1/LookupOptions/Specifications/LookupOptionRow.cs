@@ -1,3 +1,4 @@
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.Constants;
 
 namespace Villsource.BuzMag.Organization.Features.v1.LookupOptions.Specifications;
@@ -10,7 +11,6 @@ internal sealed record LookupOptionRow
     public bool Disable { get; init; }
     public string? Code { get; init; }
     public string? InternationalName { get; init; }
-    public string? ModuleName { get; init; }
     public int? HierarchyLevel { get; init; }
     public int? RankOrder { get; init; }
     public JobLevelCategory? JobLevelCategory { get; init; }

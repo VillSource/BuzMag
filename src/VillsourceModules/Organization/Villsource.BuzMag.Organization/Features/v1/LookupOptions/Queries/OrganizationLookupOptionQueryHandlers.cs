@@ -41,7 +41,6 @@ internal static class LookupOptionExecutionHelper
 
         AddIfNotNull(metadata, "code", row.Code);
         AddIfNotNull(metadata, "internationalName", row.InternationalName);
-        AddIfNotNull(metadata, "moduleName", row.ModuleName);
         AddIfNotNull(metadata, "hierarchyLevel", row.HierarchyLevel);
         AddIfNotNull(metadata, "rankOrder", row.RankOrder);
         AddIfNotNull(metadata, "jobLevelCategory", row.JobLevelCategory?.Key);
@@ -127,23 +126,6 @@ public sealed class GetJobFamilyLookupOptionsQueryHandler(OrganizationDbContext 
         return LookupOptionExecutionHelper.ExecuteAsync(
             dbContext.JobFamilies,
             new JobFamilyLookupOptionsSpec(request, LookupOptionExecutionHelper.UseCaseInsensitiveLike(dbContext)),
-            request,
-            cancellationToken);
-    }
-}
-
-public sealed class GetDocumentTypeLookupOptionsQueryHandler(OrganizationDbContext dbContext)
-    : IRequestHandler<GetDocumentTypeLookupOptionsQuery, PagedResponse<UnifiedOptionItemDto>>
-{
-    public ValueTask<PagedResponse<UnifiedOptionItemDto>> Handle(
-        GetDocumentTypeLookupOptionsQuery request,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        return LookupOptionExecutionHelper.ExecuteAsync(
-            dbContext.DocumentTypes,
-            new DocumentTypeLookupOptionsSpec(request, LookupOptionExecutionHelper.UseCaseInsensitiveLike(dbContext)),
             request,
             cancellationToken);
     }

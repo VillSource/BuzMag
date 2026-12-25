@@ -1,6 +1,7 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 using FSH.Framework.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.v1.CostCenters;
 using Villsource.BuzMag.Organization.Contracts.v1.CostCenters.Queries;

@@ -39,7 +39,6 @@ public sealed class OrganizationModule : IModule
         builder.Services.AddHeroDbContext<OrganizationDbContext>();
         builder.Services.AddScoped<IDbInitializer, OrganizationDbInitializer>();
         builder.Services.AddScoped<IChainOfCommandService, ChainOfCommandService>();
-        builder.Services.AddHostedService<DocumentTypeSyncHostedService>();
         builder.Services.AddValidatorsFromAssembly(typeof(OrganizationModule).Assembly);
 
         builder.Services.AddHealthChecks().AddDbContextCheck<OrganizationDbContext>(

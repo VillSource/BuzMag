@@ -26,6 +26,7 @@ using Villsource.BuzMag.MasterData.Features.v1.NumberSequences.Endpoints;
 using Villsource.BuzMag.MasterData.Features.v1.PaymentMethods.Endpoints;
 using Villsource.BuzMag.MasterData.Features.v1.PaymentTerms.Endpoints;
 using Villsource.BuzMag.MasterData.Features.v1.TaxCodes.Endpoints;
+using Villsource.BuzMag.MasterData.Features.v1.TimeZones.Endpoints;
 using Villsource.BuzMag.MasterData.Features.v1.UnitsOfMeasure.Endpoints;
 using Villsource.BuzMag.MasterData.Services;
 
@@ -91,6 +92,7 @@ public sealed class MasterDataModule : IModule
         group.MapExchangeRateEndpoints();
         group.MapGeographyEndpoints();
         group.MapLanguageEndpoints();
+        group.MapTimeZoneEndpoints();
         group.MapDocumentTypeEndpoints();
         group.MapUnitOfMeasureEndpoints();
         group.MapTaxCodeEndpoints();

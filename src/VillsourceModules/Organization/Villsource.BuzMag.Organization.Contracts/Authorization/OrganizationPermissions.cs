@@ -101,12 +101,6 @@ public static class OrganizationPermissions
         public const string Delete = $"Permissions.{Resource}.Delete";
     }
 
-    public static class DocumentTypes
-    {
-        public const string Resource = "Organization.DocumentType";
-        public const string View = $"Permissions.{Resource}.View";
-    }
-
     public static IReadOnlyList<FshPermission> All { get; } =
     [
         new("View Organization Unit", ActionConstants.View, Units.Resource, IsBasic: true),
@@ -165,7 +159,5 @@ public static class OrganizationPermissions
         new("Update Position Delegations", ActionConstants.Update, PositionDelegations.Resource, IsBasic: false),
         new("Revoke Position Delegations", "Revoke", PositionDelegations.Resource, IsBasic: false),
         new("Delete Position Delegations", ActionConstants.Delete, PositionDelegations.Resource, IsBasic: false),
-
-        new("View Document Types", ActionConstants.View, DocumentTypes.Resource, IsBasic: true),
     ];
 }

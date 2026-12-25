@@ -2,13 +2,16 @@
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Villsource.FSH.Exceptions;
+using Villsource.BuzMag.MasterData.Contracts.Documents;
 using Villsource.BuzMag.Organization.Contracts.v1.PositionDelegations.Commands;
 using Villsource.BuzMag.Organization.Data;
 using Villsource.BuzMag.Organization.Domain.PositionDelegations;
 
 namespace Villsource.BuzMag.Organization.Features.v1.PositionDelegations.Commands;
 
-public sealed class UpdatePositionDelegationCommandHandler(OrganizationDbContext dbContext)
+public sealed class UpdatePositionDelegationCommandHandler(
+    OrganizationDbContext dbContext,
+    IDocumentTypeRegistry documentTypeRegistry)
     : IRequestHandler<UpdatePositionDelegationCommand, string>
 {
     public async ValueTask<string> Handle(
@@ -18,9 +21,7 @@ public sealed class UpdatePositionDelegationCommandHandler(OrganizationDbContext
         ArgumentNullException.ThrowIfNull(request);
 
         var delegationType = DelegationType.FromKey(request.DelegationType);
-        await DocumentTypeScopeValidator
-            .EnsureRegisteredAsync(dbContext, delegationType, request.DocumentTypeScope, cancellationToken)
-            .ConfigureAwait(false);
+        DocumentTypeScopeValidator.EnsureRegistered(documentTypeRegistry, delegationType, request.DocumentTypeScope);
 
         var utcFrom = request.ValidFrom.ToUniversalTime();
         var utcTo = request.ValidTo.ToUniversalTime();

@@ -3,6 +3,7 @@ using FSH.Framework.Persistence;
 using FSH.Modules.Identity.Contracts.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.Constants;
 using Villsource.BuzMag.Organization.Domain.CostCenters;
 using Villsource.BuzMag.Organization.Domain.JobFamilies;

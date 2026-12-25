@@ -56,21 +56,6 @@ internal sealed record GetJobFamilyLookupOptionsRequest
     public bool? IsActive { get; set; }
 }
 
-internal sealed record GetDocumentTypeLookupOptionsRequest
-{
-    [Description("1-based page number (default: 1).")]
-    public int? PageNumber { get; set; }
-
-    [Description("Number of items per page (default: 20, max: 100).")]
-    public int? PageSize { get; set; }
-
-    [Description("Multi-column sort expression, e.g. 'name' or 'code'.")]
-    public string? Sort { get; set; }
-
-    [Description("Optional search keyword matched against option name, code, or module name.")]
-    public string? Keyword { get; set; }
-}
-
 internal sealed record GetPositionLookupOptionsRequest
 {
     [Description("1-based page number (default: 1).")]

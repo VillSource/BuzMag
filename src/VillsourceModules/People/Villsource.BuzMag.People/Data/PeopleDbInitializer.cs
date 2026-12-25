@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Villsource.BuzMag.Organization.Contracts.v1.LegalEntities.Queries;
 using Villsource.BuzMag.Organization.Contracts.v1.Positions.Queries;
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.People.Contracts.Constants;
 using Villsource.BuzMag.People.Domain.Persons;
 using Villsource.BuzMag.People.Domain.Transactions;

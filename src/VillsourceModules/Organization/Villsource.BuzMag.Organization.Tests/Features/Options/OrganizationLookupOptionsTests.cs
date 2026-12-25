@@ -5,11 +5,11 @@ using FSH.Framework.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using NSubstitute;
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.v1.LookupOptions.Queries;
 using Villsource.BuzMag.Organization.Data;
 using Villsource.BuzMag.Organization.Domain.CostCenters;
-using Villsource.BuzMag.Organization.Domain.DocumentTypes;
 using Villsource.BuzMag.Organization.Domain.JobFamilies;
 using Villsource.BuzMag.Organization.Domain.JobGrades;
 using Villsource.BuzMag.Organization.Domain.Jobs;
@@ -60,7 +60,7 @@ public sealed class OrganizationLookupOptionsTests
     }
 
     [Fact]
-    public async Task JobGrades_JobFamilies_And_DocumentTypes_Handlers_Should_Work()
+    public async Task JobGrades_And_JobFamilies_Handlers_Should_Work()
     {
         await using var db = CreateContext();
         var data = await SeedAsync(db);
@@ -78,16 +78,6 @@ public sealed class OrganizationLookupOptionsTests
             CancellationToken.None);
         families.TotalCount.ShouldBe(1);
         families.Items.Single().Value.ShouldBe(data.FamilyEng.ReferenceId);
-
-        var docTypes = await new GetDocumentTypeLookupOptionsQueryHandler(db).Handle(
-            new GetDocumentTypeLookupOptionsQuery { Keyword = "Expense" },
-            CancellationToken.None);
-        docTypes.TotalCount.ShouldBe(1);
-        var doc = docTypes.Items.Single();
-        doc.Value.ShouldBe("EXP_CLAIM");
-        doc.Label.ShouldBe("Expense Claim");
-        doc.Disable.ShouldBeFalse();
-        doc.Metadata["moduleName"].ShouldBe("Finance");
     }
 
     [Fact]
@@ -257,9 +247,6 @@ public sealed class OrganizationLookupOptionsTests
         var posEngInactive = Position.Create(leAlpha.Id, ouEng.Id, jobSwe.Id, gradeStaff.Id, "POS-OLD", "Legacy Engineer", "Legacy Engineer", isActive: false);
         var posBetaRep = Position.Create(leBeta.Id, ouSalesBeta.Id, jobAcc.Id, gradeStaff.Id, "POS-BETA", "Beta Rep", "Beta Rep");
 
-        var docLeave = DocumentType.Create("LEAVE_REQ", "Leave Request", "HumanResource", "Leave document");
-        var docExpense = DocumentType.Create("EXP_CLAIM", "Expense Claim", "Finance", "Expense reimbursement");
-
         db.LegalEntities.AddRange(leAlpha, leBeta);
         db.OrganizationUnitTypes.AddRange(ouTypeDept, ouTypeTeam);
         db.JobGrades.AddRange(gradeStaff, gradeExec);
@@ -268,7 +255,6 @@ public sealed class OrganizationLookupOptionsTests
         db.OrganizationUnits.AddRange(ouEng, ouSalesBeta);
         db.CostCenters.AddRange(ccAlphaRnd, ccAlphaAdmin, ccBetaSales);
         db.Positions.AddRange(posEngLead, posEngInactive, posBetaRep);
-        db.DocumentTypes.AddRange(docLeave, docExpense);
 
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();

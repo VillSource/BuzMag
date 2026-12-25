@@ -66,6 +66,7 @@ public sealed record SeedMasterDataResultDto(
     int CountriesAdded,
     int RegionsAdded,
     int LanguagesAdded,
+    int TimeZonesAdded,
     int UnitsOfMeasureAdded,
     int UomConversionsAdded,
     int TaxCodesAdded,

@@ -163,7 +163,7 @@ All endpoints live under **`/api/v1/master-data`**:
 - **Payment Methods:** `/payment-methods` (incl. `PATCH /{refId}/set-default`)
 - **Number Sequences:** `/number-sequences` (incl. `POST /preview`, `GET /{refId}/counters`, `PUT /{refId}/counters/seed`). Document number generation is internal-only (via `INumberSequenceGeneratorService` or Mediator commands) and not exposed over HTTP to users.
 - **`/enum/*`** (returns `IReadOnlyList<UnifiedOptionItemDto>`): `exchange-rate-types`, `uom-dimensions`, `tax-types`, `payment-method-categories`, `region-types`, `rounding-modes`, `sequence-reset-policies`, `sequence-overflow-policies`, `sequence-template-tokens`
-- **`/lookup/*`** (returns `PagedResponse<UnifiedOptionItemDto>`): `currencies`, `countries`, `regions`, `units-of-measure`, `tax-codes`, `payment-terms`, `payment-methods`, `number-sequences`, `document-types`
+- **`/lookup/*`** (returns `PagedResponse<UnifiedOptionItemDto>`): `currencies`, `countries`, `regions`, `languages`, `time-zones`, `units-of-measure`, `tax-codes`, `payment-terms`, `payment-methods`, `number-sequences`, `document-types`
 
 ---
 
@@ -192,6 +192,7 @@ The following entities follow international ISO standards and are shared once gl
 - **`Country`** (ISO 3166-1) — seeded via `DataStandardizer.Geography` (`Iso3166Part1Alpha2Country`) enriched with Thai names, phone dial codes, default currency, and postal regex from `IsoCountryCatalog`. Unique keys: `Alpha2Code`, `Alpha3Code`.
 - **`Region`** (ISO 3166-2) — all world subdivisions (~3,000+ / 5,000+ ISO 3166-2 entries across all countries) seeded via `DataStandardizer.Geography` (`Iso3166Part2Subdivision`) with parent-child hierarchy wired automatically and Thai names/postal prefixes overlaid from `IsoThaiRegionCatalog`. Unique key: `Code`.
 - **`Language`** (ISO 639-1) — seeded via `DataStandardizer.Language` (`Iso639Part1Language`) enriched with `CultureInfo` native names, RTL flags, and Thai display names. Unique key: `Code`.
+- **`IsoTimeZone`** (IANA TZDB, table `TimeZones`) — canonical IANA time zones (~400+ active zones + `UTC`) seeded via `TimeZoneConverter` + `TimeZoneNames` enriched with Windows IDs, ISO 3166-1 `CountryCode`, Thai/English CLDR names, standard/daylight abbreviations, UTC offsets, and DST flags. Unique key: `Code`. Endpoints: `GET /api/v1/master-data/time-zones`, `GET /api/v1/master-data/time-zones/{*code}`, `GET /api/v1/master-data/lookup/time-zones`.
 
 ### Next-Phase Note: Functional / Base Currency
 > [!IMPORTANT]

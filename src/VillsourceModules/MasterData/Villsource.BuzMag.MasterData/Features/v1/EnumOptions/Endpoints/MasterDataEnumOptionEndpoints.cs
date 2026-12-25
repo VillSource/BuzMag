@@ -48,6 +48,15 @@ public static class MasterDataEnumOptionEndpoints
         group.MapGet("/document-types", async ([Description("Optional case-insensitive keyword filter.")] string? keyword, ISender m, CancellationToken ct) => Results.Ok(await m.Send(new GetMasterDataDocumentTypeEnumOptionsQuery(keyword), ct).ConfigureAwait(false)))
             .WithName("EnumDocumentTypes").WithSummary("Enum document types").WithDescription("Retrieves unified option items for registered IDocumentTypeRegistry entries.")
             .Produces<IReadOnlyList<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json");
+        group.MapGet("/genders", async ([Description("Optional case-insensitive keyword filter.")] string? keyword, ISender m, CancellationToken ct) => Results.Ok(await m.Send(new GetGenderEnumOptionsQuery(keyword), ct).ConfigureAwait(false)))
+            .WithName("EnumGenders").WithSummary("Enum genders").WithDescription("Retrieves unified option items for Gender SmartEnum values.")
+            .Produces<IReadOnlyList<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json");
+        group.MapGet("/identification-types", async ([Description("Optional case-insensitive keyword filter.")] string? keyword, ISender m, CancellationToken ct) => Results.Ok(await m.Send(new GetIdentificationTypeEnumOptionsQuery(keyword), ct).ConfigureAwait(false)))
+            .WithName("EnumIdentificationTypes").WithSummary("Enum identification types").WithDescription("Retrieves unified option items for IdentificationType SmartEnum values.")
+            .Produces<IReadOnlyList<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json");
+        group.MapGet("/cost-center-function-types", async ([Description("Optional case-insensitive keyword filter.")] string? keyword, ISender m, CancellationToken ct) => Results.Ok(await m.Send(new GetCostCenterFunctionTypeEnumOptionsQuery(keyword), ct).ConfigureAwait(false)))
+            .WithName("EnumCostCenterFunctionTypes").WithSummary("Enum cost center function types").WithDescription("Retrieves unified option items for CostCenterFunctionType SmartEnum values including IAS 1 / TFRS 1 financial statement mapping metadata.")
+            .Produces<IReadOnlyList<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json");
 
         return app;
     }

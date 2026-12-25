@@ -15,9 +15,6 @@ internal static partial class OrganizationLookupOptionEndpointMapper
     internal static partial GetJobFamilyLookupOptionsQuery ToQuery(
         this GetJobFamilyLookupOptionsRequest request);
 
-    internal static partial GetDocumentTypeLookupOptionsQuery ToQuery(
-        this GetDocumentTypeLookupOptionsRequest request);
-
     internal static partial GetPositionLookupOptionsQuery ToQuery(
         this GetPositionLookupOptionsRequest request);
 

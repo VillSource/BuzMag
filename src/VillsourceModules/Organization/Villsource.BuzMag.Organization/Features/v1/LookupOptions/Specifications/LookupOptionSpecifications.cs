@@ -1,10 +1,9 @@
 using System.Linq.Expressions;
 using FSH.Framework.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Villsource.BuzMag.Organization.Contracts.Constants;
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.v1.LookupOptions.Queries;
 using Villsource.BuzMag.Organization.Domain.CostCenters;
-using Villsource.BuzMag.Organization.Domain.DocumentTypes;
 using Villsource.BuzMag.Organization.Domain.JobFamilies;
 using Villsource.BuzMag.Organization.Domain.JobGrades;
 using Villsource.BuzMag.Organization.Domain.Jobs;
@@ -201,61 +200,6 @@ internal sealed class JobFamilyLookupOptionsSpec : Specification<JobFamily, Look
             Code = f.Code,
             InternationalName = f.InternationalName,
             IsActive = f.IsActive
-        });
-    }
-}
-
-internal sealed class DocumentTypeLookupOptionsSpec : Specification<DocumentType, LookupOptionRow>
-{
-    private static readonly Dictionary<string, Expression<Func<DocumentType, object>>> SortMappings =
-        new(StringComparer.OrdinalIgnoreCase)
-        {
-            ["code"] = d => d.Code,
-            ["name"] = d => d.Name,
-            ["moduleName"] = d => d.ModuleName
-        };
-
-    public DocumentTypeLookupOptionsSpec(GetDocumentTypeLookupOptionsQuery request, bool useILike)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        if (!string.IsNullOrWhiteSpace(request.Keyword))
-        {
-            string keyword = request.Keyword.Trim();
-            if (useILike)
-            {
-                string pattern = $"%{keyword}%";
-                Where(d =>
-                    EF.Functions.ILike(d.Name, pattern) ||
-                    EF.Functions.ILike(d.Code, pattern) ||
-                    EF.Functions.ILike(d.ModuleName, pattern));
-            }
-            else
-            {
-                Where(d =>
-                    d.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
-                    d.Code.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
-                    d.ModuleName.Contains(keyword, StringComparison.OrdinalIgnoreCase));
-            }
-        }
-
-        ApplySortingOverride(
-            sortExpression: request.Sort,
-            applyDefaultOrdering: () =>
-            {
-                OrderBy(d => d.ModuleName);
-                ThenBy(d => d.Code);
-            },
-            sortMappings: SortMappings);
-
-        Select(d => new LookupOptionRow
-        {
-            Value = d.Code,
-            Label = d.Name,
-            Description = d.Description,
-            Disable = false,
-            Code = d.Code,
-            ModuleName = d.ModuleName
         });
     }
 }

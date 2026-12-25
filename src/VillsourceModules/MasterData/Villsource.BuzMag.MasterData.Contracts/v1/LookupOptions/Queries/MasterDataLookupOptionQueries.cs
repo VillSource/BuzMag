@@ -37,6 +37,16 @@ public sealed record GetLanguageLookupOptionsQuery(
     bool? IsActive = null,
     bool? IsRightToLeft = null) : IRequest<PagedResponse<UnifiedOptionItemDto>>;
 
+public sealed record GetTimeZoneLookupOptionsQuery(
+    int PageNumber = 1,
+    int PageSize = 20,
+    string? Keyword = null,
+    string? Sort = null,
+    bool? IsActive = null,
+    string? CountryCode = null,
+    bool? SupportsDaylightSaving = null,
+    int? BaseUtcOffsetMinutes = null) : IRequest<PagedResponse<UnifiedOptionItemDto>>;
+
 public sealed record GetUnitOfMeasureLookupOptionsQuery(
     int PageNumber = 1,
     int PageSize = 20,

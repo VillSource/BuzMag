@@ -30,14 +30,6 @@ public static class PeopleOptionEndpoints
                 Results.Ok(await m.Send(new GetPositionAssignmentTypeEnumOptionsQuery(keyword), ct).ConfigureAwait(false)))
             .WithName("GetPeoplePositionAssignmentTypeEnumOptions");
 
-        enums.MapGet("/identification-types", async (string? keyword, ISender m, CancellationToken ct) =>
-                Results.Ok(await m.Send(new GetIdentificationTypeEnumOptionsQuery(keyword), ct).ConfigureAwait(false)))
-            .WithName("GetPeopleIdentificationTypeEnumOptions");
-
-        enums.MapGet("/genders", async (string? keyword, ISender m, CancellationToken ct) =>
-                Results.Ok(await m.Send(new GetGenderEnumOptionsQuery(keyword), ct).ConfigureAwait(false)))
-            .WithName("GetPeopleGenderEnumOptions");
-
         enums.MapGet("/termination-categories", async (string? keyword, ISender m, CancellationToken ct) =>
                 Results.Ok(await m.Send(new GetTerminationCategoryEnumOptionsQuery(keyword), ct).ConfigureAwait(false)))
             .WithName("GetPeopleTerminationCategoryEnumOptions");

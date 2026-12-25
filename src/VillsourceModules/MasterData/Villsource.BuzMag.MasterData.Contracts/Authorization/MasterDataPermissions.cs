@@ -42,6 +42,12 @@ public static class MasterDataPermissions
         public const string View = $"Permissions.{Resource}.View";
     }
 
+    public static class TimeZones
+    {
+        public const string Resource = "MasterData.TimeZones";
+        public const string View = $"Permissions.{Resource}.View";
+    }
+
     public static class DocumentTypes
     {
         public const string Resource = "MasterData.DocumentTypes";
@@ -124,6 +130,8 @@ public static class MasterDataPermissions
         new("Delete Regions", ActionConstants.Delete, Regions.Resource),
 
         new("View Languages", ActionConstants.View, Languages.Resource, IsBasic: true),
+
+        new("View Time Zones", ActionConstants.View, TimeZones.Resource, IsBasic: true),
 
         new("View Document Types", ActionConstants.View, DocumentTypes.Resource, IsBasic: true),
 

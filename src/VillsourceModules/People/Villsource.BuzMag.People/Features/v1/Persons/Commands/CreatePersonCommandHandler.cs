@@ -1,5 +1,6 @@
 using FSH.Modules.Identity.Contracts.Services;
 using Mediator;
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.People.Contracts.Constants;
 using Villsource.BuzMag.People.Contracts.v1.Persons;
 using Villsource.BuzMag.People.Data;

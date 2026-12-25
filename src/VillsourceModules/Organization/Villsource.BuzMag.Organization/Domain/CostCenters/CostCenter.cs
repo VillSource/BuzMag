@@ -1,4 +1,5 @@
-﻿using FSH.Framework.Core.Domain;
+using FSH.Framework.Core.Domain;
+using Villsource.BuzMag.MasterData.Contracts.Constants;
 using Villsource.BuzMag.Organization.Contracts.Constants;
 using Villsource.BuzMag.Organization.Domain.CostCenters.Events;
 using Villsource.BuzMag.Organization.Domain.LegalEntities;
