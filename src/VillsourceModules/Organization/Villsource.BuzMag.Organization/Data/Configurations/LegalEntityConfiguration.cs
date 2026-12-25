@@ -18,6 +18,7 @@ public class LegalEntityConfiguration : IEntityTypeConfiguration<LegalEntity>
         builder.HasIndex(e => e.ReferenceId).IsUnique();
         builder.HasIndex(e => e.Code).IsUnique().HasFilter("\"IsDeleted\" = FALSE");
         builder.HasIndex(e => new { e.CountryCode, e.TaxId });
+        builder.HasIndex(e => e.HolidayCalendarRefId);
 
         builder.Property(e => e.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
         builder.Property(e => e.Code).HasMaxLength(50).IsRequired();
@@ -29,6 +30,7 @@ public class LegalEntityConfiguration : IEntityTypeConfiguration<LegalEntity>
         builder.Property(e => e.BaseCurrency).HasMaxLength(3).IsRequired();
         builder.Property(e => e.FiscalYearStartMonth);
         builder.Property(e => e.TimeZoneId).HasMaxLength(60);
+        builder.Property(e => e.HolidayCalendarRefId).HasMaxLength(VillsourceId.KeySizes);
 
         builder.ComplexProperty(e => e.Profile, profile =>
         {

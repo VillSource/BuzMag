@@ -20,6 +20,7 @@ using Villsource.BuzMag.MasterData.Features.v1.DocumentTypes.Endpoints;
 using Villsource.BuzMag.MasterData.Features.v1.EnumOptions.Endpoints;
 using Villsource.BuzMag.MasterData.Features.v1.ExchangeRates.Endpoints;
 using Villsource.BuzMag.MasterData.Features.v1.Geography.Endpoints;
+using Villsource.BuzMag.MasterData.Features.v1.Holidays.Endpoints;
 using Villsource.BuzMag.MasterData.Features.v1.Languages.Endpoints;
 using Villsource.BuzMag.MasterData.Features.v1.LookupOptions.Endpoints;
 using Villsource.BuzMag.MasterData.Features.v1.NumberSequences.Endpoints;
@@ -99,6 +100,7 @@ public sealed class MasterDataModule : IModule
         group.MapPaymentTermEndpoints();
         group.MapPaymentMethodEndpoints();
         group.MapNumberSequenceEndpoints();
+        group.MapHolidayCalendarEndpoints();
 
         group.MapMasterDataEnumOptionEndpoints();
         group.MapMasterDataLookupOptionEndpoints();

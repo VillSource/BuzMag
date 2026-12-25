@@ -39,6 +39,10 @@
     <ProjectReference Include="..\..\VillsourceModules\Elsa\Villsource.BuzMag.Elsa\Villsource.BuzMag.Elsa.csproj" />
     <ProjectReference Include="..\..\VillsourceModules\MasterData\Villsource.BuzMag.MasterData.Contracts\Villsource.BuzMag.MasterData.Contracts.csproj" />
     <ProjectReference Include="..\..\VillsourceModules\MasterData\Villsource.BuzMag.MasterData\Villsource.BuzMag.MasterData.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\TimeAttendance\Villsource.BuzMag.TimeAttendance.Contracts\Villsource.BuzMag.TimeAttendance.Contracts.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\TimeAttendance\Villsource.BuzMag.TimeAttendance\Villsource.BuzMag.TimeAttendance.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\Leave\Villsource.BuzMag.Leave.Contracts\Villsource.BuzMag.Leave.Contracts.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\Leave\Villsource.BuzMag.Leave\Villsource.BuzMag.Leave.csproj" />
     <ProjectReference Include="..\..\VillsourceModules\Oidc\Villsource.BuzMag.Oidc.Contracts\Villsource.BuzMag.Oidc.Contracts.csproj" />
     <ProjectReference Include="..\..\VillsourceModules\Oidc\Villsource.BuzMag.Oidc\Villsource.BuzMag.Oidc.csproj" />
     <ProjectReference Include="..\Villsource.BuzMag.Migrations.PostgreSQL\Villsource.BuzMag.Migrations.PostgreSQL.csproj" />

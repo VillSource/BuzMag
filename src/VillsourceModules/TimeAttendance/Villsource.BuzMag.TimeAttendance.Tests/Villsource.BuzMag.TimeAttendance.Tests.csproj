@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>Villsource.BuzMag.TimeAttendance.Tests</RootNamespace>
+        <AssemblyName>Villsource.BuzMag.TimeAttendance.Tests</AssemblyName>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+        <NoWarn>$(NoWarn);CA1515;CA1861;CA1707;CA1308;S2376;S4581</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="AutoFixture" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="NSubstitute" />
+        <PackageReference Include="Shouldly" />
+        <PackageReference Include="xunit" />
+        <PackageReference Include="xunit.runner.visualstudio" />
+        <PackageReference Include="coverlet.collector" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+        <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\MasterData\Villsource.BuzMag.MasterData.Contracts\Villsource.BuzMag.MasterData.Contracts.csproj" />
+        <ProjectReference Include="..\..\Organization\Villsource.BuzMag.Organization.Contracts\Villsource.BuzMag.Organization.Contracts.csproj" />
+        <ProjectReference Include="..\..\People\Villsource.BuzMag.People.Contracts\Villsource.BuzMag.People.Contracts.csproj" />
+        <ProjectReference Include="..\Villsource.BuzMag.TimeAttendance\Villsource.BuzMag.TimeAttendance.csproj" />
+        <ProjectReference Include="..\Villsource.BuzMag.TimeAttendance.Contracts\Villsource.BuzMag.TimeAttendance.Contracts.csproj" />
+    </ItemGroup>
+
+</Project>

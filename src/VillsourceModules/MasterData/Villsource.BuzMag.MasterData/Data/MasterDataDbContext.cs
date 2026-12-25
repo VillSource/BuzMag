@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using Villsource.BuzMag.MasterData.Domain.Currencies;
 using Villsource.BuzMag.MasterData.Domain.ExchangeRates;
 using Villsource.BuzMag.MasterData.Domain.Geography;
+using Villsource.BuzMag.MasterData.Domain.Holidays;
 using Villsource.BuzMag.MasterData.Domain.Languages;
 using Villsource.BuzMag.MasterData.Domain.NumberSequences;
 using Villsource.BuzMag.MasterData.Domain.PaymentMethods;
@@ -40,6 +41,8 @@ public sealed class MasterDataDbContext(
     public DbSet<PaymentMethod> PaymentMethods => Set<PaymentMethod>();
     public DbSet<NumberSequenceRule> NumberSequenceRules => Set<NumberSequenceRule>();
     public DbSet<NumberSequenceCounter> NumberSequenceCounters => Set<NumberSequenceCounter>();
+    public DbSet<HolidayCalendar> HolidayCalendars => Set<HolidayCalendar>();
+    public DbSet<HolidayEntry> HolidayEntries => Set<HolidayEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

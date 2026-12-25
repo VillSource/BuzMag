@@ -11,6 +11,10 @@
       <ProjectReference Include="..\Organization\Villsource.BuzMag.Organization\Villsource.BuzMag.Organization.csproj" />
       <ProjectReference Include="..\People\Villsource.BuzMag.People.Contracts\Villsource.BuzMag.People.Contracts.csproj" />
       <ProjectReference Include="..\People\Villsource.BuzMag.People\Villsource.BuzMag.People.csproj" />
+      <ProjectReference Include="..\TimeAttendance\Villsource.BuzMag.TimeAttendance.Contracts\Villsource.BuzMag.TimeAttendance.Contracts.csproj" />
+      <ProjectReference Include="..\TimeAttendance\Villsource.BuzMag.TimeAttendance\Villsource.BuzMag.TimeAttendance.csproj" />
+      <ProjectReference Include="..\Leave\Villsource.BuzMag.Leave.Contracts\Villsource.BuzMag.Leave.Contracts.csproj" />
+      <ProjectReference Include="..\Leave\Villsource.BuzMag.Leave\Villsource.BuzMag.Leave.csproj" />
     </ItemGroup>
 
 </Project>

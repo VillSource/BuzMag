@@ -50,6 +50,9 @@ public static class MasterDataLookupOptionEndpoints
         group.MapGet("/document-types", async ([AsParameters] GetMasterDataDocumentTypeLookupOptionsQuery q, ISender m, CancellationToken ct) => Results.Ok(await m.Send(q, ct).ConfigureAwait(false)))
             .WithName("LookupMasterDataDocumentTypes").WithSummary("Lookup document types").WithDescription("Retrieves paginated unified option items for registered document types enriched with active sequence rule counts and default coverage.")
             .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json").ProducesValidationProblem(StatusCodes.Status400BadRequest);
+        group.MapGet("/holiday-calendars", async ([AsParameters] GetHolidayCalendarLookupOptionsQuery q, ISender m, CancellationToken ct) => Results.Ok(await m.Send(q, ct).ConfigureAwait(false)))
+            .WithName("LookupHolidayCalendars").WithSummary("Lookup holiday calendars").WithDescription("Retrieves paginated unified option items for holiday calendars keyed by reference ID (refId).")
+            .Produces<PagedResponse<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json").ProducesValidationProblem(StatusCodes.Status400BadRequest);
 
         return app;
     }

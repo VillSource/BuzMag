@@ -106,3 +106,17 @@ public sealed record WorkerEffectiveCostingDto(
     string? SourceScheduleRefId,
     string? FallbackPositionRefId,
     IReadOnlyList<EffectiveCostAllocationLineDto> Allocations);
+
+public sealed record WorkerScheduleContextDto(
+    string WorkRelationshipRefId,
+    string PersonRefId,
+    string? UserId,
+    string WorkerCode,
+    string FullName,
+    string InternationalFullName,
+    string LegalEntityRefId,
+    string? WorkLocationTaxBranchRefId,
+    string? OrgUnitRefId,
+    string? PositionRefId,
+    DateTimeOffset HireDate,
+    bool IsActive);

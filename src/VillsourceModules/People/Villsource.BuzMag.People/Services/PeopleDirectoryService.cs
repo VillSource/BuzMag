@@ -42,6 +42,12 @@ public sealed class PeopleDirectoryService : IPeopleDirectoryService
         CancellationToken cancellationToken = default) =>
         _personReader.GetWorkerByRefIdAsync(workRelationshipRefId, asOfUtc, cancellationToken);
 
+    public Task<WorkerScheduleContextDto?> GetWorkerScheduleContextByRefIdAsync(
+        string workRelationshipRefId,
+        DateTimeOffset? asOfUtc = null,
+        CancellationToken cancellationToken = default) =>
+        _personReader.GetWorkerScheduleContextByRefIdAsync(workRelationshipRefId, asOfUtc, cancellationToken);
+
     public Task<WorkerDirectoryDto?> GetWorkerByCodeAsync(
         string legalEntityRefId,
         string workerCode,

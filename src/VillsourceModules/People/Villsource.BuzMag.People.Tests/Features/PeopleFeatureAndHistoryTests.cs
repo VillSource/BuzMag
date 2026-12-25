@@ -166,7 +166,7 @@ public sealed class PeopleFeatureAndHistoryTests
     }
 
     private static LegalEntityDetailDto MakeLegalEntity(string refId, string code) =>
-        new(refId, code, "TH", code, code, "0105560000011", null, "THB", 1, "Asia/Bangkok",
+        new(refId, code, "TH", code, code, "0105560000011", null, "THB", 1, "Asia/Bangkok", null,
             new CompanyProfileDto(code, null, null, null, null), [], DateTimeOffset.UtcNow, null);
 
     private static PositionDetailDto MakePosition(string refId, string leRef, string ouRef, string ccRef, string title) =>

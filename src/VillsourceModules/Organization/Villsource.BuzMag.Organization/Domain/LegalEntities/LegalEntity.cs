@@ -22,6 +22,7 @@ public sealed partial class LegalEntity : BaseEntity<Guid>, IAuditableEntity, IS
     public string BaseCurrency { get; private set; } = null!;
     public int? FiscalYearStartMonth { get; private set; }
     public string? TimeZoneId { get; private set; }
+    public string? HolidayCalendarRefId { get; private set; }
 
     public CompanyProfile Profile { get; private set; } = new();
     public IReadOnlyCollection<TaxBranch> Branches => _branches.AsReadOnly();
@@ -142,6 +143,24 @@ public sealed partial class LegalEntity : BaseEntity<Guid>, IAuditableEntity, IS
 
         Profile = CloneProfile(profile: profile);
         AddLegalEntityProfileUpdatedDomainEvent();
+    }
+
+    public void SetHolidayCalendar(string? holidayCalendarRefId)
+    {
+        EnsureNotDeleted();
+        if (string.IsNullOrWhiteSpace(holidayCalendarRefId))
+        {
+            HolidayCalendarRefId = null;
+            return;
+        }
+
+        string trimmed = holidayCalendarRefId.Trim();
+        if (trimmed.Length > VillsourceId.KeySizes)
+        {
+            throw new ArgumentException($"HolidayCalendarRefId cannot exceed {VillsourceId.KeySizes} characters.", nameof(holidayCalendarRefId));
+        }
+
+        HolidayCalendarRefId = trimmed;
     }
 
     public void Delete(string? deletedBy = null)
@@ -289,6 +308,14 @@ public sealed partial class LegalEntity : BaseEntity<Guid>, IAuditableEntity, IS
 
         branch.Delete(deletedBy: deletedBy, deletedOnUtc: DateTimeOffset.UtcNow);
         AddTaxBranchDeletedDomainEvent(taxBranchId: branch.Id, branchCode: branch.BranchCode);
+    }
+
+    public void SetBranchHolidayCalendar(string branchRef, string? holidayCalendarRefId)
+    {
+        EnsureNotDeleted();
+
+        var branch = GetActiveBranchOrThrow(branchRef);
+        branch.SetHolidayCalendar(holidayCalendarRefId);
     }
 
     #endregion

@@ -17,6 +17,7 @@ public sealed partial class TaxBranch : BaseEntity<Guid>, IAuditableEntity, ISof
     public string Name { get; private set; } = default!;
     public string InternationalName { get; private set; } = default!;
     public string? TaxSubId { get; private set; }
+    public string? HolidayCalendarRefId { get; private set; }
 
     public Address RegisteredAddress { get; private set; } = default!;
 
@@ -69,6 +70,23 @@ public sealed partial class TaxBranch : BaseEntity<Guid>, IAuditableEntity, ISof
     {
         IsActive = true;
         ClosedDate = null;
+    }
+
+    internal void SetHolidayCalendar(string? holidayCalendarRefId)
+    {
+        if (string.IsNullOrWhiteSpace(holidayCalendarRefId))
+        {
+            HolidayCalendarRefId = null;
+            return;
+        }
+
+        string trimmed = holidayCalendarRefId.Trim();
+        if (trimmed.Length > VillsourceId.KeySizes)
+        {
+            throw new ArgumentException($"HolidayCalendarRefId cannot exceed {VillsourceId.KeySizes} characters.", nameof(holidayCalendarRefId));
+        }
+
+        HolidayCalendarRefId = trimmed;
     }
 
     internal void Close(DateTimeOffset closedDate)

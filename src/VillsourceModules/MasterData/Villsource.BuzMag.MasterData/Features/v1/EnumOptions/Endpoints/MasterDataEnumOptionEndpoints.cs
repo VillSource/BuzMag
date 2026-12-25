@@ -57,6 +57,9 @@ public static class MasterDataEnumOptionEndpoints
         group.MapGet("/cost-center-function-types", async ([Description("Optional case-insensitive keyword filter.")] string? keyword, ISender m, CancellationToken ct) => Results.Ok(await m.Send(new GetCostCenterFunctionTypeEnumOptionsQuery(keyword), ct).ConfigureAwait(false)))
             .WithName("EnumCostCenterFunctionTypes").WithSummary("Enum cost center function types").WithDescription("Retrieves unified option items for CostCenterFunctionType SmartEnum values including IAS 1 / TFRS 1 financial statement mapping metadata.")
             .Produces<IReadOnlyList<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json");
+        group.MapGet("/holiday-types", async ([Description("Optional case-insensitive keyword filter.")] string? keyword, ISender m, CancellationToken ct) => Results.Ok(await m.Send(new GetHolidayTypeEnumOptionsQuery(keyword), ct).ConfigureAwait(false)))
+            .WithName("EnumHolidayTypes").WithSummary("Enum holiday types").WithDescription("Retrieves unified option items for HolidayType SmartEnum values.")
+            .Produces<IReadOnlyList<UnifiedOptionItemDto>>(StatusCodes.Status200OK, "application/json");
 
         return app;
     }

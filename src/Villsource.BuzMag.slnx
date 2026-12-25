@@ -131,6 +131,16 @@
     <Project Path="VillsourceModules/People/Villsource.BuzMag.People.Workflows/Villsource.BuzMag.People.Workflows.csproj" />
     <Project Path="VillsourceModules/People/Villsource.BuzMag.People/Villsource.BuzMag.People.csproj" />
   </Folder>
+  <Folder Name="/VillsourceModules/TimeAttendance/">
+    <Project Path="VillsourceModules/TimeAttendance/Villsource.BuzMag.TimeAttendance.Contracts/Villsource.BuzMag.TimeAttendance.Contracts.csproj" />
+    <Project Path="VillsourceModules/TimeAttendance/Villsource.BuzMag.TimeAttendance.Tests/Villsource.BuzMag.TimeAttendance.Tests.csproj" />
+    <Project Path="VillsourceModules/TimeAttendance/Villsource.BuzMag.TimeAttendance/Villsource.BuzMag.TimeAttendance.csproj" />
+  </Folder>
+  <Folder Name="/VillsourceModules/Leave/">
+    <Project Path="VillsourceModules/Leave/Villsource.BuzMag.Leave.Contracts/Villsource.BuzMag.Leave.Contracts.csproj" />
+    <Project Path="VillsourceModules/Leave/Villsource.BuzMag.Leave.Tests/Villsource.BuzMag.Leave.Tests.csproj" />
+    <Project Path="VillsourceModules/Leave/Villsource.BuzMag.Leave/Villsource.BuzMag.Leave.csproj" />
+  </Folder>
   <Folder Name="/VillsourceModules/Templates/">
     <File Path="VillsourceModules/Templates/.template.config/template.json" />
     <Project Path="VillsourceModules/Templates/Villsource.BuzMag.Template.Contracts/Villsource.BuzMag.Template.Contracts.csproj" />

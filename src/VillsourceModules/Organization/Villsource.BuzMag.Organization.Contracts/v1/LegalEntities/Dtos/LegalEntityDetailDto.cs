@@ -11,6 +11,7 @@ public sealed record LegalEntityDetailDto(
     string BaseCurrency,
     int? FiscalYearStartMonth,
     string? TimeZoneId,
+    string? HolidayCalendarRefId,
     CompanyProfileDto Profile,
     IReadOnlyList<TaxBranchDto> Branches,
     DateTimeOffset CreatedOnUtc,

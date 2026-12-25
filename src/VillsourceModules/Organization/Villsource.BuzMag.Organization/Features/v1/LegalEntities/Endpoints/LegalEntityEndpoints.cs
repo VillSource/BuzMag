@@ -119,6 +119,29 @@ public static class LegalEntityEndpoints
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        group.MapPatch("/{refId}/holiday-calendar", async (
+                [Description("Unique reference ID of the legal entity.")]
+                string refId,
+                [FromBody] SetHolidayCalendarRequest request,
+                ISender mediator,
+                CancellationToken cancellationToken) =>
+            {
+                var updatedRefId = await mediator.Send(
+                    new SetLegalEntityHolidayCalendarCommand(
+                        LegalEntityRefId: refId,
+                        HolidayCalendarRefId: request.HolidayCalendarRefId),
+                    cancellationToken);
+                return Results.Ok(updatedRefId);
+            })
+            .RequirePermission(OrganizationPermissions.LegalEntities.Update)
+            .WithName("SetLegalEntityHolidayCalendar")
+            .WithSummary("Set legal entity holiday calendar")
+            .WithDescription("Assigns or clears the default holiday calendar for a legal entity.")
+            .Accepts<SetHolidayCalendarRequest>("application/json")
+            .Produces<string>(StatusCodes.Status200OK, "application/json")
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         group.MapDelete("/{refId}", async (
                 [Description("Unique reference ID of the legal entity.")]
                 string refId,
@@ -226,6 +249,32 @@ public static class LegalEntityEndpoints
             .WithDescription("Closes an active tax branch with an optional effective closure date.")
             .Produces<string>(StatusCodes.Status200OK, "application/json")
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPatch("/{legalEntityRefId}/branches/{refId}/holiday-calendar", async (
+                [Description("Unique reference ID of the parent legal entity.")]
+                string legalEntityRefId,
+                [Description("Unique reference ID of the tax branch.")]
+                string refId,
+                [FromBody] SetHolidayCalendarRequest request,
+                ISender mediator,
+                CancellationToken cancellationToken) =>
+            {
+                var updatedRefId = await mediator.Send(
+                    new SetTaxBranchHolidayCalendarCommand(
+                        LegalEntityRefId: legalEntityRefId,
+                        BranchRefId: refId,
+                        HolidayCalendarRefId: request.HolidayCalendarRefId),
+                    cancellationToken);
+                return Results.Ok(updatedRefId);
+            })
+            .RequirePermission(OrganizationPermissions.LegalEntities.ManageBranches)
+            .WithName("SetTaxBranchHolidayCalendar")
+            .WithSummary("Set tax branch holiday calendar")
+            .WithDescription("Assigns or clears the holiday calendar override for a tax branch.")
+            .Accepts<SetHolidayCalendarRequest>("application/json")
+            .Produces<string>(StatusCodes.Status200OK, "application/json")
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapDelete("/{legalEntityRefId}/branches/{refId}", async (

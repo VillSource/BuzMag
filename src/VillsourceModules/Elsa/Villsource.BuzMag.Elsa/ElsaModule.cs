@@ -40,6 +40,7 @@ public sealed class ElsaModule : IModule
 
         builder.Services.AddElsaStubServices();
         builder.Services.AddScoped<IApprovalGateway, ApprovalGateway>();
+        builder.Services.AddScoped<IWorkflowDispatchGateway, WorkflowDispatchGateway>();
 
         builder.ConfigElsa();
 

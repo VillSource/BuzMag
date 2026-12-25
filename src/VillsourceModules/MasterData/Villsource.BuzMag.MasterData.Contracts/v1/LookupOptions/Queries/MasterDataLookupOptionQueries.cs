@@ -101,3 +101,12 @@ public sealed record GetMasterDataDocumentTypeLookupOptionsQuery(
     string? Sort = null,
     string? ModuleName = null,
     bool? HasDefaultSequence = null) : IRequest<PagedResponse<UnifiedOptionItemDto>>;
+
+public sealed record GetHolidayCalendarLookupOptionsQuery(
+    int PageNumber = 1,
+    int PageSize = 20,
+    string? Keyword = null,
+    string? Sort = null,
+    bool? IsActive = null,
+    string? CountryCode = null,
+    bool? IsSystemTemplate = null) : IRequest<PagedResponse<UnifiedOptionItemDto>>;

@@ -38,3 +38,6 @@ public sealed record GetIdentificationTypeEnumOptionsQuery(string? Keyword = nul
 
 public sealed record GetCostCenterFunctionTypeEnumOptionsQuery(string? Keyword = null)
     : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;
+
+public sealed record GetHolidayTypeEnumOptionsQuery(string? Keyword = null)
+    : IRequest<IReadOnlyList<UnifiedOptionItemDto>>;

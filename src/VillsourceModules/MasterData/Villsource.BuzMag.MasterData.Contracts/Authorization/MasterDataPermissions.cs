@@ -105,6 +105,16 @@ public static class MasterDataPermissions
         public const string ManageCounters = $"Permissions.{Resource}.ManageCounters";
     }
 
+    public static class HolidayCalendars
+    {
+        public const string Resource = "MasterData.HolidayCalendars";
+        public const string View = $"Permissions.{Resource}.View";
+        public const string Create = $"Permissions.{Resource}.Create";
+        public const string Update = $"Permissions.{Resource}.Update";
+        public const string Activate = $"Permissions.{Resource}.Activate";
+        public const string Delete = $"Permissions.{Resource}.Delete";
+    }
+
     public static class Admin
     {
         public const string Resource = "MasterData.Admin";
@@ -165,6 +175,12 @@ public static class MasterDataPermissions
         new("Activate Number Sequences", "Activate", NumberSequences.Resource),
         new("Delete Number Sequences", ActionConstants.Delete, NumberSequences.Resource),
         new("Manage Sequence Counters", "ManageCounters", NumberSequences.Resource),
+
+        new("View Holiday Calendars", ActionConstants.View, HolidayCalendars.Resource, IsBasic: true),
+        new("Create Holiday Calendars", ActionConstants.Create, HolidayCalendars.Resource),
+        new("Update Holiday Calendars", ActionConstants.Update, HolidayCalendars.Resource),
+        new("Activate Holiday Calendars", "Activate", HolidayCalendars.Resource),
+        new("Delete Holiday Calendars", ActionConstants.Delete, HolidayCalendars.Resource),
 
         new("Seed Master Data Defaults", "SeedDefaults", Admin.Resource)
     ];

@@ -382,6 +382,172 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.MasterData
                     b.ToTable("Regions", "masterdata");
                 });
 
+            modelBuilder.Entity("Villsource.BuzMag.MasterData.Domain.Holidays.HolidayCalendar", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedOnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeletedOnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("InternationalName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsSystemTemplate")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("LastModifiedOnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ReferenceId")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code", "TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_HolidayCalendars_Code")
+                        .HasFilter("\"IsDeleted\" = FALSE");
+
+                    b.HasIndex("CountryCode", "IsActive");
+
+                    b.HasIndex("ReferenceId", "TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_HolidayCalendars_ReferenceId");
+
+                    b.ToTable("HolidayCalendars", "masterdata");
+
+                    b.HasAnnotation("Finbuckle:MultiTenant", true);
+                });
+
+            modelBuilder.Entity("Villsource.BuzMag.MasterData.Domain.Holidays.HolidayEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedOnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DeletedOnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("HolidayCalendarId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("HolidayDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("HolidayType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("InternationalName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsPaidByDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("LastModifiedOnUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ReferenceId")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
+
+                    b.Property<DateOnly?>("SubstituteForDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HolidayCalendarId", "Year");
+
+                    b.HasIndex("ReferenceId", "TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_HolidayEntries_ReferenceId");
+
+                    b.HasIndex("HolidayCalendarId", "HolidayDate", "TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_HolidayEntries_HolidayCalendarId_HolidayDate")
+                        .HasFilter("\"IsDeleted\" = FALSE");
+
+                    b.ToTable("HolidayEntries", "masterdata");
+
+                    b.HasAnnotation("Finbuckle:MultiTenant", true);
+                });
+
             modelBuilder.Entity("Villsource.BuzMag.MasterData.Domain.Languages.Language", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1313,6 +1479,15 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.MasterData
                     b.Navigation("ParentRegion");
                 });
 
+            modelBuilder.Entity("Villsource.BuzMag.MasterData.Domain.Holidays.HolidayEntry", b =>
+                {
+                    b.HasOne("Villsource.BuzMag.MasterData.Domain.Holidays.HolidayCalendar", null)
+                        .WithMany("Entries")
+                        .HasForeignKey("HolidayCalendarId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Villsource.BuzMag.MasterData.Domain.NumberSequences.NumberSequenceCounter", b =>
                 {
                     b.HasOne("Villsource.BuzMag.MasterData.Domain.NumberSequences.NumberSequenceRule", "Rule")
@@ -1351,6 +1526,11 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.MasterData
             modelBuilder.Entity("Villsource.BuzMag.MasterData.Domain.Geography.Region", b =>
                 {
                     b.Navigation("Children");
+                });
+
+            modelBuilder.Entity("Villsource.BuzMag.MasterData.Domain.Holidays.HolidayCalendar", b =>
+                {
+                    b.Navigation("Entries");
                 });
 
             modelBuilder.Entity("Villsource.BuzMag.MasterData.Domain.NumberSequences.NumberSequenceRule", b =>

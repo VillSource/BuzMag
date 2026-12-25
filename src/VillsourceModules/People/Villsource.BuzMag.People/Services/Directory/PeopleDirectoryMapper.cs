@@ -62,6 +62,32 @@ internal static partial class PeopleDirectoryMapper
             PrimarySeat: primarySeat?.ToSeatSummaryDto());
     }
 
+    internal static WorkerScheduleContextDto ToWorkerScheduleContextDto(
+        this WorkRelationship wr,
+        Person person,
+        DateTimeOffset utc)
+    {
+        var nameSlice = person.GetNameSliceAsOf(utc);
+        var fullName = nameSlice?.FullName ?? person.FullName;
+        var intlName = nameSlice?.InternationalFullName ?? person.InternationalFullName;
+        var statusAsOf = wr.GetStatusAsOf(utc);
+        var primarySeat = wr.GetPrimaryPositionAsOf(utc);
+
+        return new WorkerScheduleContextDto(
+            WorkRelationshipRefId: wr.ReferenceId,
+            PersonRefId: person.ReferenceId,
+            UserId: person.UserId,
+            WorkerCode: wr.WorkerCode,
+            FullName: fullName,
+            InternationalFullName: intlName,
+            LegalEntityRefId: wr.LegalEntityRefId,
+            WorkLocationTaxBranchRefId: primarySeat?.WorkLocationTaxBranchRefId,
+            OrgUnitRefId: primarySeat?.OrgUnitRefId,
+            PositionRefId: primarySeat?.PositionRefId,
+            HireDate: wr.HireDate,
+            IsActive: person.IsActive && WorkRelationshipStatus.FromKey(statusAsOf).IsOperational);
+    }
+
     internal static PersonDirectoryDto ToPersonDirectoryDto(
         this Person person,
         DateTimeOffset utc,

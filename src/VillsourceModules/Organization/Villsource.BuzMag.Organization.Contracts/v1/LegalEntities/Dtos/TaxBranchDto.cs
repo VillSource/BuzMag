@@ -10,6 +10,7 @@ public sealed record TaxBranchDto(
     string Name,
     string InternationalName,
     string? TaxSubId,
+    string? HolidayCalendarRefId,
     Address RegisteredAddress,
     bool IsActive,
     DateTimeOffset? RegisteredDate,

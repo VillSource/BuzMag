@@ -48,7 +48,7 @@ public sealed class MasterDataProductionReadinessTests
         var model = db.Model;
 
         var entityTypes = model.GetEntityTypes().ToList();
-        entityTypes.Count.ShouldBe(13);
+        entityTypes.Count.ShouldBe(15);
 
         Type[] globalTypes = [typeof(Currency), typeof(Country), typeof(Region), typeof(Language), typeof(IsoTimeZone)];
         foreach (var entityType in entityTypes)

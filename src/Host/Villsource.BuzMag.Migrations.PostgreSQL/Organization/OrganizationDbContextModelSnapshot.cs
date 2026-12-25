@@ -19,7 +19,7 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("organization")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -134,40 +134,6 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.ToTable("CostCenters", "organization");
 
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
-                });
-
-            modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.DocumentTypes.DocumentType", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<string>("ModuleName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("character varying(150)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
-
-                    b.HasIndex("ModuleName");
-
-                    b.ToTable("DocumentTypes", "organization");
                 });
 
             modelBuilder.Entity("Villsource.BuzMag.Organization.Domain.JobFamilies.JobFamily", b =>
@@ -450,6 +416,10 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                     b.Property<int?>("FiscalYearStartMonth")
                         .HasColumnType("integer");
 
+                    b.Property<string>("HolidayCalendarRefId")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
+
                     b.Property<string>("InternationalName")
                         .IsRequired()
                         .HasMaxLength(250)
@@ -518,6 +488,8 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
 
                     b.HasKey("Id");
 
+                    b.HasIndex("HolidayCalendarRefId");
+
                     b.HasIndex("Code", "TenantId")
                         .IsUnique()
                         .HasDatabaseName("IX_LegalEntities_Code")
@@ -558,6 +530,10 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
 
                     b.Property<DateTimeOffset?>("DeletedOnUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("HolidayCalendarRefId")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)");
 
                     b.Property<string>("InternationalName")
                         .IsRequired()
@@ -667,6 +643,8 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Organization
                         });
 
                     b.HasKey("Id");
+
+                    b.HasIndex("HolidayCalendarRefId");
 
                     b.HasIndex("LegalEntityId", "TenantId")
                         .IsUnique()

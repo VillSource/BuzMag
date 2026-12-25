@@ -170,3 +170,15 @@ public sealed class GetCostCenterFunctionTypeEnumOptionsQueryHandler : IRequestH
         return ValueTask.FromResult(MasterDataEnumHelper.FilterByKeyword(items, request.Keyword));
     }
 }
+
+public sealed class GetHolidayTypeEnumOptionsQueryHandler : IRequestHandler<GetHolidayTypeEnumOptionsQuery, IReadOnlyList<UnifiedOptionItemDto>>
+{
+    public ValueTask<IReadOnlyList<UnifiedOptionItemDto>> Handle(GetHolidayTypeEnumOptionsQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var items = HolidayType.Items.OrderBy(i => i.SortOrder).Select(i => new UnifiedOptionItemDto(
+            i.Key, i.DisplayName, i.Description, false,
+            new Dictionary<string, object> { ["key"] = i.Key, ["sortOrder"] = i.SortOrder }));
+        return ValueTask.FromResult(MasterDataEnumHelper.FilterByKeyword(items, request.Keyword));
+    }
+}

@@ -83,4 +83,80 @@ public sealed class PeopleDirectoryCostingAndWorkflowTests
         descriptors.ShouldContain(d => d.TypeName == typeof(ResolveEffectiveManagerApprover).FullName);
         descriptors.ShouldContain(d => d.TypeName == typeof(ResolveWorkerCostAllocations).FullName);
     }
+
+    [Fact]
+    public async Task GetWorkerScheduleContextByRefIdAsync_Should_Return_Expected_Context_And_Null_For_Invalid_RefId()
+    {
+        await using var db = _factory.CreatePeopleContext();
+        var hireDate = new DateTimeOffset(2025, 4, 1, 0, 0, 0, TimeSpan.Zero);
+
+        var person = Person.Create("Ms.", "Nida", "Suk", "Ms.", "Nida", "Suk", "nida@example.com", userId: "user-nida", effectiveFromUtc: hireDate);
+        var wr = WorkRelationship.Hire(person.Id, person.ReferenceId, "LE-TH", "EMP-300", WorkerType.Employee.Key, EngagementCategory.FullTime.Key, hireDate, currentClockUtc: hireDate);
+        wr.AssignPosition(
+            person.ReferenceId,
+            orgUnitRefId: "OU-HR",
+            positionRefId: "POS-HR-1",
+            positionCode: "HR-1",
+            positionTitle: "HR Specialist",
+            assignmentType: PositionAssignmentType.Primary.Key,
+            isPrimary: true,
+            effectiveFromUtc: hireDate,
+            workLocationTaxBranchRefId: "BR-CNX");
+
+        await db.Persons.AddAsync(person);
+        await db.WorkRelationships.AddAsync(wr);
+        await db.SaveChangesAsync();
+
+        var directory = new PeopleDirectoryService(db, Substitute.For<IChainOfCommandService>());
+
+        (await directory.GetWorkerScheduleContextByRefIdAsync(string.Empty)).ShouldBeNull();
+        (await directory.GetWorkerScheduleContextByRefIdAsync("   ")).ShouldBeNull();
+        (await directory.GetWorkerScheduleContextByRefIdAsync("WR-DOES-NOT-EXIST")).ShouldBeNull();
+
+        var ctx = await directory.GetWorkerScheduleContextByRefIdAsync(wr.ReferenceId, asOfUtc: hireDate.AddDays(3));
+        ctx.ShouldNotBeNull();
+        ctx.WorkRelationshipRefId.ShouldBe(wr.ReferenceId);
+        ctx.PersonRefId.ShouldBe(person.ReferenceId);
+        ctx.UserId.ShouldBe("user-nida");
+        ctx.WorkerCode.ShouldBe("EMP-300");
+        ctx.FullName.ShouldBe(person.FullName);
+        ctx.InternationalFullName.ShouldBe(person.InternationalFullName);
+        ctx.LegalEntityRefId.ShouldBe("LE-TH");
+        ctx.WorkLocationTaxBranchRefId.ShouldBe("BR-CNX");
+        ctx.OrgUnitRefId.ShouldBe("OU-HR");
+        ctx.PositionRefId.ShouldBe("POS-HR-1");
+        ctx.HireDate.ShouldBe(hireDate);
+        ctx.IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task GetWorkerScheduleContextByRefIdAsync_Should_Return_Null_Seat_Fields_When_Worker_Has_No_Active_Seat()
+    {
+        await using var db = _factory.CreatePeopleContext();
+        var hireDate = new DateTimeOffset(2025, 3, 1, 0, 0, 0, TimeSpan.Zero);
+
+        var person = Person.Create("Mr.", "Somchai", "Dee", "Mr.", "Somchai", "Dee", "somchai@example.com", userId: "user-somchai", effectiveFromUtc: hireDate);
+        var wr = WorkRelationship.Hire(person.Id, person.ReferenceId, "LE-TH", "EMP-200", WorkerType.Employee.Key, EngagementCategory.FullTime.Key, hireDate, currentClockUtc: hireDate);
+
+        await db.Persons.AddAsync(person);
+        await db.WorkRelationships.AddAsync(wr);
+        await db.SaveChangesAsync();
+
+        var directory = new PeopleDirectoryService(db, Substitute.For<IChainOfCommandService>());
+        var ctx = await directory.GetWorkerScheduleContextByRefIdAsync(wr.ReferenceId, asOfUtc: hireDate.AddDays(5));
+
+        ctx.ShouldNotBeNull();
+        ctx.WorkRelationshipRefId.ShouldBe(wr.ReferenceId);
+        ctx.PersonRefId.ShouldBe(person.ReferenceId);
+        ctx.UserId.ShouldBe("user-somchai");
+        ctx.WorkerCode.ShouldBe("EMP-200");
+        ctx.FullName.ShouldBe(person.FullName);
+        ctx.InternationalFullName.ShouldBe(person.InternationalFullName);
+        ctx.LegalEntityRefId.ShouldBe("LE-TH");
+        ctx.WorkLocationTaxBranchRefId.ShouldBeNull();
+        ctx.OrgUnitRefId.ShouldBeNull();
+        ctx.PositionRefId.ShouldBeNull();
+        ctx.HireDate.ShouldBe(hireDate);
+        ctx.IsActive.ShouldBeTrue();
+    }
 }

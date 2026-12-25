@@ -23,6 +23,11 @@ public interface IPeopleDirectoryService
         DateTimeOffset? asOfUtc = null,
         CancellationToken cancellationToken = default);
 
+    Task<WorkerScheduleContextDto?> GetWorkerScheduleContextByRefIdAsync(
+        string workRelationshipRefId,
+        DateTimeOffset? asOfUtc = null,
+        CancellationToken cancellationToken = default);
+
     Task<WorkerDirectoryDto?> GetWorkerByCodeAsync(
         string legalEntityRefId,
         string workerCode,

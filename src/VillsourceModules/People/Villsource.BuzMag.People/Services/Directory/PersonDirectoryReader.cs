@@ -65,6 +65,23 @@ internal sealed class PersonDirectoryReader(PeopleDbContext dbContext)
         return wr?.Person is null ? null : wr.ToWorkerDirectoryDto(wr.Person, utc);
     }
 
+    public async Task<WorkerScheduleContextDto?> GetWorkerScheduleContextByRefIdAsync(
+        string workRelationshipRefId,
+        DateTimeOffset? asOfUtc,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(workRelationshipRefId)) return null;
+        var utc = (asOfUtc ?? DateTimeOffset.UtcNow).ToUniversalTime();
+
+        var wr = await dbContext.WorkRelationships
+            .ApplySpecification(new GetWorkerDirectoryByRefIdSpec(workRelationshipRefId))
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return wr?.Person is null ? null : wr.ToWorkerScheduleContextDto(wr.Person, utc);
+    }
+
     public async Task<WorkerDirectoryDto?> GetWorkerByCodeAsync(
         string legalEntityRefId,
         string workerCode,

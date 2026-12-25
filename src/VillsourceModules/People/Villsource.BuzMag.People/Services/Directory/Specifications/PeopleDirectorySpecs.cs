@@ -5,6 +5,17 @@ using Villsource.BuzMag.People.Domain.WorkRelationships;
 
 namespace Villsource.BuzMag.People.Services.Directory.Specifications;
 
+internal sealed class GetWorkerDirectoryByIdSpec : Specification<WorkRelationship>
+{
+    public GetWorkerDirectoryByIdSpec(Guid workRelationshipId)
+    {
+        Where(x => x.Id == workRelationshipId);
+        Include("Person.NameHistory");
+        Include(x => x.Periods);
+        Include(x => x.PositionAssignments);
+    }
+}
+
 internal sealed class GetWorkerDirectoryByRefIdSpec : Specification<WorkRelationship>
 {
     public GetWorkerDirectoryByRefIdSpec(string workRelationshipRefId)
