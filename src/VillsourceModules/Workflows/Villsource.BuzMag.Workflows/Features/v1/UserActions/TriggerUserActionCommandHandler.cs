@@ -1,6 +1,8 @@
+using Elsa.Workflows;
 using Elsa.Workflows.Helpers;
 using Elsa.Workflows.Runtime;
 using Elsa.Workflows.Runtime.Activities;
+using Elsa.Workflows.Runtime.Filters;
 using Elsa.Workflows.Runtime.Stimuli;
 using Mediator;
 using Microsoft.Extensions.Logging;
@@ -16,6 +18,8 @@ namespace Villsource.BuzMag.Workflows.Features.v1.UserActions;
 /// </summary>
 public sealed partial class TriggerUserActionCommandHandler(
     IStimulusSender stimulusSender,
+    IBookmarkStore bookmarkStore,
+    IStimulusHasher stimulusHasher,
     ILogger<TriggerUserActionCommandHandler> logger)
     : ICommandHandler<TriggerUserActionCommand, TriggerUserActionResponse>
 {
@@ -36,6 +40,42 @@ public sealed partial class TriggerUserActionCommandHandler(
         string activityTypeName = command.Action == UserActionType.Custom
             ? ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>()
             : ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>();
+
+        var stimulus = new EventStimulus(eventName);
+        string bookmarkHash = stimulusHasher.Hash(activityTypeName, stimulus);
+
+        var bookmarkFilter = new BookmarkFilter
+        {
+            WorkflowInstanceId = command.InstanceId,
+            CorrelationId = command.CorrelationId,
+            ActivityInstanceId = command.ActivityId,
+            Name = activityTypeName,
+            Hash = bookmarkHash
+        };
+
+        var bookmark = await bookmarkStore
+            .FindAsync(bookmarkFilter, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (bookmark is null)
+        {
+            LogBookmarkNotFound(
+                logger,
+                activityTypeName,
+                eventName,
+                resolvedAction,
+                command.InstanceId,
+                command.CorrelationId,
+                command.ActivityId);
+
+            return new TriggerUserActionResponse(
+                EventName: eventName,
+                InstanceId: command.InstanceId,
+                CorrelationId: command.CorrelationId,
+                ActivityId: command.ActivityId,
+                Action: resolvedAction,
+                Dispatched: false);
+        }
 
         var eventPayload = new UserActionEventPayload(
             Action: resolvedAction,
@@ -64,7 +104,7 @@ public sealed partial class TriggerUserActionCommandHandler(
 
         var result = await stimulusSender.SendAsync(
             activityTypeName: activityTypeName,
-            stimulus: new EventStimulus(eventName),
+            stimulus: stimulus,
             metadata: metadata,
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -76,6 +116,18 @@ public sealed partial class TriggerUserActionCommandHandler(
             Action: resolvedAction,
             Dispatched: result.WorkflowInstanceResponses.Count > 0);
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "No matching {ActivityTypeName} bookmark found for {EventName} ({Action}) on instance {InstanceId}, correlation {CorrelationId}, activity {ActivityId}; skipping dispatch")]
+    private static partial void LogBookmarkNotFound(
+        ILogger logger,
+        string activityTypeName,
+        string eventName,
+        string action,
+        string instanceId,
+        string correlationId,
+        string? activityId);
 
     [LoggerMessage(
         Level = LogLevel.Information,

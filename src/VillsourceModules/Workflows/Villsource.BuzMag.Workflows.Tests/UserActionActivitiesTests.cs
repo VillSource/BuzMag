@@ -7,6 +7,8 @@ using Elsa.Workflows.Management.Extensions;
 using Elsa.Workflows.Models;
 using Elsa.Workflows.Runtime;
 using Elsa.Workflows.Runtime.Activities;
+using Elsa.Workflows.Runtime.Entities;
+using Elsa.Workflows.Runtime.Filters;
 using Elsa.Workflows.Runtime.Messages;
 using Elsa.Workflows.Runtime.Options;
 using Elsa.Workflows.Runtime.Results;
@@ -219,8 +221,20 @@ public sealed class UserActionActivitiesTests
             .SendAsync(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<StimulusMetadata>(), Arg.Any<CancellationToken>())
             .Returns(new SendStimulusResult([new RunWorkflowInstanceResponse()]));
 
+        var stimulusHasher = Substitute.For<IStimulusHasher>();
+        stimulusHasher
+            .Hash(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<string?>())
+            .Returns("hash-approve");
+
+        var bookmarkStore = Substitute.For<IBookmarkStore>();
+        bookmarkStore
+            .FindAsync(Arg.Any<BookmarkFilter>(), Arg.Any<CancellationToken>())
+            .Returns(new StoredBookmark { Id = "bm-1", WorkflowInstanceId = "inst-1", Hash = "hash-approve" });
+
         var handler = new TriggerUserActionCommandHandler(
             stimulusSender,
+            bookmarkStore,
+            stimulusHasher,
             NullLogger<TriggerUserActionCommandHandler>.Instance);
 
         var command = CreateCommand(
@@ -235,6 +249,15 @@ public sealed class UserActionActivitiesTests
         response.EventName.ShouldBe("user-action:approve");
         response.Action.ShouldBe("Approve");
         response.Dispatched.ShouldBeTrue();
+
+        await bookmarkStore.Received(1).FindAsync(
+            Arg.Is<BookmarkFilter>(f =>
+                f.WorkflowInstanceId == "inst-1" &&
+                f.CorrelationId == "corr-1" &&
+                f.ActivityInstanceId == "act-1" &&
+                f.Name == ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>() &&
+                f.Hash == "hash-approve"),
+            Arg.Any<CancellationToken>());
 
         await stimulusSender.Received(1).SendAsync(
             ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>(),
@@ -256,8 +279,20 @@ public sealed class UserActionActivitiesTests
             .SendAsync(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<StimulusMetadata>(), Arg.Any<CancellationToken>())
             .Returns(new SendStimulusResult([new RunWorkflowInstanceResponse()]));
 
+        var stimulusHasher = Substitute.For<IStimulusHasher>();
+        stimulusHasher
+            .Hash(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<string?>())
+            .Returns("hash-escalate");
+
+        var bookmarkStore = Substitute.For<IBookmarkStore>();
+        bookmarkStore
+            .FindAsync(Arg.Any<BookmarkFilter>(), Arg.Any<CancellationToken>())
+            .Returns(new StoredBookmark { Id = "bm-2", WorkflowInstanceId = "inst-2", Hash = "hash-escalate" });
+
         var handler = new TriggerUserActionCommandHandler(
             stimulusSender,
+            bookmarkStore,
+            stimulusHasher,
             NullLogger<TriggerUserActionCommandHandler>.Instance);
 
         var command = CreateCommand(
@@ -272,6 +307,15 @@ public sealed class UserActionActivitiesTests
         response.Action.ShouldBe("Escalate");
         response.Dispatched.ShouldBeTrue();
 
+        await bookmarkStore.Received(1).FindAsync(
+            Arg.Is<BookmarkFilter>(f =>
+                f.WorkflowInstanceId == "inst-2" &&
+                f.CorrelationId == "corr-2" &&
+                f.ActivityInstanceId == null &&
+                f.Name == ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>() &&
+                f.Hash == "hash-escalate"),
+            Arg.Any<CancellationToken>());
+
         await stimulusSender.Received(1).SendAsync(
             ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>(),
             Arg.Is<EventStimulus>(s => s.EventName == "user-action:escalate"),
@@ -279,6 +323,45 @@ public sealed class UserActionActivitiesTests
                 m.WorkflowInstanceId == "inst-2" &&
                 m.CorrelationId == "corr-2" &&
                 m.ActivityInstanceId == null),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task TriggerUserActionCommandHandler_Should_Not_Dispatch_When_Bookmark_Not_Found()
+    {
+        var stimulusSender = Substitute.For<IStimulusSender>();
+        var stimulusHasher = Substitute.For<IStimulusHasher>();
+        stimulusHasher
+            .Hash(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<string?>())
+            .Returns("hash-approve");
+
+        var bookmarkStore = Substitute.For<IBookmarkStore>();
+        bookmarkStore
+            .FindAsync(Arg.Any<BookmarkFilter>(), Arg.Any<CancellationToken>())
+            .Returns((StoredBookmark?)null);
+
+        var handler = new TriggerUserActionCommandHandler(
+            stimulusSender,
+            bookmarkStore,
+            stimulusHasher,
+            NullLogger<TriggerUserActionCommandHandler>.Instance);
+
+        var command = CreateCommand(
+            instanceId: "inst-missing",
+            correlationId: "corr-missing",
+            activityId: "act-1",
+            action: UserActionType.Approve);
+
+        var response = await handler.Handle(command, CancellationToken.None);
+
+        response.EventName.ShouldBe("user-action:approve");
+        response.Action.ShouldBe("Approve");
+        response.Dispatched.ShouldBeFalse();
+
+        await stimulusSender.DidNotReceive().SendAsync(
+            Arg.Any<string>(),
+            Arg.Any<object>(),
+            Arg.Any<StimulusMetadata>(),
             Arg.Any<CancellationToken>());
     }
 
