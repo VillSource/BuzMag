@@ -2,22 +2,39 @@
 
 namespace Villsource.BuzMag.Organization.Domain.LegalEntities;
 
-internal static class JurisdictionRules
+internal static partial class JurisdictionRules
 {
-    private static readonly Regex ThTaxIdRegex = new(@"^\d{13}$", RegexOptions.Compiled);
-    private static readonly Regex ThBranchCodeRegex = new(@"^\d{5}$", RegexOptions.Compiled);
-    private static readonly Regex SgUenRegex = new(@"^[A-Z0-9]{9,10}$", RegexOptions.Compiled);
-    private static readonly Regex UsEinRegex = new(@"^\d{2}-?\d{7}$", RegexOptions.Compiled);
-    private static readonly Regex JpCorpNoRegex = new(@"^\d{13}$", RegexOptions.Compiled);
-    private static readonly Regex VnTinRegex = new(@"^\d{10}(-\d{3})?$", RegexOptions.Compiled);
+    private const int RegexTimeoutMs = 1000;
 
-    private static readonly Regex PhTinRegex = new(@"^(\d{9}|\d{12}|\d{3}-\d{3}-\d{3}(-\d{3,5})?)$",
-        RegexOptions.Compiled);
+    [GeneratedRegex(@"^\d{13}$", RegexOptions.None, RegexTimeoutMs)]
+    private static partial Regex ThTaxIdRegex();
 
-    private static readonly Regex PhBranchRegex = new(@"^\d{3,5}$", RegexOptions.Compiled);
+    [GeneratedRegex(@"^\d{5}$", RegexOptions.None, RegexTimeoutMs)]
+    private static partial Regex ThBranchCodeRegex();
 
-    private static readonly Regex GenericTaxIdRegex = new(@"^[A-Z0-9\-/\. ]{4,30}$", RegexOptions.Compiled);
-    private static readonly Regex GenericBranchCodeRegex = new(@"^[A-Z0-9\-_]{1,20}$", RegexOptions.Compiled);
+    [GeneratedRegex(@"^[A-Z0-9]{9,10}$", RegexOptions.None, RegexTimeoutMs)]
+    private static partial Regex SgUenRegex();
+
+    [GeneratedRegex(@"^\d{2}-?\d{7}$", RegexOptions.None, RegexTimeoutMs)]
+    private static partial Regex UsEinRegex();
+
+    [GeneratedRegex(@"^\d{13}$", RegexOptions.None, RegexTimeoutMs)]
+    private static partial Regex JpCorpNoRegex();
+
+    [GeneratedRegex(@"^\d{10}(-\d{3})?$", RegexOptions.None, RegexTimeoutMs)]
+    private static partial Regex VnTinRegex();
+
+    [GeneratedRegex(@"^(\d{9}|\d{12}|\d{3}-\d{3}-\d{3}(-\d{3,5})?)$", RegexOptions.None, RegexTimeoutMs)]
+    private static partial Regex PhTinRegex();
+
+    [GeneratedRegex(@"^\d{3,5}$", RegexOptions.None, RegexTimeoutMs)]
+    private static partial Regex PhBranchRegex();
+
+    [GeneratedRegex(@"^[A-Z0-9\-/\. ]{4,30}$", RegexOptions.None, RegexTimeoutMs)]
+    private static partial Regex GenericTaxIdRegex();
+
+    [GeneratedRegex(@"^[A-Z0-9\-_]{1,20}$", RegexOptions.None, RegexTimeoutMs)]
+    private static partial Regex GenericBranchCodeRegex();
 
     public static string GetDefaultHeadOfficeBranchCode(string countryCode) => countryCode switch
     {
@@ -33,13 +50,13 @@ internal static class JurisdictionRules
 
         var isValid = countryCode switch
         {
-            "TH" => ThTaxIdRegex.IsMatch(normalized),
-            "SG" => SgUenRegex.IsMatch(normalized),
-            "US" => UsEinRegex.IsMatch(normalized),
-            "JP" => JpCorpNoRegex.IsMatch(normalized),
-            "VN" => VnTinRegex.IsMatch(normalized),
-            "PH" => PhTinRegex.IsMatch(normalized),
-            _ => GenericTaxIdRegex.IsMatch(normalized)
+            "TH" => ThTaxIdRegex().IsMatch(normalized),
+            "SG" => SgUenRegex().IsMatch(normalized),
+            "US" => UsEinRegex().IsMatch(normalized),
+            "JP" => JpCorpNoRegex().IsMatch(normalized),
+            "VN" => VnTinRegex().IsMatch(normalized),
+            "PH" => PhTinRegex().IsMatch(normalized),
+            _ => GenericTaxIdRegex().IsMatch(normalized)
         };
 
         if (!isValid)
@@ -62,7 +79,7 @@ internal static class JurisdictionRules
         switch (countryCode)
         {
             case "TH":
-                if (!ThBranchCodeRegex.IsMatch(normalized))
+                if (!ThBranchCodeRegex().IsMatch(normalized))
                 {
                     throw new ArgumentException(
                         "Thailand tax branch code must be a 5-digit numeric string (e.g., 00000).", nameof(branchCode));
@@ -82,7 +99,7 @@ internal static class JurisdictionRules
                 return (normalized, false);
 
             case "PH":
-                if (!PhBranchRegex.IsMatch(normalized))
+                if (!PhBranchRegex().IsMatch(normalized))
                 {
                     throw new ArgumentException("Philippines BIR branch code must be 3 to 5 digits (e.g., 000).",
                         nameof(branchCode));
@@ -91,7 +108,7 @@ internal static class JurisdictionRules
                 return (normalized, isHeadOffice || normalized is "000" or "00000");
 
             default:
-                if (!GenericBranchCodeRegex.IsMatch(normalized))
+                if (!GenericBranchCodeRegex().IsMatch(normalized))
                 {
                     throw new ArgumentException(
                         $"Branch code '{normalized}' must be 1-20 uppercase alphanumeric characters, hyphens, or underscores.",
