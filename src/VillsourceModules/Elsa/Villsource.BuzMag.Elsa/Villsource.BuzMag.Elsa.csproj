@@ -26,6 +26,7 @@
       <PackageReference Include="Elsa.Dashboard.Api" />
       <PackageReference Include="Elsa.Labels" />
       <PackageReference Include="Elsa.Persistence.EFCore.PostgreSql" />
+      <PackageReference Include="Elsa.Retention" />
       <PackageReference Include="Elsa.Scheduling" />
       <PackageReference Include="Elsa.Scheduling.Hangfire" />
       <PackageReference Include="Elsa.Tenants" />

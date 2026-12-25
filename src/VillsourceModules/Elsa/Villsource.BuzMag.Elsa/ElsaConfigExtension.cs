@@ -1,12 +1,18 @@
-﻿using Elsa.Extensions;
+﻿using Elsa.Common;
+using Elsa.Extensions;
 using Elsa.Common.Features;
 using Elsa.Common.Multitenancy;
 using Elsa.Persistence.EFCore.Extensions;
 using Elsa.Persistence.EFCore.Modules.Labels;
 using Elsa.Persistence.EFCore.Modules.Management;
 using Elsa.Persistence.EFCore.Modules.Runtime;
+using Elsa.Retention.Extensions;
+using Elsa.Retention.Models;
 using Elsa.Tenants.Extensions;
 using Elsa.Workflows;
+using Elsa.Workflows.Management.Entities;
+using Elsa.Workflows.Management.Enums;
+using Elsa.Workflows.Management.Models;
 using Finbuckle.MultiTenant.Abstractions;
 using FSH.Framework.Shared.Multitenancy;
 using Microsoft.Extensions.DependencyInjection;
@@ -78,6 +84,52 @@ public static class ElsaConfigExtension
             elsa.UseScheduling(scheduling =>
             {
                 scheduling.UseHangfireScheduler();
+            });
+            elsa.UseRetention(retention =>
+            {
+                retention.SweepInterval = TimeSpan.FromHours(4);
+                retention.ConfigureCleanupOptions = options =>
+                {
+                    options.PageSize = 50;
+                };
+
+                retention.AddDeletePolicy("Cancelled workflows older than 7 days", sp =>
+                {
+                    var clock = sp.GetRequiredService<ISystemClock>();
+                    return new RetentionWorkflowInstanceFilter
+                    {
+                        WorkflowStatus = WorkflowStatus.Finished,
+                        WorkflowSubStatus = WorkflowSubStatus.Cancelled,
+                        TimestampFilters =
+                        [
+                            new TimestampFilter
+                            {
+                                Column = nameof(WorkflowInstance.FinishedAt),
+                                Operator = TimestampFilterOperator.LessThanOrEqual,
+                                Timestamp = clock.UtcNow.AddDays(-7)
+                            }
+                        ]
+                    };
+                });
+
+                retention.AddDeletePolicy("Finished workflows older than 30 days", sp =>
+                {
+                    var clock = sp.GetRequiredService<ISystemClock>();
+                    return new RetentionWorkflowInstanceFilter
+                    {
+                        WorkflowStatus = WorkflowStatus.Finished,
+                        WorkflowSubStatus = WorkflowSubStatus.Finished,
+                        TimestampFilters =
+                        [
+                            new TimestampFilter
+                            {
+                                Column = nameof(WorkflowInstance.FinishedAt),
+                                Operator = TimestampFilterOperator.LessThanOrEqual,
+                                Timestamp = clock.UtcNow.AddDays(-30)
+                            }
+                        ]
+                    };
+                });
             });
         });
         

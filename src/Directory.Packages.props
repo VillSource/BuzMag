@@ -16,6 +16,7 @@
     <PackageVersion Include="Elsa.Dashboard.Api" Version="3.11.3" />
     <PackageVersion Include="Elsa.Labels" Version="3.11.3" />
     <PackageVersion Include="Elsa.Persistence.EFCore.PostgreSql" Version="3.11.3" />
+    <PackageVersion Include="Elsa.Retention" Version="3.11.3" />
     <PackageVersion Include="Elsa.Scheduling" Version="3.11.3" />
     <PackageVersion Include="Elsa.Scheduling.Hangfire" Version="3.11.3" />
     <PackageVersion Include="Elsa.Tenants" Version="3.11.3" />
