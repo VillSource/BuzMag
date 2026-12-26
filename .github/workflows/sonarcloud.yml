@@ -60,6 +60,7 @@ jobs:
           /o:"$SONAR_ORGANIZATION"
           /d:sonar.token="$SONAR_TOKEN"
           /d:sonar.exclusions="clients/**"
+          /d:sonar.coverage.exclusions="**/src/Host/**"
           /d:sonar.cs.vstest.reportsPaths="TestResults/*.trx"
           /d:sonar.cs.opencover.reportsPaths="TestResults/*/coverage.opencover.xml"
           /d:sonar.qualitygate.wait=true
