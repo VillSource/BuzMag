@@ -18,6 +18,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="..\..\..\BuildingBlocks\Eventing\Eventing.csproj" />
 		<ProjectReference Include="..\Villsource.BuzMag.Workflows\Villsource.BuzMag.Workflows.csproj" />
 		<ProjectReference Include="..\Villsource.BuzMag.Workflows.Contracts\Villsource.BuzMag.Workflows.Contracts.csproj" />
 	</ItemGroup>
