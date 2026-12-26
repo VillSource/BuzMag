@@ -22,7 +22,7 @@ namespace Integration.Tests.Tests.Multitenancy;
 /// <c>MarkFailedAsync(..., Migrations, ...)</c>. No production code or shared test infra is
 /// modified; the failure flows through the exact production pipeline.
 /// </summary>
-[Collection(FshCollectionDefinition.Name)]
+[Collection(FailedProvisioningCollectionDefinition.Name)]
 public sealed class TenantProvisioningFailureTests
 {
     private static readonly JsonSerializerOptions JsonOptions = new()

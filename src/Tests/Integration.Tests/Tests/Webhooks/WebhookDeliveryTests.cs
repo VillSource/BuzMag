@@ -333,7 +333,7 @@ public sealed class WebhookDeliveryTests
                 events = new[] { eventType },
                 secret
             });
-        createResponse.StatusCode.ShouldBe(HttpStatusCode.Created);
+        createResponse.StatusCode.ShouldBe(HttpStatusCode.Created, await createResponse.Content.ReadAsStringAsync());
         var subscriptionId = await createResponse.Content.ReadFromJsonAsync<Guid>();
         return (subscriptionId, eventType);
     }

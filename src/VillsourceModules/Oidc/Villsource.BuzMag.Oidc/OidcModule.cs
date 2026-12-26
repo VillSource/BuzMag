@@ -16,6 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Validation.AspNetCore;
 using Scalar.AspNetCore;
 using System.IdentityModel.Tokens.Jwt;
@@ -55,6 +56,21 @@ public sealed class OidcModule : IModule
             name: "db:oidc",
             failureStatus: HealthStatus.Unhealthy);
 
+        builder.Services.ConfigureApplicationCookie(options =>
+        {
+            var redirectToLogin = options.Events.OnRedirectToLogin;
+            options.Events.OnRedirectToLogin = context =>
+            {
+                if (!context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+                {
+                    return redirectToLogin(context);
+                }
+
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            };
+        });
+
         builder.Services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = "DynamicJwtSelector";
@@ -93,11 +109,17 @@ public sealed class OidcModule : IModule
 
                     if (handler.CanReadToken(token))
                     {
-                        var jwtToken = handler.ReadJwtToken(token);
-
-                        if (jwtToken.Header.Alg == "RS256")
+                        try
                         {
-                            return OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme;
+                            if (handler.ReadJwtToken(token).Header.Alg == "RS256")
+                            {
+                                return OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme;
+                            }
+                        }
+                        catch (Exception ex) when (ex is ArgumentException or SecurityTokenException)
+                        {
+                            // CanReadToken checks the shape only. Let bearer authentication reject malformed JWTs.
+                            return JwtBearerDefaults.AuthenticationScheme;
                         }
                     }
 

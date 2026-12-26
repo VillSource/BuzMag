@@ -195,9 +195,11 @@ public sealed class MiddlewareWebApplicationFactory : WebApplicationFactory<Prog
         {
             // Remove hosted services that need unavailable infra or race migrations: RolePermissionSync,
             // OutboxDispatcher (query tables pre-migration), and Hangfire server/cleanup (InMemory below).
+            // Elsa activation reads tenants and workflow definitions before the fixture migrates them.
             var hostedServicesToRemove = services
                 .Where(d => d.ServiceType == typeof(IHostedService) &&
                     (d.ImplementationType?.Name == "RolePermissionSyncHostedService" ||
+                     d.ImplementationType?.FullName == "Elsa.Common.Multitenancy.HostedServices.ActivateTenants" ||
                      d.ImplementationType?.FullName?.Contains("Hangfire", StringComparison.Ordinal) == true ||
                      d.ImplementationType?.Name == "HangfireStaleLockCleanupService" ||
                      d.ImplementationType?.Name == "OutboxDispatcherHostedService"))

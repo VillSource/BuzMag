@@ -13,7 +13,7 @@ namespace Integration.Tests.Tests.Multitenancy;
 /// can't connect). Retry must then start a fresh provisioning attempt with a new
 /// correlation id. Also covers authentication and the not-found path.
 /// </summary>
-[Collection(FshCollectionDefinition.Name)]
+[Collection(FailedProvisioningCollectionDefinition.Name)]
 public sealed class RetryTenantProvisioningTests
 {
     private static readonly JsonSerializerOptions Json = new()
