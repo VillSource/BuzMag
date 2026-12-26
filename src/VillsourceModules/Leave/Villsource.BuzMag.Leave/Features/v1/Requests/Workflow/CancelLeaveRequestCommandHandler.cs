@@ -3,7 +3,7 @@ using FSH.Framework.Core.Exceptions;
 using FSH.Framework.Eventing.Abstractions;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
-using Villsource.BuzMag.Elsa.Contracts.Services;
+using Villsource.BuzMag.Workflows.Contracts.Services;
 using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Contracts.Events;
 using Villsource.BuzMag.Leave.Contracts.v1.Requests;
@@ -27,7 +27,7 @@ public sealed class CancelLeaveRequestCommandValidator : AbstractValidator<Cance
 public sealed class CancelLeaveRequestCommandHandler(
     LeaveDbContext dbContext,
     ILeaveBalanceLockProvider balanceLockProvider,
-    IWorkflowDispatchGateway? workflowDispatchGateway = null,
+    IWorkflowExecutionService? workflowExecutionService = null,
     IEventBus? eventBus = null)
     : ICommandHandler<CancelLeaveRequestCommand, LeaveOutcomeResultDto>
 {
@@ -122,10 +122,10 @@ public sealed class CancelLeaveRequestCommandHandler(
             await eventBus.PublishAsync(cancelledEvent, cancellationToken).ConfigureAwait(false);
         }
 
-        if (!string.IsNullOrWhiteSpace(activeWorkflowInstanceId) && workflowDispatchGateway is not null)
+        if (!string.IsNullOrWhiteSpace(activeWorkflowInstanceId) && workflowExecutionService is not null)
         {
-            await workflowDispatchGateway
-                .CancelWorkflowInstanceAsync(activeWorkflowInstanceId, cancellationToken)
+            await workflowExecutionService
+                .CancelWorkflowAsync(activeWorkflowInstanceId, cancellationToken)
                 .ConfigureAwait(false);
         }
 

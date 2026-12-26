@@ -12,7 +12,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Shouldly;
-using Villsource.BuzMag.Elsa.Contracts.Services;
+using Villsource.BuzMag.Workflows.Contracts.Services;
 using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Contracts.Events;
 using Villsource.BuzMag.Leave.Contracts.v1.LeaveTypes;
@@ -166,14 +166,15 @@ public sealed class LeaveEdgeCaseVerificationTests
             await seedDb.SaveChangesAsync(CancellationToken.None);
         }
 
-        var gateway = Substitute.For<IWorkflowDispatchGateway>();
+        var gateway = Substitute.For<IWorkflowExecutionService>();
         int instanceSeq = 0;
-        gateway.DispatchLatestPublishedAsync(Arg.Any<DispatchWorkflowRequest>(), Arg.Any<CancellationToken>())
-            .Returns(async _ =>
+        gateway.StartWorkflowAsync(Arg.Any<StartWorkflowRequest>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
             {
                 await Task.Delay(50).ConfigureAwait(false);
+                var reqArg = call.Arg<StartWorkflowRequest>();
                 int seq = Interlocked.Increment(ref instanceSeq);
-                return DispatchWorkflowResult.Success($"inst-{seq}", 1);
+                return StartWorkflowResult.Success($"inst-{seq}", reqArg.WorkflowId, 1, reqArg.CorrelationId);
             });
 
         var people = CreateMockPeopleService(employeeRefId, branchRefId: null);
@@ -214,9 +215,13 @@ public sealed class LeaveEdgeCaseVerificationTests
 
         interceptor.Arm();
 
-        var gateway = Substitute.For<IWorkflowDispatchGateway>();
-        gateway.DispatchLatestPublishedAsync(Arg.Any<DispatchWorkflowRequest>(), Arg.Any<CancellationToken>())
-            .Returns(DispatchWorkflowResult.Success("inst-opt", 1));
+        var gateway = Substitute.For<IWorkflowExecutionService>();
+        gateway.StartWorkflowAsync(Arg.Any<StartWorkflowRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var reqArg = call.Arg<StartWorkflowRequest>();
+                return StartWorkflowResult.Success("inst-opt", reqArg.WorkflowId, 1, reqArg.CorrelationId);
+            });
 
         var sender = CreateFourWorkingDaysSender();
         var people = CreateMockPeopleService(employeeRefId, branchRefId: null);
@@ -226,7 +231,7 @@ public sealed class LeaveEdgeCaseVerificationTests
             handler.Handle(new SubmitLeaveRequestCommand(req.ReferenceId), CancellationToken.None).AsTask());
 
         ex.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        await gateway.Received(1).CancelWorkflowInstanceAsync("inst-opt", Arg.Any<CancellationToken>());
+        await gateway.Received(1).CancelWorkflowAsync("inst-opt", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -256,20 +261,24 @@ public sealed class LeaveEdgeCaseVerificationTests
         var lockProvider = new LeaveBalanceLockProvider();
         var people = CreateMockPeopleService(employeeRefId, branchRefId);
         var sender = CreateFourWorkingDaysSender();
-        var gateway = Substitute.For<IWorkflowDispatchGateway>();
+        var gateway = Substitute.For<IWorkflowExecutionService>();
         var eventBus = Substitute.For<IEventBus>();
 
         var submitHandler = new SubmitLeaveRequestCommandHandler(db, new LeaveCalculationService(db, sender), lockProvider, gateway, people);
 
-        gateway.DispatchLatestPublishedAsync(Arg.Any<DispatchWorkflowRequest>(), Arg.Any<CancellationToken>())
-            .Returns(DispatchWorkflowResult.Failure("Elsa offline"));
+        gateway.StartWorkflowAsync(Arg.Any<StartWorkflowRequest>(), Arg.Any<CancellationToken>())
+            .Returns(StartWorkflowResult.Failure("Elsa offline"));
 
         (await Should.ThrowAsync<CustomException>(() =>
             submitHandler.Handle(new SubmitLeaveRequestCommand(req.ReferenceId, "actor-1"), CancellationToken.None).AsTask()))
             .StatusCode.ShouldBe(HttpStatusCode.BadGateway);
 
-        await gateway.Received(1).DispatchLatestPublishedAsync(
-            Arg.Is<DispatchWorkflowRequest>(r => r.WorkflowDefinitionId == "wf-tier4-exact" && r.CorrelationId == $"leave:{req.ReferenceId}:1"),
+        await gateway.Received(1).StartWorkflowAsync(
+            Arg.Is<StartWorkflowRequest>(r =>
+                r.WorkflowId == "wf-tier4-exact" &&
+                r.CorrelationId == $"leave:{req.ReferenceId}:1" &&
+                r.SourceName == LeaveModuleConstants.ModuleName &&
+                r.ObjectType == LeaveModuleConstants.LeaveRequestDocumentTypeCode),
             Arg.Any<CancellationToken>());
 
         var balanceAfterFail = await db.LeaveBalances.SingleAsync(x => x.EmployeeRefId == employeeRefId, CancellationToken.None);
@@ -279,8 +288,12 @@ public sealed class LeaveEdgeCaseVerificationTests
         tier4.Deactivate();
         await db.SaveChangesAsync(CancellationToken.None);
         gateway.ClearReceivedCalls();
-        gateway.DispatchLatestPublishedAsync(Arg.Any<DispatchWorkflowRequest>(), Arg.Any<CancellationToken>())
-            .Returns(DispatchWorkflowResult.Success("inst-1", 3));
+        gateway.StartWorkflowAsync(Arg.Any<StartWorkflowRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var reqArg = call.Arg<StartWorkflowRequest>();
+                return StartWorkflowResult.Success("inst-1", reqArg.WorkflowId, 3, reqArg.CorrelationId);
+            });
 
         var attempt2 = await submitHandler.Handle(new SubmitLeaveRequestCommand(req.ReferenceId, "actor-1"), CancellationToken.None);
         attempt2.AttemptNumber.ShouldBe(2);
@@ -292,8 +305,12 @@ public sealed class LeaveEdgeCaseVerificationTests
 
         tier3.Deactivate();
         await db.SaveChangesAsync(CancellationToken.None);
-        gateway.DispatchLatestPublishedAsync(Arg.Any<DispatchWorkflowRequest>(), Arg.Any<CancellationToken>())
-            .Returns(DispatchWorkflowResult.Success("inst-2", 4));
+        gateway.StartWorkflowAsync(Arg.Any<StartWorkflowRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var reqArg = call.Arg<StartWorkflowRequest>();
+                return StartWorkflowResult.Success("inst-2", reqArg.WorkflowId, 4, reqArg.CorrelationId);
+            });
 
         var attempt3 = await submitHandler.Handle(new SubmitLeaveRequestCommand(req.ReferenceId, "actor-1"), CancellationToken.None);
         attempt3.AttemptNumber.ShouldBe(3);
@@ -357,8 +374,8 @@ public sealed class LeaveEdgeCaseVerificationTests
         await db.LeaveRequests.AddAsync(req, CancellationToken.None);
         await db.SaveChangesAsync(CancellationToken.None);
 
-        var gateway = Substitute.For<IWorkflowDispatchGateway>();
-        gateway.CancelWorkflowInstanceAsync("inst-cancel-1", Arg.Any<CancellationToken>()).Returns(true);
+        var gateway = Substitute.For<IWorkflowExecutionService>();
+        gateway.CancelWorkflowAsync("inst-cancel-1", Arg.Any<CancellationToken>()).Returns(true);
         var eventBus = Substitute.For<IEventBus>();
 
         var result = await new CancelLeaveRequestCommandHandler(db, new LeaveBalanceLockProvider(), gateway, eventBus)
@@ -371,7 +388,7 @@ public sealed class LeaveEdgeCaseVerificationTests
         updatedBalance.Used.ShouldBe(0m);
         updatedBalance.Available.ShouldBe(10m);
 
-        await gateway.Received(1).CancelWorkflowInstanceAsync("inst-cancel-1", Arg.Any<CancellationToken>());
+        await gateway.Received(1).CancelWorkflowAsync("inst-cancel-1", Arg.Any<CancellationToken>());
         await eventBus.Received(1).PublishAsync(
             Arg.Is<LeaveRequestCancelledIntegrationEvent>(e => e.LeaveRequestRefId == req.ReferenceId && e.EmployeeRefId == employeeRefId),
             Arg.Any<CancellationToken>());
@@ -406,14 +423,15 @@ public sealed class LeaveEdgeCaseVerificationTests
             await seedDb.SaveChangesAsync(CancellationToken.None);
         }
 
-        var gateway = Substitute.For<IWorkflowDispatchGateway>();
+        var gateway = Substitute.For<IWorkflowExecutionService>();
         int dispatchCount = 0;
-        gateway.DispatchLatestPublishedAsync(Arg.Any<DispatchWorkflowRequest>(), Arg.Any<CancellationToken>())
-            .Returns(async _ =>
+        gateway.StartWorkflowAsync(Arg.Any<StartWorkflowRequest>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
             {
                 await Task.Delay(40).ConfigureAwait(false);
+                var reqArg = call.Arg<StartWorkflowRequest>();
                 int seq = Interlocked.Increment(ref dispatchCount);
-                return DispatchWorkflowResult.Success($"inst-dbl-{seq}", 1);
+                return StartWorkflowResult.Success($"inst-dbl-{seq}", reqArg.WorkflowId, 1, reqArg.CorrelationId);
             });
 
         var people = CreateMockPeopleService(employeeRefId, branchRefId: null);
@@ -499,9 +517,11 @@ public sealed class LeaveEdgeCaseVerificationTests
         var lockProvider = new LeaveBalanceLockProvider();
         var people = CreateMockPeopleService(employeeRefId, branchRefId: null);
         var sender = CreateFourWorkingDaysSender();
-        var gateway = Substitute.For<IWorkflowDispatchGateway>();
-        gateway.DispatchLatestPublishedAsync(Arg.Any<DispatchWorkflowRequest>(), Arg.Any<CancellationToken>())
-            .Returns(DispatchWorkflowResult.Success("inst-r1", 1), DispatchWorkflowResult.Success("inst-r2", 1));
+        var gateway = Substitute.For<IWorkflowExecutionService>();
+        gateway.StartWorkflowAsync(Arg.Any<StartWorkflowRequest>(), Arg.Any<CancellationToken>())
+            .Returns(
+                StartWorkflowResult.Success("inst-r1", "wf-default", 1, "corr-1"),
+                StartWorkflowResult.Success("inst-r2", "wf-default", 1, "corr-2"));
 
         var submitHandler = new SubmitLeaveRequestCommandHandler(db, new LeaveCalculationService(db, sender), lockProvider, gateway, people);
 

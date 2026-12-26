@@ -4,7 +4,7 @@ using FluentValidation;
 using FSH.Framework.Core.Exceptions;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
-using Villsource.BuzMag.Elsa.Contracts.Services;
+using Villsource.BuzMag.Workflows.Contracts.Services;
 using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Contracts.v1.Requests;
 using Villsource.BuzMag.Leave.Data;
@@ -30,7 +30,7 @@ public sealed class SubmitLeaveRequestCommandHandler(
     LeaveDbContext dbContext,
     ILeaveCalculationService calculationService,
     ILeaveBalanceLockProvider balanceLockProvider,
-    IWorkflowDispatchGateway workflowDispatchGateway,
+    IWorkflowExecutionService workflowExecutionService,
     IPeopleDirectoryService peopleDirectoryService)
     : ICommandHandler<SubmitLeaveRequestCommand, LeaveSubmissionResultDto>
 {
@@ -228,13 +228,18 @@ public sealed class SubmitLeaveRequestCommandHandler(
             command.ActorId,
             submittedAt);
 
-        DispatchWorkflowResult? dispatchResult = null;
+        StartWorkflowResult? dispatchResult = null;
         string? dispatchError = null;
 
         try
         {
-            dispatchResult = await workflowDispatchGateway.DispatchLatestPublishedAsync(
-                new DispatchWorkflowRequest(binding.WorkflowDefinitionId, correlationId, inputMap),
+            dispatchResult = await workflowExecutionService.StartWorkflowAsync(
+                new StartWorkflowRequest(
+                    WorkflowId: binding.WorkflowDefinitionId,
+                    CorrelationId: correlationId,
+                    ObjectType: LeaveModuleConstants.LeaveRequestDocumentTypeCode,
+                    SourceName: LeaveModuleConstants.ModuleName,
+                    Context: inputMap),
                 cancellationToken).ConfigureAwait(false);
 
             if (!dispatchResult.Succeeded || string.IsNullOrWhiteSpace(dispatchResult.WorkflowInstanceId))
@@ -289,8 +294,8 @@ public sealed class SubmitLeaveRequestCommandHandler(
         {
             try
             {
-                await workflowDispatchGateway
-                    .CancelWorkflowInstanceAsync(dispatchResult.WorkflowInstanceId, CancellationToken.None)
+                await workflowExecutionService
+                    .CancelWorkflowAsync(dispatchResult.WorkflowInstanceId, CancellationToken.None)
                     .ConfigureAwait(false);
             }
 #pragma warning disable CA1031 // Best-effort cleanup of orphaned workflow instance on persistence failure must not mask the original error.

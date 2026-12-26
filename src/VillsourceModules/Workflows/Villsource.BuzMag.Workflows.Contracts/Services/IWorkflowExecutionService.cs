@@ -41,4 +41,8 @@ public interface IWorkflowExecutionService
     Task<StartWorkflowResult> StartWorkflowAsync(
         StartWorkflowRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<bool> CancelWorkflowAsync(
+        string workflowInstanceId,
+        CancellationToken cancellationToken = default);
 }

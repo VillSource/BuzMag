@@ -119,6 +119,34 @@ public sealed partial class WorkflowExecutionService(
             correlationId);
     }
 
+    public async Task<bool> CancelWorkflowAsync(
+        string workflowInstanceId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(workflowInstanceId))
+        {
+            return false;
+        }
+
+        try
+        {
+            IWorkflowClient client = await workflowRuntime
+                .CreateClientAsync(workflowInstanceId.Trim(), cancellationToken)
+                .ConfigureAwait(false);
+
+            await client.CancelAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        catch (KeyNotFoundException)
+        {
+            return false;
+        }
+    }
+
     [LoggerMessage(
         Level = LogLevel.Warning,
         Message = "Published workflow definition {WorkflowId} was not found for {SourceName}/{ObjectType} (CorrelationId: {CorrelationId})")]
