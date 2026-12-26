@@ -44,6 +44,11 @@ jobs:
       - name: Install SonarScanner for .NET
         run: dotnet tool install --global dotnet-sonarscanner
 
+      - name: Exclude Integration.Tests from the SonarCloud build and test run
+        run: |
+          cp src/Villsource.BuzMag.slnx src/SonarCloud.slnx
+          dotnet sln src/SonarCloud.slnx remove src/Tests/Integration.Tests/Integration.Tests.csproj
+
       - name: Begin SonarCloud analysis
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -60,11 +65,11 @@ jobs:
 
       - name: Build solution
         id: build
-        run: dotnet build src/Villsource.BuzMag.slnx --no-incremental --disable-build-servers
+        run: dotnet build src/SonarCloud.slnx --no-incremental --disable-build-servers
 
       - name: Test solution with coverage
         run: >-
-          dotnet test src/Villsource.BuzMag.slnx
+          dotnet test src/SonarCloud.slnx
           --no-build
           --results-directory TestResults
           --logger trx
