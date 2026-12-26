@@ -54,7 +54,8 @@ jobs:
           /o:"$SONAR_ORGANIZATION"
           /d:sonar.token="$SONAR_TOKEN"
           /d:sonar.exclusions="clients/**"
-          /d:sonar.cs.cobertura.reportsPaths="**/coverage.cobertura.xml"
+          /d:sonar.cs.vstest.reportsPaths="TestResults/*.trx"
+          /d:sonar.cs.opencover.reportsPaths="TestResults/*/coverage.opencover.xml"
           /d:sonar.qualitygate.wait=true
 
       - name: Build solution
@@ -65,12 +66,25 @@ jobs:
         run: >-
           dotnet test src/Villsource.BuzMag.slnx
           --no-build
+          --results-directory TestResults
+          --logger trx
           --settings coverage.runsettings
           --collect "XPlat Code Coverage"
+
+      - name: Verify SonarCloud reports
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          grep -q '<UnitTestResult ' TestResults/*.trx || {
+            echo "::error::No test results found in TRX reports"
+            exit 1
+          }
+          grep -q '<SequencePoint ' TestResults/*/coverage.opencover.xml || {
+            echo "::error::No instrumented code found in OpenCover reports"
+            exit 1
+          }
 
       - name: End SonarCloud analysis
         if: always() && steps.build.outcome == 'success'
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
-        
