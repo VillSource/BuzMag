@@ -69,6 +69,42 @@ deploy/
 
 ## Database
 
+Use the .NET 10 SDK or later to run the C# migration helper on Windows, macOS or Linux.
+From the repository root, run
+
+```sh
+dotnet run --file src/MigrationHelper.cs -- --list
+dotnet run --file src/MigrationHelper.cs -- Tenant AddTenantIndex --dry-run
+dotnet run --file src/MigrationHelper.cs -- TenantDbContext AddTenantIndex
+```
+
+Run without arguments for interactive selection. Use a full context name or omit the
+`DbContext` suffix. Names accept ASCII letters, digits and underscores and cannot start
+with a digit. Existing snapshot folders take precedence. For a first migration, the
+folder defaults to the context name without its suffix.
+
+For automation, supply both arguments and `--non-interactive --yes`. Use `--dry-run`
+to preview without invoking EF. The helper restores local tools if needed. Review
+the generated migration and snapshot before committing. Scaffolding does not apply
+migrations. Run the CLI checks with `dotnet run --file src/Tests/MigrationHelper.Tests.cs`.
+
+Terminal output uses color automatically. Set `NO_COLOR=1` or pass `--no-color` to
+disable it. CI, redirected output and `--non-interactive` runs use plain text.
+
+Publish once for Windows, macOS and Linux with .NET 10. From the repository root, run
+
+```sh
+dotnet publish src/MigrationHelper.cs -c Release -o src/bin/amt/portable
+dotnet src/bin/amt/portable/MigrationHelper.dll Tenant AddTenantIndex --dry-run
+```
+
+Keep the DLL, `.deps.json` and `.runtimeconfig.json` together. Release builds locate
+the solution from the working directory first, then the helper directory.
+Creating migrations still requires the .NET SDK and the repository's EF tool.
+
+For an optional native build, run `dotnet publish src/MigrationHelper.cs -c Release -r win-x64 -p:PublishAot=true -p:SelfContained=true -p:UseAppHost=true -o src/bin/amt/native`
+with the appropriate runtime identifier and native toolchain on each platform.
+
 Migrations run automatically under Aspire. To apply them yourself:
 
 ```bash

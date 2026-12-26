@@ -1,0 +1,96 @@
+name: SonarCloud
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  dotnet:
+    name: .NET analysis
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    runs-on: ubuntu-latest
+    env:
+      SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+      SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install SonarScanner for .NET
+        run: dotnet tool install --global dotnet-sonarscanner
+
+      - name: Exclude Integration.Tests from the SonarCloud build and test run
+        run: |
+          cp src/Villsource.BuzMag.slnx src/SonarCloud.slnx
+          dotnet sln src/SonarCloud.slnx remove src/Tests/Integration.Tests/Integration.Tests.csproj
+          dotnet sln src/SonarCloud.slnx remove src/Tests/Integration.Middleware.Tests/Integration.Middleware.Tests.csproj
+
+      - name: Begin SonarCloud analysis
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          dotnet sonarscanner begin
+          /k:"$SONAR_PROJECT_KEY"
+          /o:"$SONAR_ORGANIZATION"
+          /d:sonar.token="$SONAR_TOKEN"
+          /d:sonar.exclusions="clients/**"
+          /d:sonar.cs.vstest.reportsPaths="TestResults/*.trx"
+          /d:sonar.cs.opencover.reportsPaths="TestResults/*/coverage.opencover.xml"
+          /d:sonar.qualitygate.wait=true
+
+      - name: Build solution
+        id: build
+        run: dotnet build src/SonarCloud.slnx --no-incremental --disable-build-servers
+
+      - name: Test solution with coverage
+        run: >-
+          dotnet test src/SonarCloud.slnx
+          --no-build
+          --results-directory TestResults
+          --logger trx
+          --settings coverage.runsettings
+          --collect "XPlat Code Coverage"
+
+      - name: Verify SonarCloud reports
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          grep -q '<UnitTestResult ' TestResults/*.trx || {
+            echo "::error::No test results found in TRX reports"
+            exit 1
+          }
+          grep -q '<SequencePoint ' TestResults/*/coverage.opencover.xml || {
+            echo "::error::No instrumented code found in OpenCover reports"
+            exit 1
+          }
+
+      - name: End SonarCloud analysis
+        if: always() && steps.build.outcome == 'success'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"

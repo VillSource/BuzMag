@@ -7,6 +7,9 @@
 terraform.tfstate
 # dotenv files
 .env
+# Local act credentials and repository-variable values; never commit these.
+.secrets
+.vars
 
 # User-specific files
 *.rsuser
