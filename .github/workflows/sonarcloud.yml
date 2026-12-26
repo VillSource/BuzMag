@@ -48,6 +48,7 @@ jobs:
         run: |
           cp src/Villsource.BuzMag.slnx src/SonarCloud.slnx
           dotnet sln src/SonarCloud.slnx remove src/Tests/Integration.Tests/Integration.Tests.csproj
+          dotnet sln src/SonarCloud.slnx remove src/Tests/Integration.Middleware.Tests/Integration.Middleware.Tests.csproj
 
       - name: Begin SonarCloud analysis
         env:
