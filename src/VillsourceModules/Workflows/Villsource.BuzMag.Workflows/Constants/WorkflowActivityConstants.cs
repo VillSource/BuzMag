@@ -6,7 +6,8 @@ public static class WorkflowActivityConstants
 {
     public const string Category = "BuzMag Workflows";
     public const string UserActionEventPrefix = UserActionTypeJsonConverter.EventNamePrefix;
-    public const string CustomUserActionEventPrefix = $"{UserActionEventPrefix}custom:";
+    public const string CustomActionPrefix = "custom:";
+    public const string CustomUserActionEventPrefix = $"{UserActionEventPrefix}{CustomActionPrefix}";
 
     public static string BuildUserActionEventName(UserActionType action, string? customActionName = null)
     {
@@ -23,19 +24,23 @@ public static class WorkflowActivityConstants
     public static string BuildUserActionEventName(string action)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
-#pragma warning disable CA1308 // Event names intentionally use lowercase kebab-case format (user-action:<action>).
-        return BuildCustomEventName(action.Trim().ToLowerInvariant());
+        return ResolveUserActionTarget(action).EventName;
+    }
+
+    public static string BuildCustomActionValue(string customActionName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(customActionName);
+
+        string actionName = StripEventPrefix(customActionName);
+#pragma warning disable CA1308 // Custom action values intentionally use lowercase format (custom:<action>).
+        return $"{CustomActionPrefix}{actionName.ToLowerInvariant()}";
 #pragma warning restore CA1308
     }
 
     public static string BuildCustomUserActionEventName(string customActionName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(customActionName);
-
-        string actionName = StripEventPrefix(customActionName);
-#pragma warning disable CA1308 // Event names intentionally use lowercase format (user-action:custom:<action>).
-        return $"{CustomUserActionEventPrefix}{actionName.ToLowerInvariant()}";
-#pragma warning restore CA1308
+        return $"{UserActionEventPrefix}{BuildCustomActionValue(customActionName)}";
     }
 
     public static string BuildCustomEventName(string eventName)
@@ -60,10 +65,29 @@ public static class WorkflowActivityConstants
 
         if (trimmed.StartsWith(UserActionEventPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            return trimmed[UserActionEventPrefix.Length..].Trim();
+            trimmed = trimmed[UserActionEventPrefix.Length..].Trim();
+        }
+
+        if (trimmed.StartsWith(CustomActionPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return trimmed[CustomActionPrefix.Length..].Trim();
         }
 
         return trimmed;
+    }
+
+    /// <summary>
+    /// Extracts the logical action value from a formatted event name
+    /// (e.g. <c>user-action:approve</c> -> <c>approve</c>, <c>user-action:custom:bypass</c> -> <c>custom:bypass</c>).
+    /// </summary>
+    public static string ExtractActionValueFromEventName(string eventName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(eventName);
+
+        string trimmed = eventName.Trim();
+        return trimmed.StartsWith(UserActionEventPrefix, StringComparison.OrdinalIgnoreCase)
+            ? trimmed[UserActionEventPrefix.Length..].Trim()
+            : trimmed;
     }
 
     public static bool TryParseBuiltInAction(string action, out UserActionType actionType)
@@ -75,7 +99,8 @@ public static class WorkflowActivityConstants
         }
 
         string trimmed = action.Trim();
-        if (trimmed.StartsWith(CustomUserActionEventPrefix, StringComparison.OrdinalIgnoreCase))
+        if (trimmed.StartsWith(CustomUserActionEventPrefix, StringComparison.OrdinalIgnoreCase) ||
+            trimmed.StartsWith(CustomActionPrefix, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -101,18 +126,18 @@ public static class WorkflowActivityConstants
                 ActionName: builtInAction.ToString());
         }
 
-        string customName = StripEventPrefix(action);
+        string customActionValue = BuildCustomActionValue(action);
         return (
             IsCustom: true,
-            EventName: BuildCustomUserActionEventName(customName),
-            ActionName: customName);
+            EventName: $"{UserActionEventPrefix}{customActionValue}",
+            ActionName: customActionValue);
     }
 
     public static string ResolveActionName(UserActionType action, string? customActionName)
     {
         if (action == UserActionType.Custom && !string.IsNullOrWhiteSpace(customActionName))
         {
-            return customActionName.Trim();
+            return BuildCustomActionValue(customActionName);
         }
 
         return action.ToString();

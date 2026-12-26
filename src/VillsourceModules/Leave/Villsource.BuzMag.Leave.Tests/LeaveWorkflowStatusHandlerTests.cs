@@ -87,8 +87,10 @@ public sealed class LeaveWorkflowStatusHandlerTests
             Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task HandleAsync_Should_Send_ReturnLeaveRequestCommand_For_Returned_Status()
+    [Theory]
+    [InlineData("Return")]
+    [InlineData("Returned")]
+    public async Task HandleAsync_Should_Send_ReturnLeaveRequestCommand_For_Returned_Or_Revision_Status(string status)
     {
         await using var db = _factory.CreateContext();
         var req = await SeedSubmittedRequestAsync(db, "LV-2026120003", "inst-return-1");
@@ -102,7 +104,7 @@ public sealed class LeaveWorkflowStatusHandlerTests
         await handler.HandleAsync(CreateEvent(
             workflowInstanceId: "inst-return-1",
             correlationId: $"leave:{req.ReferenceId}:1",
-            status: "Return",
+            status: status,
             reason: "Attach medical cert"));
 
         await sender.Received(1).Send(

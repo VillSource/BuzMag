@@ -13,8 +13,7 @@ using Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
 namespace Villsource.BuzMag.Workflows.Features.v1.UserActions;
 
 /// <summary>
-/// Dispatches a user action stimulus to the targeted Elsa <see cref="UserActionEvent"/>
-/// or <see cref="CustomUserActionEvent"/> activity.
+/// Dispatches a user action stimulus to the targeted Elsa <see cref="UserActionEvent"/> activity.
 /// </summary>
 public sealed partial class TriggerUserActionCommandHandler(
     IStimulusSender stimulusSender,
@@ -29,12 +28,10 @@ public sealed partial class TriggerUserActionCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var (isCustom, eventName, resolvedAction) =
+        var (_, eventName, resolvedAction) =
             WorkflowActivityConstants.ResolveUserActionTarget(command.Action);
 
-        string activityTypeName = isCustom
-            ? ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>()
-            : ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>();
+        string activityTypeName = ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>();
 
         var stimulus = new EventStimulus(eventName);
         string bookmarkHash = stimulusHasher.Hash(activityTypeName, stimulus);

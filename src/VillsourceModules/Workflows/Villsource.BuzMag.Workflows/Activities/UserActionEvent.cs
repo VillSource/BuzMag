@@ -10,16 +10,16 @@ using Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
 namespace Villsource.BuzMag.Workflows.Activities;
 
 /// <summary>
-/// Elsa event activity representing a built-in BuzMag user action
-/// (Submit, Approve, Reject, Withdrawn, or Return) with a fixed event name
-/// in the format <c>user-action:&lt;action&gt;</c>.
+/// Elsa event activity representing a BuzMag user action. Built-in actions
+/// (Submit, Approve, Reject, Withdraw, Return) resolve to <c>user-action:&lt;action&gt;</c>;
+/// any other string value resolves as a custom action <c>user-action:custom:&lt;action&gt;</c>.
 /// </summary>
 [Activity(
     Version = 1,
     Namespace = "Villsource.BuzMag.Workflows",
     Category = WorkflowActivityConstants.Category,
     DisplayName = "User Action",
-    Description = "Waits for a built-in user action (Submit, Approve, Reject, Withdrawn, Return) with event name 'user-action:<action>'.",
+    Description = "Waits for a built-in user action (Submit, Approve, Reject, Withdraw, Return) or a custom action (auto-prefixed as 'custom:<action>').",
     Kind = ActivityKind.Trigger)]
 public class UserActionEvent : UserActionActivityBase
 {
@@ -30,7 +30,7 @@ public class UserActionEvent : UserActionActivityBase
 
     [Input(
         DisplayName = "Action",
-        Description = "The built-in user action type. Sets the event name to 'user-action:<action>'.",
+        Description = "Built-in user action or custom action name. Built-in values use 'user-action:<action>'; custom values use 'user-action:custom:<action>'.",
         UIHint = InputUIHints.DropDown,
         UIHandler = typeof(UserActionTypeOptionsProvider),
         DefaultValue = nameof(UserActionType.Submit),

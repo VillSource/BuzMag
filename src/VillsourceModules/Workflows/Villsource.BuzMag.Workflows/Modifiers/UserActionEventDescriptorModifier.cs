@@ -5,7 +5,7 @@ using Villsource.BuzMag.Workflows.Activities;
 namespace Villsource.BuzMag.Workflows.Modifiers;
 
 /// <summary>
-/// Hides the raw <c>eventName</c> input on <see cref="UserActionEvent"/> and <see cref="CustomUserActionEvent"/>
+/// Hides the raw <c>eventName</c> input on <see cref="UserActionEvent"/>
 /// so event names are always derived using the fixed <c>user-action:&lt;action-name&gt;</c> format.
 /// </summary>
 public sealed class UserActionEventDescriptorModifier : IActivityDescriptorModifier
@@ -14,8 +14,7 @@ public sealed class UserActionEventDescriptorModifier : IActivityDescriptorModif
     {
         ArgumentNullException.ThrowIfNull(descriptor);
 
-        if (descriptor.ClrType != typeof(UserActionEvent) &&
-            descriptor.ClrType != typeof(CustomUserActionEvent))
+        if (descriptor.ClrType != typeof(UserActionEvent))
         {
             return;
         }

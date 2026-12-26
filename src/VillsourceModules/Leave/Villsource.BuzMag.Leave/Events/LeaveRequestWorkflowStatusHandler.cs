@@ -58,7 +58,7 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
                     integrationEvent.Reason),
                 ct).ConfigureAwait(false);
         }
-        else if (MatchesStatus(normalizedStatus, "Return", "Returned"))
+        else if (MatchesStatus(normalizedStatus, "Return", "Returned", "Returned"))
         {
             await sender.Send(
                 new ReturnLeaveRequestCommand(

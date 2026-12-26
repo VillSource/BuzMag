@@ -11,7 +11,7 @@ public enum UserActionType
     Submit = 0,
     Approve = 1,
     Reject = 2,
-    Withdrawn = 3,
+    Withdraw = 3,
     Return = 4,
     Custom = 5,
 }

@@ -45,6 +45,7 @@ public sealed class UserActionActivitiesTests
         // Mirror WorkflowsModule.ConfigureServices registration order (runs after AddElsa).
         services.AddSingleton<IActivityDescriptorModifier, UserActionEventDescriptorModifier>();
         services.AddScoped<IPropertyUIHandler, UserActionTypeOptionsProvider>();
+        services.AddScoped<IPropertyUIHandler, WorkflowStatusOptionsProvider>();
         services.AddScoped<IPropertyUIHandler, JsonMetadataCodeEditorOptionsProvider>();
         services.AddActivitiesFrom<WorkflowsModule>();
 
@@ -59,7 +60,7 @@ public sealed class UserActionActivitiesTests
     }
 
     [Fact]
-    public async Task UserActionEvent_Descriptor_Should_Have_Dropdown_CodeEditor_And_Hidden_EventName()
+    public async Task UserActionEvent_Descriptor_Should_Have_Dropdown_JsonEditor_And_Hidden_EventName()
     {
         await using var sp = BuildServiceProvider();
         var registry = await PopulateRegistryAsync(sp);
@@ -87,12 +88,12 @@ public sealed class UserActionActivitiesTests
             ("Submit", nameof(UserActionType.Submit)),
             ("Approve", nameof(UserActionType.Approve)),
             ("Reject", nameof(UserActionType.Reject)),
-            ("Withdrawn", nameof(UserActionType.Withdrawn)),
+            ("Withdraw", nameof(UserActionType.Withdraw)),
             ("Return", nameof(UserActionType.Return))
         ]);
 
         var metadataInput = descriptor.Inputs.Single(i => i.Name == nameof(UserActionActivityBase.ActionMetadata));
-        metadataInput.UIHint.ShouldBe(InputUIHints.CodeEditor);
+        metadataInput.UIHint.ShouldBe(InputUIHints.JsonEditor);
         metadataInput.UISpecifications.ShouldNotBeNull();
         metadataInput.UISpecifications.ShouldContainKey(InputUIHints.CodeEditor);
         var codeOptions = metadataInput.UISpecifications[InputUIHints.CodeEditor].ShouldBeOfType<CodeEditorOptions>();
@@ -100,33 +101,7 @@ public sealed class UserActionActivitiesTests
     }
 
     [Fact]
-    public async Task CustomUserActionEvent_Descriptor_Should_Have_ActionName_CodeEditor_And_Hidden_EventName()
-    {
-        await using var sp = BuildServiceProvider();
-        var registry = await PopulateRegistryAsync(sp);
-
-        var descriptor = registry.Find(d => d.ClrType == typeof(CustomUserActionEvent));
-        descriptor.ShouldNotBeNull();
-        descriptor.Category.ShouldBe(WorkflowActivityConstants.Category);
-        descriptor.DisplayName.ShouldBe("Custom User Action");
-        descriptor.Kind.ShouldBe(ActivityKind.Trigger);
-
-        var eventNameInput = descriptor.Inputs.Single(i => i.Name == nameof(Event.EventName));
-        eventNameInput.IsBrowsable.ShouldBe(false);
-        eventNameInput.IsReadOnly.ShouldBe(true);
-
-        var actionNameInput = descriptor.Inputs.Single(i => i.Name == nameof(CustomUserActionEvent.ActionName));
-        actionNameInput.UIHint.ShouldBe(InputUIHints.SingleLine);
-        actionNameInput.DefaultValue.ShouldBe("custom");
-
-        var metadataInput = descriptor.Inputs.Single(i => i.Name == nameof(UserActionActivityBase.ActionMetadata));
-        metadataInput.UIHint.ShouldBe(InputUIHints.CodeEditor);
-        metadataInput.UISpecifications.ShouldNotBeNull();
-        metadataInput.UISpecifications.ShouldContainKey(InputUIHints.CodeEditor);
-    }
-
-    [Fact]
-    public async Task Activities_Should_Serialize_And_Deserialize_Cleanly_For_ElsaStudio_Save()
+    public async Task UserActionEvent_Should_Serialize_And_Deserialize_Cleanly_For_ElsaStudio_Save()
     {
         await using var sp = BuildServiceProvider();
         await PopulateRegistryAsync(sp);
@@ -145,15 +120,15 @@ public sealed class UserActionActivitiesTests
         deserializedUserAction.ShouldNotBeNull();
         deserializedUserAction.Id.ShouldBe("user-action-1");
 
-        var customAction = new CustomUserActionEvent
+        var customAction = new UserActionEvent
         {
             Id = "custom-action-1",
-            ActionName = new Input<string>("escalate"),
+            Action = new Input<string>("bypass"),
             ActionMetadata = new Input<string?>("{\"icon\":\"arrow-up\"}")
         };
 
         string customActionJson = serializer.Serialize(customAction);
-        var deserializedCustomAction = serializer.Deserialize<CustomUserActionEvent>(customActionJson);
+        var deserializedCustomAction = serializer.Deserialize<UserActionEvent>(customActionJson);
         deserializedCustomAction.ShouldNotBeNull();
         deserializedCustomAction.Id.ShouldBe("custom-action-1");
     }
@@ -182,21 +157,19 @@ public sealed class UserActionActivitiesTests
         bookmark.Name.ShouldBe(ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>());
         bookmark.Metadata.ShouldNotBeNull();
         bookmark.Metadata["eventName"].ShouldBe("user-action:approve");
-        bookmark.Metadata["displayLabel"].ShouldBe("Approve");
-        bookmark.Metadata["description"].ShouldBe("Approve request");
         bookmark.Metadata["metadata"].ShouldBe("{\"variant\":\"primary\"}");
     }
 
     [Fact]
-    public async Task CustomUserActionEvent_Should_Create_Bookmark_With_Formatted_EventName()
+    public async Task UserActionEvent_With_NonBuiltIn_Action_Should_Create_Custom_Bookmark()
     {
         await using var sp = BuildServiceProvider();
         await PopulateRegistryAsync(sp);
 
-        var activity = new CustomUserActionEvent
+        var activity = new UserActionEvent
         {
-            Id = "escalate-step",
-            ActionName = new Input<string>("Escalate_To_VP"),
+            Id = "bypass-step",
+            Action = new Input<string>("bypass"),
         };
 
         await using var scope = sp.CreateAsyncScope();
@@ -207,14 +180,13 @@ public sealed class UserActionActivitiesTests
         result.WorkflowState.Bookmarks.Count.ShouldBe(1);
 
         var bookmark = result.WorkflowState.Bookmarks.Single();
-        bookmark.Name.ShouldBe(ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>());
+        bookmark.Name.ShouldBe(ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>());
         bookmark.Metadata.ShouldNotBeNull();
-        bookmark.Metadata["eventName"].ShouldBe("user-action:custom:escalate_to_vp");
-        bookmark.Metadata["displayLabel"].ShouldBe("Escalate to VP");
+        bookmark.Metadata["eventName"].ShouldBe("user-action:custom:bypass");
     }
 
     [Fact]
-    public async Task TriggerUserActionCommandHandler_Should_Send_Stimulus_To_UserActionEvent()
+    public async Task TriggerUserActionCommandHandler_Should_Send_Stimulus_For_BuiltIn_Action()
     {
         var stimulusSender = Substitute.For<IStimulusSender>();
         stimulusSender
@@ -266,7 +238,7 @@ public sealed class UserActionActivitiesTests
     }
 
     [Fact]
-    public async Task TriggerUserActionCommandHandler_Should_Send_Stimulus_To_CustomUserActionEvent()
+    public async Task TriggerUserActionCommandHandler_Should_Send_Custom_Stimulus_To_UserActionEvent()
     {
         var stimulusSender = Substitute.For<IStimulusSender>();
         stimulusSender
@@ -276,12 +248,12 @@ public sealed class UserActionActivitiesTests
         var stimulusHasher = Substitute.For<IStimulusHasher>();
         stimulusHasher
             .Hash(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<string?>())
-            .Returns("hash-escalate");
+            .Returns("hash-bypass");
 
         var bookmarkStore = Substitute.For<IBookmarkStore>();
         bookmarkStore
             .FindAsync(Arg.Any<BookmarkFilter>(), Arg.Any<CancellationToken>())
-            .Returns(new StoredBookmark { Id = "bm-2", WorkflowInstanceId = "inst-2", Hash = "hash-escalate" });
+            .Returns(new StoredBookmark { Id = "bm-2", WorkflowInstanceId = "inst-2", Hash = "hash-bypass" });
 
         var handler = new TriggerUserActionCommandHandler(
             stimulusSender,
@@ -291,24 +263,24 @@ public sealed class UserActionActivitiesTests
 
         var command = CreateCommand(
             instanceId: "inst-2",
-            action: "Escalate");
+            action: "bypass");
 
         var response = await handler.Handle(command, CancellationToken.None);
 
-        response.EventName.ShouldBe("user-action:custom:escalate");
-        response.Action.ShouldBe("Escalate");
+        response.EventName.ShouldBe("user-action:custom:bypass");
+        response.Action.ShouldBe("custom:bypass");
         response.Dispatched.ShouldBeTrue();
 
         await bookmarkStore.Received(1).FindAsync(
             Arg.Is<BookmarkFilter>(f =>
                 f.WorkflowInstanceId == "inst-2" &&
-                f.Name == ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>() &&
-                f.Hash == "hash-escalate"),
+                f.Name == ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>() &&
+                f.Hash == "hash-bypass"),
             Arg.Any<CancellationToken>());
 
         await stimulusSender.Received(1).SendAsync(
-            ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>(),
-            Arg.Is<EventStimulus>(s => s.EventName == "user-action:custom:escalate"),
+            ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>(),
+            Arg.Is<EventStimulus>(s => s.EventName == "user-action:custom:bypass"),
             Arg.Is<StimulusMetadata>(m => m.WorkflowInstanceId == "inst-2"),
             Arg.Any<CancellationToken>());
     }
@@ -354,7 +326,6 @@ public sealed class UserActionActivitiesTests
     public async Task ListUserActionsQueryHandler_Should_Filter_And_Map_User_Action_Bookmarks()
     {
         string userActionType = ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>();
-        string customActionType = ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>();
         var older = DateTimeOffset.UtcNow.AddMinutes(-10);
         var newer = DateTimeOffset.UtcNow.AddMinutes(-2);
 
@@ -369,8 +340,8 @@ public sealed class UserActionActivitiesTests
                     WorkflowInstanceId = "inst-1",
                     CorrelationId = "corr-1",
                     ActivityInstanceId = "act-2",
-                    Name = customActionType,
-                    Payload = new EventStimulus("user-action:custom:escalate"),
+                    Name = userActionType,
+                    Payload = new EventStimulus("user-action:custom:bypass"),
                     Metadata = new Dictionary<string, string> { ["metadata"] = "{\"color\":\"orange\"}" },
                     CreatedAt = newer
                 },
@@ -394,10 +365,7 @@ public sealed class UserActionActivitiesTests
         await bookmarkStore.Received(1).FindManyAsync(
             Arg.Is<BookmarkFilter>(f =>
                 f.WorkflowInstanceId == "inst-1" &&
-                f.Names != null &&
-                f.Names.Count == 2 &&
-                f.Names.Contains(userActionType) &&
-                f.Names.Contains(customActionType)),
+                f.Name == userActionType),
             Arg.Any<CancellationToken>());
 
         results.Count.ShouldBe(2);
@@ -405,8 +373,8 @@ public sealed class UserActionActivitiesTests
         results[0].Action.ShouldBe("approve");
         results[0].Metadata.ShouldBeNull();
 
-        results[1].EventName.ShouldBe("user-action:custom:escalate");
-        results[1].Action.ShouldBe("escalate");
+        results[1].EventName.ShouldBe("user-action:custom:bypass");
+        results[1].Action.ShouldBe("custom:bypass");
         results[1].Metadata.ShouldNotBeNull();
         results[1].Metadata!["color"]!.ToString().ShouldBe("orange");
     }
@@ -430,9 +398,11 @@ public sealed class UserActionActivitiesTests
         validator.Validate(CreateCommand(instanceId: "inst-1", action: "")).IsValid.ShouldBeFalse();
         validator.Validate(CreateCommand(instanceId: "inst-1", action: "user-action:")).IsValid.ShouldBeFalse();
         validator.Validate(CreateCommand(instanceId: "inst-1", action: "user-action:custom:")).IsValid.ShouldBeFalse();
+        validator.Validate(CreateCommand(instanceId: "inst-1", action: "custom:")).IsValid.ShouldBeFalse();
 
         validator.Validate(CreateCommand(instanceId: "inst-1", action: "Approve")).IsValid.ShouldBeTrue();
-        validator.Validate(CreateCommand(instanceId: "inst-1", action: "escalate")).IsValid.ShouldBeTrue();
+        validator.Validate(CreateCommand(instanceId: "inst-1", action: "Withdraw")).IsValid.ShouldBeTrue();
+        validator.Validate(CreateCommand(instanceId: "inst-1", action: "bypass")).IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -475,7 +445,7 @@ public sealed class UserActionActivitiesTests
     }
 
     [Fact]
-    public async Task TriggerIndexer_Should_Extract_Formatted_EventStimulus_For_Both_Activities()
+    public async Task TriggerIndexer_Should_Extract_Formatted_EventStimulus_For_BuiltIn_And_Custom_Actions()
     {
         await using var sp = BuildServiceProvider();
         await PopulateRegistryAsync(sp);
@@ -491,13 +461,13 @@ public sealed class UserActionActivitiesTests
                     {
                         Id = "act-1",
                         CanStartWorkflow = true,
-                        Action = new Input<string>(nameof(UserActionType.Reject))
+                        Action = new Input<string>(nameof(UserActionType.Withdraw))
                     },
-                    new CustomUserActionEvent
+                    new UserActionEvent
                     {
                         Id = "act-2",
                         CanStartWorkflow = true,
-                        ActionName = new Input<string>("RequestInfo")
+                        Action = new Input<string>("bypass")
                     }
                 ]
             }
@@ -508,32 +478,32 @@ public sealed class UserActionActivitiesTests
         var stimulusHasher = scope.ServiceProvider.GetRequiredService<IStimulusHasher>();
         var triggers = (await triggerIndexer.GetTriggersAsync(workflow, CancellationToken.None)).ToList();
 
-        string expectedUserActionHash = stimulusHasher.Hash(
+        string expectedBuiltInHash = stimulusHasher.Hash(
             ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>(),
-            new EventStimulus("user-action:reject"));
-        string expectedCustomActionHash = stimulusHasher.Hash(
-            ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>(),
-            new EventStimulus("user-action:custom:requestinfo"));
+            new EventStimulus("user-action:withdraw"));
+        string expectedCustomHash = stimulusHasher.Hash(
+            ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>(),
+            new EventStimulus("user-action:custom:bypass"));
 
         triggers.Count.ShouldBe(2);
         triggers.Select(t => t.Hash).ShouldBe(
         [
-            expectedUserActionHash,
-            expectedCustomActionHash
+            expectedBuiltInHash,
+            expectedCustomHash
         ], ignoreOrder: true);
         triggers.Select(t => ((EventStimulus)t.Payload!).EventName).ShouldBe(
         [
-            "user-action:reject",
-            "user-action:custom:requestinfo"
+            "user-action:withdraw",
+            "user-action:custom:bypass"
         ], ignoreOrder: true);
     }
 
     [Theory]
     [InlineData("\"Approve\"", "Approve")]
-    [InlineData("\"approve\"", "approve")]
+    [InlineData("\"Withdraw\"", "Withdraw")]
     [InlineData("\"user-action:approve\"", "user-action:approve")]
-    [InlineData("\"escalate\"", "escalate")]
-    [InlineData("\"user-action:custom:escalate\"", "user-action:custom:escalate")]
+    [InlineData("\"bypass\"", "bypass")]
+    [InlineData("\"user-action:custom:bypass\"", "user-action:custom:bypass")]
     public void TriggerUserActionRequest_Should_Deserialize_Action_Strings(
         string actionJson,
         string expectedAction)

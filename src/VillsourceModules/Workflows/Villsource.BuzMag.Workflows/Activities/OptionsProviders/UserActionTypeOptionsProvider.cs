@@ -6,7 +6,7 @@ namespace Villsource.BuzMag.Workflows.Activities.OptionsProviders;
 
 /// <summary>
 /// Provides dropdown options for built-in <see cref="UserActionType"/> values in Elsa Studio.
-/// Custom event names are configured via <see cref="CustomUserActionEvent"/>.
+/// Any custom string value not in this list is automatically normalized to <c>custom:&lt;action&gt;</c>.
 /// </summary>
 public sealed class UserActionTypeOptionsProvider : DropDownOptionsProviderBase
 {
@@ -20,7 +20,7 @@ public sealed class UserActionTypeOptionsProvider : DropDownOptionsProviderBase
             new SelectListItem("Submit", nameof(UserActionType.Submit)),
             new SelectListItem("Approve", nameof(UserActionType.Approve)),
             new SelectListItem("Reject", nameof(UserActionType.Reject)),
-            new SelectListItem("Withdrawn", nameof(UserActionType.Withdrawn)),
+            new SelectListItem("Withdraw", nameof(UserActionType.Withdraw)),
             new SelectListItem("Return", nameof(UserActionType.Return)),
         ];
 

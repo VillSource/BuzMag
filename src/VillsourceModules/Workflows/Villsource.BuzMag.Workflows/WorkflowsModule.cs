@@ -37,6 +37,7 @@ public sealed class WorkflowsModule : IModule
         builder.Services.AddScoped<IIntegrationEventHandler<WorkflowStatusUpdatedIntegrationEvent>, WorkflowStatusChannelRouter>();
         builder.Services.AddSingleton<global::Elsa.Workflows.IActivityDescriptorModifier, UserActionEventDescriptorModifier>();
         builder.Services.AddScoped<global::Elsa.Workflows.IPropertyUIHandler, UserActionTypeOptionsProvider>();
+        builder.Services.AddScoped<global::Elsa.Workflows.IPropertyUIHandler, WorkflowStatusOptionsProvider>();
         builder.Services.AddScoped<global::Elsa.Workflows.IPropertyUIHandler, JsonMetadataCodeEditorOptionsProvider>();
         builder.Services.AddActivitiesFrom<WorkflowsModule>();
     }

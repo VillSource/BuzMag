@@ -3,9 +3,12 @@ using Elsa.Workflows;
 using Elsa.Workflows.Activities;
 using Elsa.Workflows.Management;
 using Elsa.Workflows.Management.Extensions;
+using Elsa.Workflows.Memory;
 using Elsa.Workflows.Models;
 using Elsa.Workflows.Options;
 using Elsa.Workflows.Runtime;
+using Elsa.Workflows.UIHints;
+using Elsa.Workflows.UIHints.Dropdown;
 using FSH.Framework.Eventing;
 using FSH.Framework.Eventing.Abstractions;
 using FSH.Framework.Eventing.InMemory;
@@ -14,6 +17,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
 using Villsource.BuzMag.Workflows.Activities;
+using Villsource.BuzMag.Workflows.Activities.OptionsProviders;
 using Villsource.BuzMag.Workflows.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Events;
@@ -55,16 +59,34 @@ public sealed class WorkflowStatusRoutingTests
         await populator.PopulateRegistryAsync();
         var registry = sp.GetRequiredService<IActivityRegistry>();
 
-        var descriptor = registry.Find(d => d.ClrType == typeof(UpdateWorkflowStatusActivity));
+        var descriptor = registry.Find(d => d.ClrType == typeof(UpdateObjectStatusActivity));
         descriptor.ShouldNotBeNull();
         descriptor.Category.ShouldBe(WorkflowActivityConstants.Category);
-        descriptor.DisplayName.ShouldBe("Update Workflow Status");
+        descriptor.DisplayName.ShouldBe("Update Object Status");
         descriptor.Kind.ShouldBe(ActivityKind.Task);
-        descriptor.Inputs.Select(i => i.Name).ShouldContain(nameof(UpdateWorkflowStatusActivity.Status));
-        descriptor.Inputs.Select(i => i.Name).ShouldContain(nameof(UpdateWorkflowStatusActivity.Reason));
-        descriptor.Inputs.Select(i => i.Name).ShouldContain(nameof(UpdateWorkflowStatusActivity.SourceName));
-        descriptor.Inputs.Select(i => i.Name).ShouldContain(nameof(UpdateWorkflowStatusActivity.ObjectType));
-        descriptor.Inputs.Select(i => i.Name).ShouldContain(nameof(UpdateWorkflowStatusActivity.Context));
+        descriptor.Inputs.Select(i => i.Name).ShouldContain(nameof(UpdateObjectStatusActivity.Status));
+        descriptor.Inputs.Select(i => i.Name).ShouldContain(nameof(UpdateObjectStatusActivity.Reason));
+        descriptor.Inputs.Select(i => i.Name).ShouldContain(nameof(UpdateObjectStatusActivity.Context));
+        descriptor.Inputs.Select(i => i.Name).ShouldNotContain("SourceName");
+        descriptor.Inputs.Select(i => i.Name).ShouldNotContain("ObjectType");
+
+        var statusInput = descriptor.Inputs.Single(i => i.Name == nameof(UpdateObjectStatusActivity.Status));
+        statusInput.UIHint.ShouldBe(InputUIHints.DropDown);
+        statusInput.DefaultValue.ShouldBe(nameof(WorkflowStatusType.Approved));
+        statusInput.UISpecifications.ShouldNotBeNull();
+        statusInput.UISpecifications.ShouldContainKey(InputUIHints.DropDown);
+
+        var dropDownProps = statusInput.UISpecifications[InputUIHints.DropDown].ShouldBeOfType<DropDownProps>();
+        dropDownProps.SelectList.ShouldNotBeNull();
+        dropDownProps.SelectList.Items.Select(i => (i.Text, i.Value)).ShouldBe(
+        [
+            ("Submitted", nameof(WorkflowStatusType.Submitted)),
+            ("Approved", nameof(WorkflowStatusType.Approved)),
+            ("Rejected", nameof(WorkflowStatusType.Rejected)),
+            ("Withdrawn", nameof(WorkflowStatusType.Withdrawn)),
+            ("Returned", nameof(WorkflowStatusType.Returned)),
+            ("Cancelled", nameof(WorkflowStatusType.Cancelled))
+        ]);
     }
 
     [Fact]
@@ -86,7 +108,7 @@ public sealed class WorkflowStatusRoutingTests
         var populator = sp.GetRequiredService<IActivityRegistryPopulator>();
         await populator.PopulateRegistryAsync();
 
-        var activity = new UpdateWorkflowStatusActivity
+        var activity = new UpdateObjectStatusActivity
         {
             Id = "update-status-1",
             Status = new Input<string>("Approved"),
@@ -133,14 +155,64 @@ public sealed class WorkflowStatusRoutingTests
     }
 
     [Fact]
-    public async Task UpdateWorkflowStatusActivity_Should_Respect_Explicit_SourceName_And_ObjectType_Overrides()
+    public async Task UpdateWorkflowStatusActivity_Should_Fallback_To_Workflow_Variables_When_Workflow_Inputs_Are_Null_Or_Empty()
+    {
+        var leaveConsumer = new RecordingStatusConsumer();
+
+        await using var sp = BuildElsaServiceProvider(services =>
+        {
+            services.AddKeyedSingleton<IWorkflowStatusUpdatedConsumer>(
+                WorkflowStatusChannels.Build("leave", "lv"),
+                leaveConsumer);
+        });
+
+        var populator = sp.GetRequiredService<IActivityRegistryPopulator>();
+        await populator.PopulateRegistryAsync();
+
+        var sourceNameVar = new Variable<string>(WorkflowInputKeys.SourceName, "Leave");
+        var objectTypeVar = new Variable<string>(WorkflowInputKeys.ObjectType, "LV");
+
+        var activity = new UpdateObjectStatusActivity
+        {
+            Id = "update-status-vars",
+            Status = new Input<string>(nameof(WorkflowStatusType.Returned)),
+            Reason = new Input<string?>("Needs revision")
+        };
+
+        var workflow = new Workflow
+        {
+            Identity = new WorkflowIdentity("wf-leave-vars", 1, "wf-leave-vars-v1"),
+            Variables = [sourceNameVar, objectTypeVar],
+            Root = activity
+        };
+
+        await using var scope = sp.CreateAsyncScope();
+        var runner = scope.ServiceProvider.GetRequiredService<IWorkflowRunner>();
+        var result = await runner.RunAsync(workflow, new RunWorkflowOptions
+        {
+            CorrelationId = "LV-2026120099",
+            Input = new Dictionary<string, object>
+            {
+                [WorkflowInputKeys.SourceName] = "   ",
+                [WorkflowInputKeys.ObjectType] = ""
+            }
+        });
+
+        result.WorkflowState.Status.ShouldBe(WorkflowStatus.Finished);
+        result.WorkflowState.Incidents.Select(i => i.Message).ShouldBeEmpty();
+
+        leaveConsumer.ReceivedEvents.Count.ShouldBe(1);
+        var received = leaveConsumer.ReceivedEvents.Single();
+        received.SourceName.ShouldBe("Leave");
+        received.ObjectType.ShouldBe("LV");
+        received.Channel.ShouldBe("UpdateWfStatus:leave:lv");
+        received.Status.ShouldBe(nameof(WorkflowStatusType.Returned));
+    }
+
+    [Fact]
+    public async Task UpdateWorkflowStatusActivity_Should_Fault_When_SourceName_Or_ObjectType_Missing()
     {
         var eventBus = Substitute.For<IEventBus>();
-        WorkflowStatusUpdatedIntegrationEvent? published = null;
-        eventBus.PublishAsync(
-                Arg.Do<IIntegrationEvent>(e => published = e as WorkflowStatusUpdatedIntegrationEvent),
-                Arg.Any<CancellationToken>())
-            .Returns(Task.CompletedTask);
 
         await using var sp = BuildElsaServiceProvider(
             services => services.AddSingleton(eventBus),
@@ -149,34 +221,130 @@ public sealed class WorkflowStatusRoutingTests
         var populator = sp.GetRequiredService<IActivityRegistryPopulator>();
         await populator.PopulateRegistryAsync();
 
-        var activity = new UpdateWorkflowStatusActivity
+        var activity = new UpdateObjectStatusActivity
         {
-            Id = "update-status-override",
-            Status = new Input<string>("Returned"),
-            SourceName = new Input<string?>("leave"),
-            ObjectType = new Input<string?>("comp-off")
+            Id = "update-status-missing",
+            Status = new Input<string>(nameof(WorkflowStatusType.Returned))
         };
 
         await using var scope = sp.CreateAsyncScope();
         var runner = scope.ServiceProvider.GetRequiredService<IWorkflowRunner>();
         var result = await runner.RunAsync(activity, new RunWorkflowOptions
         {
-            CorrelationId = "CO-2026120009",
+            CorrelationId = "CO-2026120009"
+        });
+
+        result.WorkflowState.Incidents.ShouldNotBeEmpty();
+        result.WorkflowState.Incidents.Single().Message.ShouldContain(WorkflowInputKeys.SourceName);
+        await eventBus.DidNotReceive().PublishAsync(Arg.Any<IIntegrationEvent>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task BuzMagInitFlowActivity_Should_Be_Registered_With_DisplayName_BuzMag_Init_Flow()
+    {
+        await using var sp = BuildElsaServiceProvider();
+        var populator = sp.GetRequiredService<IActivityRegistryPopulator>();
+        await populator.PopulateRegistryAsync();
+        var registry = sp.GetRequiredService<IActivityRegistry>();
+
+        var descriptor = registry.Find(d => d.ClrType == typeof(BuzMagInitFlowActivity));
+        descriptor.ShouldNotBeNull();
+        descriptor.Category.ShouldBe(WorkflowActivityConstants.Category);
+        descriptor.DisplayName.ShouldBe("BuzMag Init Flow");
+        descriptor.Kind.ShouldBe(ActivityKind.Task);
+    }
+
+    [Theory]
+    [InlineData("sourceName", "objectType")]
+    [InlineData("SourceName", "ObjectType")]
+    public async Task BuzMagInitFlowActivity_Should_Save_Lower_Or_Upper_CamelCase_Inputs_To_Workflow_Variables(
+        string sourceNameKey,
+        string objectTypeKey)
+    {
+        await using var sp = BuildElsaServiceProvider();
+        var populator = sp.GetRequiredService<IActivityRegistryPopulator>();
+        await populator.PopulateRegistryAsync();
+
+        var initActivity = new BuzMagInitFlowActivity { Id = "init-flow-1" };
+        var workflow = new Workflow
+        {
+            Identity = new WorkflowIdentity("wf-init-test", 1, "wf-init-test-v1"),
+            Root = initActivity
+        };
+
+        await using var scope = sp.CreateAsyncScope();
+        var runner = scope.ServiceProvider.GetRequiredService<IWorkflowRunner>();
+        var result = await runner.RunAsync(workflow, new RunWorkflowOptions
+        {
+            CorrelationId = "LV-2026120100",
             Input = new Dictionary<string, object>
             {
-                [WorkflowInputKeys.SourceName] = "people",
-                [WorkflowInputKeys.ObjectType] = "leave-request"
+                [sourceNameKey] = "Leave",
+                [objectTypeKey] = "LV"
             }
         });
 
         result.WorkflowState.Status.ShouldBe(WorkflowStatus.Finished);
         result.WorkflowState.Incidents.Select(i => i.Message).ShouldBeEmpty();
-        published.ShouldNotBeNull();
-        published.SourceName.ShouldBe("leave");
-        published.ObjectType.ShouldBe("comp-off");
-        published.Channel.ShouldBe("UpdateWfStatus:leave:comp-off");
-        published.Status.ShouldBe("Returned");
-        published.CorrelationId.ShouldBe("CO-2026120009");
+
+        var sourceVar = workflow.Variables.Single(v => v.Name == WorkflowInputKeys.SourceName);
+        var objectVar = workflow.Variables.Single(v => v.Name == WorkflowInputKeys.ObjectType);
+
+        sourceVar.Get(result.WorkflowExecutionContext.MemoryRegister).ShouldBe("Leave");
+        objectVar.Get(result.WorkflowExecutionContext.MemoryRegister).ShouldBe("LV");
+        result.WorkflowState.Properties[WorkflowInputKeys.SourceName].ShouldBe("Leave");
+        result.WorkflowState.Properties[WorkflowInputKeys.ObjectType].ShouldBe("LV");
+    }
+
+    [Fact]
+    public async Task UpdateObjectStatusActivity_Should_Fallback_To_Workflow_Properties_When_Input_And_Variables_Are_Missing()
+    {
+        var leaveConsumer = new RecordingStatusConsumer();
+
+        await using var sp = BuildElsaServiceProvider(services =>
+        {
+            services.AddKeyedSingleton<IWorkflowStatusUpdatedConsumer>(
+                WorkflowStatusChannels.Build("leave", "lv"),
+                leaveConsumer);
+        });
+
+        var populator = sp.GetRequiredService<IActivityRegistryPopulator>();
+        await populator.PopulateRegistryAsync();
+
+        var activity = new UpdateObjectStatusActivity
+        {
+            Id = "update-status-props",
+            Status = new Input<string>(nameof(WorkflowStatusType.Approved)),
+            Reason = new Input<string?>("Resolved from workflow properties")
+        };
+
+        var workflow = new Workflow
+        {
+            Identity = new WorkflowIdentity("wf-leave-props", 1, "wf-leave-props-v1"),
+            Root = activity
+        };
+
+        await using var scope = sp.CreateAsyncScope();
+        var runner = scope.ServiceProvider.GetRequiredService<IWorkflowRunner>();
+        var result = await runner.RunAsync(workflow, new RunWorkflowOptions
+        {
+            CorrelationId = "LV-2026120101",
+            Properties = new Dictionary<string, object>
+            {
+                [WorkflowInputKeys.SourceName] = "Leave",
+                [WorkflowInputKeys.ObjectType] = "LV"
+            }
+        });
+
+        result.WorkflowState.Status.ShouldBe(WorkflowStatus.Finished);
+        result.WorkflowState.Incidents.Select(i => i.Message).ShouldBeEmpty();
+
+        leaveConsumer.ReceivedEvents.Count.ShouldBe(1);
+        var received = leaveConsumer.ReceivedEvents.Single();
+        received.SourceName.ShouldBe("Leave");
+        received.ObjectType.ShouldBe("LV");
+        received.Channel.ShouldBe("UpdateWfStatus:leave:lv");
+        received.Status.ShouldBe(nameof(WorkflowStatusType.Approved));
     }
 
     [Fact]
@@ -251,6 +419,7 @@ public sealed class WorkflowStatusRoutingTests
             elsa.UseWorkflowRuntime();
         });
 
+        services.AddScoped<IPropertyUIHandler, WorkflowStatusOptionsProvider>();
         services.AddActivitiesFrom<WorkflowsModule>();
 
         if (useRealInMemoryBus)

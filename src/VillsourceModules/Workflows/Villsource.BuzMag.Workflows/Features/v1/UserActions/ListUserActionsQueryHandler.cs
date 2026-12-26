@@ -12,15 +12,12 @@ using Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
 namespace Villsource.BuzMag.Workflows.Features.v1.UserActions;
 
 /// <summary>
-/// Lists active Elsa bookmarks waiting for a <see cref="UserActionEvent"/>
-/// or <see cref="CustomUserActionEvent"/>.
+/// Lists active Elsa bookmarks waiting for a <see cref="UserActionEvent"/>.
 /// </summary>
 public sealed class ListUserActionsQueryHandler(IBookmarkStore bookmarkStore)
     : IQueryHandler<ListUserActionsQuery, IReadOnlyList<PendingUserActionDto>>
 {
     private static readonly string UserActionTypeName = ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>();
-    private static readonly string CustomUserActionTypeName = ActivityTypeNameHelper.GenerateTypeName<CustomUserActionEvent>();
-    private static readonly string[] UserActionActivityTypes = [UserActionTypeName, CustomUserActionTypeName];
 
     public async ValueTask<IReadOnlyList<PendingUserActionDto>> Handle(
         ListUserActionsQuery query,
@@ -31,7 +28,7 @@ public sealed class ListUserActionsQueryHandler(IBookmarkStore bookmarkStore)
         var filter = new BookmarkFilter
         {
             WorkflowInstanceId = query.InstanceId,
-            Names = UserActionActivityTypes
+            Name = UserActionTypeName
         };
 
         var bookmarks = await bookmarkStore
@@ -61,7 +58,7 @@ public sealed class ListUserActionsQueryHandler(IBookmarkStore bookmarkStore)
         }
 
         string? action = !string.IsNullOrWhiteSpace(eventName)
-            ? WorkflowActivityConstants.StripEventPrefix(eventName)
+            ? WorkflowActivityConstants.ExtractActionValueFromEventName(eventName)
             : null;
 
         return new PendingUserActionDto(
