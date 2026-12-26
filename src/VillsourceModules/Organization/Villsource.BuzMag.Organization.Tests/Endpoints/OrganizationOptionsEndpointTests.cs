@@ -54,11 +54,18 @@ public sealed class OrganizationOptionsEndpointTests
         using var doc = JsonDocument.Parse(openApiBody);
         var paths = doc.RootElement.GetProperty("paths");
 
-        foreach (string path in ExpectedEnumPaths.Concat(ExpectedLookupPaths))
+        foreach (string path in ExpectedEnumPaths)
         {
             paths.TryGetProperty(path, out var pathItem).ShouldBeTrue($"Expected OpenAPI path '{path}'");
             var tags = pathItem.GetProperty("get").GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ToList();
-            tags.ShouldContain("Organizations");
+            tags.ShouldContain("organization enum option");
+        }
+
+        foreach (string path in ExpectedLookupPaths)
+        {
+            paths.TryGetProperty(path, out var pathItem).ShouldBeTrue($"Expected OpenAPI path '{path}'");
+            var tags = pathItem.GetProperty("get").GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ToList();
+            tags.ShouldContain("organization lookup option");
         }
     }
 

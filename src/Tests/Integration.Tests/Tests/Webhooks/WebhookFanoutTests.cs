@@ -168,7 +168,7 @@ public sealed class WebhookFanoutTests
                 events,
                 secret = "fanout-secret"
             });
-        createResponse.StatusCode.ShouldBe(HttpStatusCode.Created, await createResponse.Content.ReadAsStringAsync());
+        createResponse.StatusCode.ShouldBe(HttpStatusCode.Created);
         return await createResponse.Content.ReadFromJsonAsync<Guid>();
     }
 
