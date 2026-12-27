@@ -54,16 +54,21 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: >-
-          dotnet sonarscanner begin
-          /k:"$SONAR_PROJECT_KEY"
-          /o:"$SONAR_ORGANIZATION"
-          /d:sonar.token="$SONAR_TOKEN"
-          /d:sonar.exclusions="clients/**"
-          /d:sonar.coverage.exclusions="**/src/Host/**"
-          /d:sonar.cs.vstest.reportsPaths="TestResults/*.trx"
-          /d:sonar.cs.opencover.reportsPaths="TestResults/*/coverage.opencover.xml"
-          /d:sonar.qualitygate.wait=true
+        shell: bash
+        run: |
+          # SonarScanner for .NET accepts analysis properties as /d: arguments.
+          properties=()
+          while IFS= read -r line || [[ -n "$line" ]]; do
+            line=${line%$'\r'}
+            [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+            properties+=("/d:$line")
+          done < .github/sonar-project.properties
+
+          dotnet sonarscanner begin \
+            /k:"$SONAR_PROJECT_KEY" \
+            /o:"$SONAR_ORGANIZATION" \
+            /d:sonar.token="$SONAR_TOKEN" \
+            "${properties[@]}"
 
       - name: Build solution
         id: build
