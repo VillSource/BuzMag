@@ -23,6 +23,7 @@
 	  <ProjectReference Include="..\..\VillsourceModules\BuzMag\BuzMag.csproj" />
 	  <ProjectReference Include="..\..\VillsourceModules\CoreAi\Villsource.BuzMag.CoreAi.Contracts\Villsource.BuzMag.CoreAi.Contracts.csproj" />
 	  <ProjectReference Include="..\..\VillsourceModules\CoreAi\Villsource.BuzMag.CoreAi\Villsource.BuzMag.CoreAi.csproj" />
+	  <ProjectReference Include="..\..\VillsourceModules\Workflows\Villsource.BuzMag.Workflows\Villsource.BuzMag.Workflows.csproj" />
 	  <ProjectReference Include="..\..\VillsourceModules\Elsa\Villsource.BuzMag.Elsa\Villsource.BuzMag.Elsa.csproj" />
 	  <ProjectReference Include="..\..\VillsourceModules\MasterData\Villsource.BuzMag.MasterData.Contracts\Villsource.BuzMag.MasterData.Contracts.csproj" />
 	  <ProjectReference Include="..\..\VillsourceModules\MasterData\Villsource.BuzMag.MasterData\Villsource.BuzMag.MasterData.csproj" />

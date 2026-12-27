@@ -59,14 +59,16 @@ public class UpdateObjectStatusActivity : CodeActivity
             throw new InvalidOperationException("Workflow status is required for UpdateObjectStatusActivity.");
         }
 
-        string? sourceName = TryResolveWorkflowValue(context, WorkflowInputKeys.SourceName);
+        string? sourceName = TryResolveWorkflowValue(context, WorkflowInputKeys.SourceName)
+            ?? TryGetWorkflowPropertyString(context, "documentSource");
         if (string.IsNullOrWhiteSpace(sourceName))
         {
             throw new InvalidOperationException(
                 $"SourceName is required for UpdateObjectStatusActivity. Set workflow input, variable, or property '{WorkflowInputKeys.SourceName}'.");
         }
 
-        string? objectType = TryResolveWorkflowValue(context, WorkflowInputKeys.ObjectType);
+        string? objectType = TryResolveWorkflowValue(context, WorkflowInputKeys.ObjectType)
+            ?? TryGetWorkflowPropertyString(context, "documentType");
         if (string.IsNullOrWhiteSpace(objectType))
         {
             throw new InvalidOperationException(
@@ -102,7 +104,7 @@ public class UpdateObjectStatusActivity : CodeActivity
         await eventBus.PublishAsync(integrationEvent, context.CancellationToken).ConfigureAwait(false);
     }
 
-    private static string? TryResolveWorkflowValue(ActivityExecutionContext context, string key) =>
+    internal static string? TryResolveWorkflowValue(ActivityExecutionContext context, string key) =>
         TryGetWorkflowInputString(context, key)
         ?? TryGetWorkflowVariableString(context, key)
         ?? TryGetWorkflowPropertyString(context, key);

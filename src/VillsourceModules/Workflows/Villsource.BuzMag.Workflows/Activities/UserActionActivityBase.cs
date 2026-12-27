@@ -30,6 +30,9 @@ public abstract class UserActionActivityBase : Event
         Order = 3)]
     public Input<string?> ActionMetadata { get; set; } = default!;
 
+    [Input(DisplayName = "Task ID", Description = "Bind the TaskId output from Notify For Action. Leave unset for ordinary events.")]
+    public Input<string?> TaskId { get; set; } = default!;
+
     protected abstract ValueTask<string> ResolveEventNameAsync(
         global::Elsa.Expressions.Models.ExpressionExecutionContext context);
 
@@ -53,12 +56,23 @@ public abstract class UserActionActivityBase : Event
         string resolvedEventName = await ResolveEventNameAsync(context.ExpressionExecutionContext).ConfigureAwait(false);
         var bookmarkMetadata = BuildBookmarkMetadata(context, resolvedEventName);
 
+        if (TaskId is not null)
+        {
+            // Fail closed on a broken designer binding. Never fall back to a public event.
+            if (!Guid.TryParse(TaskId.GetOrDefault(context), out var id) || id == Guid.Empty)
+                throw new InvalidOperationException("The task binding must resolve to a valid TaskId.");
+
+            bookmarkMetadata["taskId"] = id.ToString();
+            context.SetProperty("taskId", id.ToString());
+            context.WorkflowExecutionContext.Properties[$"task-wait:{id}"] = true;
+        }
+
         var bookmarkArgs = new CreateBookmarkArgs
         {
             Stimulus = new EventStimulus(resolvedEventName),
             Callback = OnResumeAsync,
             AutoBurn = true,
-            IncludeActivityInstanceId = false,
+            IncludeActivityInstanceId = bookmarkMetadata.ContainsKey("taskId"),
             Metadata = bookmarkMetadata
         };
 
@@ -94,8 +108,15 @@ public abstract class UserActionActivityBase : Event
         return null;
     }
 
-    private static ValueTask OnResumeAsync(ActivityExecutionContext context) =>
-        CompleteWithPayloadAsync(context);
+    private static ValueTask OnResumeAsync(ActivityExecutionContext context)
+    {
+        if (Guid.TryParse(context.GetProperty<string>("taskId"), out var taskId))
+        {
+            // Persist the receipt with the Elsa state so a crash after resume is recoverable.
+            context.WorkflowExecutionContext.Properties[$"task-response:{taskId}"] = true;
+        }
+        return CompleteWithPayloadAsync(context);
+    }
 
     private static async ValueTask CompleteWithPayloadAsync(ActivityExecutionContext context)
     {

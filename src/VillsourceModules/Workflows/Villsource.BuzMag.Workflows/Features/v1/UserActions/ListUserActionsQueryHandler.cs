@@ -14,7 +14,7 @@ namespace Villsource.BuzMag.Workflows.Features.v1.UserActions;
 /// <summary>
 /// Lists active Elsa bookmarks waiting for a <see cref="UserActionEvent"/>.
 /// </summary>
-public sealed class ListUserActionsQueryHandler(IBookmarkStore bookmarkStore)
+public sealed class ListUserActionsQueryHandler(IBookmarkStore bookmarkStore, ITaskActions tasks)
     : IQueryHandler<ListUserActionsQuery, IReadOnlyList<PendingUserActionDto>>
 {
     private static readonly string UserActionTypeName = ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>();
@@ -35,9 +35,14 @@ public sealed class ListUserActionsQueryHandler(IBookmarkStore bookmarkStore)
             .FindManyAsync(filter, cancellationToken)
             .ConfigureAwait(false);
 
+        var visible = await tasks.VisibleAsync(query.InstanceId, cancellationToken).ConfigureAwait(false);
         return bookmarks
+            .Where(b => b.Metadata?.TryGetValue("taskId", out var key) != true ||
+                (Guid.TryParse(key, out var id) && visible.Contains(id)))
             .OrderBy(b => b.CreatedAt)
+            .ThenBy(b => b.Id, StringComparer.Ordinal)
             .Select(MapToDto)
+            .DistinctBy(dto => dto.EventName, StringComparer.Ordinal)
             .ToList();
     }
 

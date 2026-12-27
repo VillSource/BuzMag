@@ -10,6 +10,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+      <ProjectReference Include="..\..\..\BuildingBlocks\Persistence\Persistence.csproj" />
       <ProjectReference Include="..\..\..\BuildingBlocks\Web\Web.csproj" />
       <ProjectReference Include="..\..\Elsa\Villsource.BuzMag.Elsa.Contracts\Villsource.BuzMag.Elsa.Contracts.csproj" />
       <ProjectReference Include="..\Villsource.BuzMag.Workflows.Contracts\Villsource.BuzMag.Workflows.Contracts.csproj" />

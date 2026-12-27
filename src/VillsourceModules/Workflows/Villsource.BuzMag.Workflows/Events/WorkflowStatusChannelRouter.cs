@@ -1,17 +1,20 @@
 using FSH.Framework.Eventing.Abstractions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Villsource.BuzMag.Workflows.Contracts.Events;
+using Villsource.BuzMag.Workflows.Data;
 
 namespace Villsource.BuzMag.Workflows.Events;
 
 /// <summary>
-/// Routes <see cref="WorkflowStatusUpdatedIntegrationEvent"/> messages to keyed
+/// Updates the tracked document and routes <see cref="WorkflowStatusUpdatedIntegrationEvent"/> messages to keyed
 /// <see cref="IWorkflowStatusUpdatedConsumer"/> registrations matching channel
 /// <c>UpdateWfStatus:{sourceName}:{objectType}</c>.
 /// </summary>
 public sealed partial class WorkflowStatusChannelRouter(
     IServiceProvider serviceProvider,
+    WorkflowsDbContext db,
     ILogger<WorkflowStatusChannelRouter> logger)
     : IIntegrationEventHandler<WorkflowStatusUpdatedIntegrationEvent>
 {
@@ -20,6 +23,21 @@ public sealed partial class WorkflowStatusChannelRouter(
         ArgumentNullException.ThrowIfNull(@event);
 
         string channel = @event.Channel;
+        // Record the status even when the source module has no registered consumer.
+        var documents = await db.Tasks.Where(t => t.InstanceId == @event.WorkflowInstanceId &&
+            t.CorrelationId == @event.CorrelationId && t.CancelledAtUtc == null)
+            .ToListAsync(ct).ConfigureAwait(false);
+        bool changed = false;
+        foreach (var document in documents)
+        {
+            if (WorkflowStatusChannels.Build(document.SourceName, document.ObjectType) != channel ||
+                document.Status == @event.Status) continue;
+
+            document.RecordStatus(@event.Status);
+            changed = true;
+        }
+        if (changed) await db.SaveChangesAsync(ct).ConfigureAwait(false);
+
         var consumers = serviceProvider
             .GetKeyedServices<IWorkflowStatusUpdatedConsumer>(channel)
             .ToList();

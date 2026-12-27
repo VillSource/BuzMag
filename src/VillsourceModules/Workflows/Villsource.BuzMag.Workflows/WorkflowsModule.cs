@@ -2,6 +2,7 @@ using Asp.Versioning;
 using Elsa.Workflows.Management.Extensions;
 using FluentValidation;
 using FSH.Framework.Eventing.Abstractions;
+using FSH.Framework.Persistence;
 using FSH.Framework.Shared.Constants;
 using FSH.Framework.Web.Modules;
 using Microsoft.AspNetCore.Builder;
@@ -14,7 +15,9 @@ using Villsource.BuzMag.Workflows.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Authorization;
 using Villsource.BuzMag.Workflows.Contracts.Events;
 using Villsource.BuzMag.Workflows.Contracts.Services;
+using Villsource.BuzMag.Workflows.Data;
 using Villsource.BuzMag.Workflows.Events;
+using Villsource.BuzMag.Workflows.Features.v1.Tasks;
 using Villsource.BuzMag.Workflows.Features.v1.UserActions;
 using Villsource.BuzMag.Workflows.Modifiers;
 using Villsource.BuzMag.Workflows.Services;
@@ -32,6 +35,13 @@ public sealed class WorkflowsModule : IModule
 
         PermissionConstants.Register(WorkflowsPermissions.All);
 
+        builder.Services.Configure<Microsoft.AspNetCore.OpenApi.OpenApiOptions>("v1",
+            options => options.AddSchemaTransformer<WorkflowTaskSchemaTransformer>());
+        builder.Services.AddHeroDbContext<WorkflowsDbContext>();
+        builder.Services.AddScoped<IDbInitializer, WorkflowsDbInitializer>();
+        builder.Services.AddScoped<ITaskActions, TaskActions>();
+        builder.Services.AddHostedService<WorkflowTaskWorker>();
+        builder.Services.AddScoped<WorkflowTaskSync>();
         builder.Services.AddValidatorsFromAssembly(typeof(WorkflowsModule).Assembly);
         builder.Services.AddScoped<IWorkflowExecutionService, WorkflowExecutionService>();
         builder.Services.AddScoped<IIntegrationEventHandler<WorkflowStatusUpdatedIntegrationEvent>, WorkflowStatusChannelRouter>();
@@ -40,6 +50,12 @@ public sealed class WorkflowsModule : IModule
         builder.Services.AddScoped<global::Elsa.Workflows.IPropertyUIHandler, WorkflowStatusOptionsProvider>();
         builder.Services.AddScoped<global::Elsa.Workflows.IPropertyUIHandler, JsonMetadataCodeEditorOptionsProvider>();
         builder.Services.AddActivitiesFrom<WorkflowsModule>();
+    }
+
+    public void ConfigureMiddleware(IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        app.UseMiddleware<UserActionAuditMiddleware>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
@@ -57,5 +73,6 @@ public sealed class WorkflowsModule : IModule
             .RequireAuthorization();
 
         group.MapUserActionEndpoints();
+        group.MapTaskEndpoints();
     }
 }

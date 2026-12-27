@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using FSH.Framework.Shared.Identity.Authorization;
 using Mediator;
 using Microsoft.AspNetCore.Builder;
@@ -21,7 +23,7 @@ public static class UserActionEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         group.MapGet("/{instanceId}", async (
-                [FromRoute] string instanceId,
+                [FromRoute, Description("Workflow instance ID returned by a task list."), StringLength(256, MinimumLength = 1)] string instanceId,
                 ISender mediator,
                 CancellationToken cancellationToken) =>
             {
@@ -35,8 +37,8 @@ public static class UserActionEndpoints
             })
             .RequirePermission(WorkflowsPermissions.UserActions.View)
             .WithName("ListWorkflowUserActions")
-            .WithSummary("List pending user action bookmarks")
-            .WithDescription("Returns active Elsa bookmarks waiting for a UserActionEvent or CustomUserActionEvent matching the specified workflow instanceId.")
+            .WithSummary("List actions available to me for a workflow instance")
+            .WithDescription("Returns each visible event name once. Use the action value when submitting a decision. An empty array means no visible actions are waiting.")
             .Produces<IReadOnlyList<PendingUserActionDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
@@ -59,8 +61,9 @@ public static class UserActionEndpoints
             })
             .RequirePermission(WorkflowsPermissions.UserActions.Execute)
             .WithName("TriggerWorkflowUserAction")
-            .WithSummary("Trigger a UserActionEvent on a running workflow instance")
-            .WithDescription("Sends the supplied payload to the target UserActionEvent matching InstanceId.")
+            .WithSummary("Submit a workflow action")
+            .Accepts<TriggerUserActionRequest>("application/json")
+            .WithDescription("Send instanceId and action, for example {\"instanceId\":\"wf-42\",\"action\":\"Approve\"}. The server matches assignments by instance, signed-in user and action. Check dispatched even on HTTP 200. No matching wait or an ambiguous assignment returns false.")
             .Produces<TriggerUserActionResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 

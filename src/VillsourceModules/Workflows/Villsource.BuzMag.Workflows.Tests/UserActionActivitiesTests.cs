@@ -3,7 +3,9 @@ using Elsa.Workflows;
 using Elsa.Workflows.Activities;
 using Elsa.Workflows.Helpers;
 using Elsa.Workflows.Management;
+using Elsa.Workflows.Management.Entities;
 using Elsa.Workflows.Management.Extensions;
+using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Models;
 using Elsa.Workflows.Runtime;
 using Elsa.Workflows.Runtime.Activities;
@@ -16,14 +18,27 @@ using Elsa.Workflows.Runtime.Stimuli;
 using Elsa.Workflows.UIHints;
 using Elsa.Workflows.UIHints.CodeEditor;
 using Elsa.Workflows.UIHints.Dropdown;
+using Finbuckle.MultiTenant;
+using Finbuckle.MultiTenant.Abstractions;
+using FSH.Framework.Core.Context;
+using FSH.Framework.Eventing.Abstractions;
+using FSH.Framework.Shared.Multitenancy;
+using FSH.Framework.Shared.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using Shouldly;
 using Villsource.BuzMag.Workflows.Activities;
 using Villsource.BuzMag.Workflows.Activities.OptionsProviders;
 using Villsource.BuzMag.Workflows.Constants;
+using Villsource.BuzMag.Workflows.Contracts.Events;
+using Villsource.BuzMag.Workflows.Contracts.v1.Tasks;
 using Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
+using Villsource.BuzMag.Workflows.Data;
+using Villsource.BuzMag.Workflows.Features.v1.Tasks;
 using Villsource.BuzMag.Workflows.Features.v1.UserActions;
 using Villsource.BuzMag.Workflows.Modifiers;
 using Xunit;
@@ -32,10 +47,11 @@ namespace Villsource.BuzMag.Workflows.Tests;
 
 public sealed class UserActionActivitiesTests
 {
-    private static ServiceProvider BuildServiceProvider()
+    private static ServiceProvider BuildServiceProvider(WorkflowsDbContext? db = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        if (db is not null) services.AddSingleton(db);
         services.AddElsa(elsa =>
         {
             elsa.UseWorkflowManagement();
@@ -207,7 +223,8 @@ public sealed class UserActionActivitiesTests
             stimulusSender,
             bookmarkStore,
             stimulusHasher,
-            NullLogger<TriggerUserActionCommandHandler>.Instance);
+            NullLogger<TriggerUserActionCommandHandler>.Instance,
+            Substitute.For<ITaskActions>());
 
         var command = CreateCommand(
             instanceId: "inst-1",
@@ -259,7 +276,8 @@ public sealed class UserActionActivitiesTests
             stimulusSender,
             bookmarkStore,
             stimulusHasher,
-            NullLogger<TriggerUserActionCommandHandler>.Instance);
+            NullLogger<TriggerUserActionCommandHandler>.Instance,
+            Substitute.For<ITaskActions>());
 
         var command = CreateCommand(
             instanceId: "inst-2",
@@ -303,7 +321,8 @@ public sealed class UserActionActivitiesTests
             stimulusSender,
             bookmarkStore,
             stimulusHasher,
-            NullLogger<TriggerUserActionCommandHandler>.Instance);
+            NullLogger<TriggerUserActionCommandHandler>.Instance,
+            Substitute.For<ITaskActions>());
 
         var command = CreateCommand(
             instanceId: "inst-missing",
@@ -336,6 +355,12 @@ public sealed class UserActionActivitiesTests
             [
                 new StoredBookmark
                 {
+                    Id = "bm-duplicate",
+                    Metadata = new Dictionary<string, string> { ["eventName"] = "user-action:approve" },
+                    CreatedAt = newer
+                },
+                new StoredBookmark
+                {
                     Id = "bm-custom",
                     WorkflowInstanceId = "inst-1",
                     CorrelationId = "corr-1",
@@ -357,7 +382,7 @@ public sealed class UserActionActivitiesTests
                 }
             ]);
 
-        var handler = new ListUserActionsQueryHandler(bookmarkStore);
+        var handler = new ListUserActionsQueryHandler(bookmarkStore, Substitute.For<ITaskActions>());
         var query = new ListUserActionsQuery(InstanceId: "inst-1");
 
         var results = await handler.Handle(query, CancellationToken.None);
@@ -521,6 +546,108 @@ public sealed class UserActionActivitiesTests
 
         request.ShouldNotBeNull();
         request.Action.ShouldBe(expectedAction);
+    }
+
+    [Fact]
+    public async Task Parallel_approvals_resume_only_the_selected_task()
+    {
+        await using var sp = BuildServiceProvider();
+        await PopulateRegistryAsync(sp);
+        await using var scope = sp.CreateAsyncScope();
+        var finance = Guid.NewGuid().ToString();
+        var hr = Guid.NewGuid().ToString();
+        var fork = new Fork
+        {
+            JoinMode = ForkJoinMode.WaitAll,
+            Branches =
+            [
+                new UserActionEvent { Id = "finance", TaskId = new(finance), Action = new("Approve") },
+                new UserActionEvent { Id = "hr", TaskId = new(hr), Action = new("Approve") }
+            ]
+        };
+        var graph = await scope.ServiceProvider.GetRequiredService<IWorkflowGraphBuilder>()
+            .BuildAsync(Workflow.FromActivity(fork));
+        var runner = scope.ServiceProvider.GetRequiredService<IWorkflowRunner>();
+        var first = await runner.RunAsync(graph);
+        var waits = first.WorkflowState.Bookmarks;
+        waits.Count.ShouldBe(2);
+        var target = waits.Single(b => b.Metadata!["taskId"] == finance);
+        var resumed = await runner.RunAsync(graph, first.WorkflowState,
+            new global::Elsa.Workflows.Options.RunWorkflowOptions
+            {
+                BookmarkId = target.Id,
+                Input = new Dictionary<string, object> { [Event.EventInputWorkflowInputKey] = new { Action = "Approve" } }
+            });
+        resumed.WorkflowState.Incidents.Select(i => i.Message).ShouldBeEmpty();
+        resumed.WorkflowState.Bookmarks.Single().Metadata!["taskId"].ShouldBe(hr);
+        resumed.WorkflowState.Properties.ShouldContainKey($"task-response:{finance}");
+    }
+
+    [Fact]
+    public async Task Notify_creates_a_snapshot_and_only_alerts_after_the_bound_wait_is_ready()
+    {
+        var tenant = new TenantAccessor("one");
+        var options = new DbContextOptionsBuilder<WorkflowsDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new WorkflowsDbContext(tenant, options, Options.Create(new DatabaseOptions()), Substitute.For<IHostEnvironment>());
+        await using var sp = BuildServiceProvider(db);
+        await PopulateRegistryAsync(sp);
+        await using var scope = sp.CreateAsyncScope();
+        var owner = Guid.NewGuid();
+        var assignee = Guid.NewGuid();
+        var activity = new NotifyForAction
+        {
+            Id = "assign", OwnerUserId = new(owner.ToString()), InitiatorUserId = new(owner.ToString()),
+            AssigneeUserId = new(assignee.ToString()), Title = new("Leave"), DocumentId = new("42"),
+            SourceName = new("HR"), ObjectType = new("Leave"), DocumentSnapshot = new("""{"days":2}""")
+        };
+        var runner = scope.ServiceProvider.GetRequiredService<IWorkflowRunner>();
+        var workflow = new Workflow { Identity = new WorkflowIdentity("review", 1, "review-v1"), Root = activity };
+        var result = await runner.RunAsync(workflow, new global::Elsa.Workflows.Options.RunWorkflowOptions());
+        result.WorkflowState.Incidents.Select(x => x.Message).ShouldBeEmpty();
+        var task = await db.Assignments.SingleAsync();
+        task.DocumentSnapshot.ShouldBe("""{"days":2}""");
+        (await db.UserActionLogs.CountAsync(l => l.Kind == "Created")).ShouldBe(1);
+        var user = Substitute.For<ICurrentUser>();
+        var lists = new ListTasksQueryHandler(db, user);
+        user.GetUserId().Returns(owner);
+        (await lists.Handle(new ListTasksQuery(false), default)).TotalCount.ShouldBe(1);
+        user.GetUserId().Returns(assignee);
+        (await lists.Handle(new ListTasksQuery(true), default)).TotalCount.ShouldBe(0);
+
+        var wait = new UserActionEvent { Id = "approve", TaskId = new(task.Id.ToString()), Action = new("Approve") };
+        var waiting = await runner.RunAsync(wait, new global::Elsa.Workflows.Options.RunWorkflowOptions());
+        var instance = new WorkflowInstance { Id = task.InstanceId, WorkflowState = waiting.WorkflowState, Status = WorkflowStatus.Running };
+        var instances = Substitute.For<IWorkflowInstanceStore>();
+        instances.FindManyAsync(Arg.Any<WorkflowInstanceFilter>(), Arg.Any<CancellationToken>()).Returns([instance]);
+        var bus = Substitute.For<IEventBus>();
+        var sync = new WorkflowTaskSync(db, instances, tenant, bus, NullLogger<WorkflowTaskSync>.Instance);
+        await sync.RunAsync();
+        await sync.RunAsync();
+        var ready = await db.Assignments.AsNoTracking().SingleAsync();
+        await bus.Received(1).PublishAsync(Arg.Is<UserActionWorkflowWaited>(e =>
+            e.Id == task.Id && e.WorkflowInstanceId == task.InstanceId && e.AssigneeUserId == assignee &&
+            e.TenantId == "one" && e.OccurredOnUtc == ready.ReadyAtUtc),
+            Arg.Any<CancellationToken>());
+        (await lists.Handle(new ListTasksQuery(true), default)).TotalCount.ShouldBe(1);
+        instance.Status = WorkflowStatus.Finished;
+        await sync.RunAsync();
+        (await lists.Handle(new ListTasksQuery(true), default)).TotalCount.ShouldBe(0);
+        user.GetUserId().Returns(owner);
+        (await lists.Handle(new ListTasksQuery(false), default)).Items.Single().Status.ShouldBe("Pending");
+        (await db.UserActionLogs.AnyAsync(l => l.Kind == "Cancelled")).ShouldBeFalse();
+        (await db.UserActionLogs.CountAsync(l => l.Kind == "WaitEnded")).ShouldBe(1);
+        tenant = new TenantAccessor("two");
+        await using var other = new WorkflowsDbContext(tenant, options, Options.Create(new DatabaseOptions()), Substitute.For<IHostEnvironment>());
+        (await other.Tasks.CountAsync()).ShouldBe(0);
+        (await other.UserActionLogs.CountAsync()).ShouldBe(0);
+    }
+
+    private sealed class TenantAccessor(string id) : IMultiTenantContextAccessor<AppTenantInfo>
+    {
+        public IMultiTenantContext<AppTenantInfo> MultiTenantContext { get; } =
+            new MultiTenantContext<AppTenantInfo>(new AppTenantInfo(id, id));
+
+        IMultiTenantContext IMultiTenantContextAccessor.MultiTenantContext => MultiTenantContext;
     }
 
     private static TriggerUserActionCommand CreateCommand(

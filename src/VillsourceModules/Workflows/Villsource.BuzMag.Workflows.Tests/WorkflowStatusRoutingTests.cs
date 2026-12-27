@@ -12,6 +12,7 @@ using Elsa.Workflows.UIHints.Dropdown;
 using FSH.Framework.Eventing;
 using FSH.Framework.Eventing.Abstractions;
 using FSH.Framework.Eventing.InMemory;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -21,6 +22,7 @@ using Villsource.BuzMag.Workflows.Activities.OptionsProviders;
 using Villsource.BuzMag.Workflows.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Events;
+using Villsource.BuzMag.Workflows.Data;
 using Villsource.BuzMag.Workflows.Events;
 using Xunit;
 
@@ -354,6 +356,7 @@ public sealed class WorkflowStatusRoutingTests
 
         var services = new ServiceCollection();
         services.AddLogging();
+        WorkflowTaskTests.AddTaskDatabase(services);
         services.AddSingleton(recorder);
         services.AddSingleton<IEventTenantScope, NullEventTenantScope>();
         services.AddSingleton<IEventBus, InMemoryEventBus>();
@@ -385,13 +388,15 @@ public sealed class WorkflowStatusRoutingTests
     }
 
     [Fact]
-    public async Task WorkflowStatusChannelRouter_Should_Not_Throw_When_No_Consumers_Registered()
+    public async Task Router_updates_only_the_matching_document_even_without_consumers()
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        WorkflowTaskTests.AddTaskDatabase(services);
         await using var sp = services.BuildServiceProvider();
-
-        var router = new WorkflowStatusChannelRouter(sp, NullLogger<WorkflowStatusChannelRouter>.Instance);
+        await using var scope = sp.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkflowsDbContext>();
+        var router = new WorkflowStatusChannelRouter(scope.ServiceProvider, db, NullLogger<WorkflowStatusChannelRouter>.Instance);
         var statusEvent = new WorkflowStatusUpdatedIntegrationEvent(
             Id: Guid.CreateVersion7(),
             OccurredOnUtc: DateTime.UtcNow,
@@ -404,7 +409,21 @@ public sealed class WorkflowStatusRoutingTests
             WorkflowInstanceId: "inst-1",
             Status: "Approved");
 
-        await Should.NotThrowAsync(() => router.HandleAsync(statusEvent));
+        static WorkflowDocumentTask Document(string instance, string correlation, string type) => new()
+        {
+            InstanceId = instance, DefinitionId = "wf-1", CorrelationId = correlation,
+            SourceName = "Unregistered-Source", ObjectType = type, OwnerUserId = Guid.NewGuid(),
+            InitiatorUserId = Guid.NewGuid(), DocumentId = "doc", Title = "Document"
+        };
+        var target = Document("inst-1", "LV-999", "Unregistered-Type");
+        db.Tasks.AddRange(target, Document("inst-2", "LV-999", "unregistered-type"),
+            Document("inst-1", "LV-998", "unregistered-type"), Document("inst-1", "LV-999", "other"));
+        await db.SaveChangesAsync();
+        await router.HandleAsync(statusEvent);
+        await router.HandleAsync(statusEvent);
+        var updated = await db.Tasks.AsNoTracking().SingleAsync(t => t.Status != null);
+        updated.Id.ShouldBe(target.Id);
+        updated.Status.ShouldBe("Approved");
     }
 
     private static ServiceProvider BuildElsaServiceProvider(
@@ -419,6 +438,7 @@ public sealed class WorkflowStatusRoutingTests
             elsa.UseWorkflowRuntime();
         });
 
+        WorkflowTaskTests.AddTaskDatabase(services);
         services.AddScoped<IPropertyUIHandler, WorkflowStatusOptionsProvider>();
         services.AddActivitiesFrom<WorkflowsModule>();
 

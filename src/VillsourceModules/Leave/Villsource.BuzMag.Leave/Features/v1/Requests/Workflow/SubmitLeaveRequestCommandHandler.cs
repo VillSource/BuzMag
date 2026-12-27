@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.Json;
 using FluentValidation;
+using FSH.Framework.Core.Domain;
 using FSH.Framework.Core.Exceptions;
+using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Villsource.BuzMag.Workflows.Contracts.Services;
@@ -218,6 +220,8 @@ public sealed class SubmitLeaveRequestCommandHandler(
 
         string inputPayloadJson = JsonSerializer.Serialize(payload, PayloadSerializerOptions);
         var inputMap = BuildWorkflowInputMap(payload);
+        if (Guid.TryParse(((IAuditableEntity)request).CreatedBy, out Guid owner))
+            inputMap[WorkflowTaskContextKeys.OwnerUserId] = owner;
 
         var execution = LeaveWorkflowExecution.Create(
             request.Id,
@@ -558,6 +562,9 @@ public sealed class SubmitLeaveRequestCommandHandler(
     private static Dictionary<string, object?> BuildWorkflowInputMap(LeaveWorkflowInputPayload payload) =>
         new(StringComparer.Ordinal)
         {
+            [WorkflowTaskContextKeys.DocumentId] = payload.LeaveRequestRefId,
+            [WorkflowTaskContextKeys.DocumentNumber] = payload.RequestNo,
+            [WorkflowTaskContextKeys.Title] = payload.RequestNo,
             ["payload"] = payload,
             ["leaveRequestRefId"] = payload.LeaveRequestRefId,
             ["requestNo"] = payload.RequestNo,
