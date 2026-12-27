@@ -9,10 +9,11 @@ using Elsa.Workflows.State;
 using FSH.Framework.Core.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Villsource.BuzMag.Workflows.Data;
+using StartWorkflowRequest = Villsource.BuzMag.Workflows.Contracts.Services.StartWorkflowRequest;
 using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Services;
-using StartWorkflowRequest = Villsource.BuzMag.Workflows.Contracts.Services.StartWorkflowRequest;
+using Villsource.BuzMag.Workflows.Data;
+using Villsource.BuzMag.Workflows.Domain.Tasks;
 
 namespace Villsource.BuzMag.Workflows.Services;
 
@@ -96,9 +97,37 @@ public sealed partial class WorkflowExecutionService(
             return StartWorkflowResult.Failure("Document owner and initiator must be valid identity user IDs.");
 
         const string duplicate = "This document has already been submitted with this correlation ID.";
-        if (await db.Documents(owner, initiator, correlationId, sourceName, objectType)
-            .AnyAsync(cancellationToken).ConfigureAwait(false))
-            return StartWorkflowResult.Failure(duplicate);
+        var existing = await db.Documents(owner, initiator, correlationId, sourceName, objectType)
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (existing is not null)
+        {
+            if (existing.DefinitionId != workflowId || existing.DocumentId != (ContextText(WorkflowTaskContextKeys.DocumentId) ?? correlationId))
+                return StartWorkflowResult.Failure(duplicate);
+            if (existing.ExecutionStatus is "Cancelled" or "Failed")
+                return StartWorkflowResult.Failure("This execution has ended. Submit a new correlation ID.");
+            if (existing.ExecutionStatus != "Starting")
+                return StartWorkflowResult.Success(existing.InstanceId, existing.DefinitionId, existing.WorkflowVersion, correlationId);
+
+            var reserved = await workflowRuntime.CreateClientAsync(existing.InstanceId, cancellationToken).ConfigureAwait(false);
+            var committed = await reserved.ExportStateAsync(cancellationToken).ConfigureAwait(false);
+            if (committed is not null)
+                return StartWorkflowResult.Success(existing.InstanceId, existing.DefinitionId, existing.WorkflowVersion, correlationId);
+
+            // Never take over a live start. A recorded exception and an absent Elsa state
+            // permit one caller to retry using the same reserved instance ID.
+            if (!existing.StartFailed || existing.WorkflowVersion != definition.Version)
+                return StartWorkflowResult.Failure("Workflow start is awaiting reconciliation.");
+            existing.StartFailed = false;
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                db.Entry(existing).State = EntityState.Detached;
+                return StartWorkflowResult.Failure(duplicate);
+            }
+        }
 
         var input = new Dictionary<string, object>(StringComparer.Ordinal)
         {
@@ -124,12 +153,12 @@ public sealed partial class WorkflowExecutionService(
             Input = input
         };
 
-        IWorkflowClient client = await workflowRuntime
-            .CreateClientAsync(cancellationToken)
-            .ConfigureAwait(false);
+        IWorkflowClient client = existing is null
+            ? await workflowRuntime.CreateClientAsync(cancellationToken).ConfigureAwait(false)
+            : await workflowRuntime.CreateClientAsync(existing.InstanceId, cancellationToken).ConfigureAwait(false);
 
         // Elsa can run Notify For Action synchronously in another scope.
-        var document = new WorkflowDocumentTask
+        var document = existing ?? new WorkflowDocumentTask
         {
             InstanceId = client.WorkflowInstanceId, DefinitionId = definition.DefinitionId, WorkflowVersion = definition.Version,
             OwnerUserId = owner, InitiatorUserId = initiator, CorrelationId = correlationId,
@@ -138,7 +167,7 @@ public sealed partial class WorkflowExecutionService(
             DocumentNumber = ContextText(WorkflowTaskContextKeys.DocumentNumber),
             Title = ContextText(WorkflowTaskContextKeys.Title) ?? correlationId
         };
-        if (!await db.TryInsertDocumentAsync(document, cancellationToken).ConfigureAwait(false))
+        if (existing is null && !await db.TryInsertDocumentAsync(document, cancellationToken).ConfigureAwait(false))
             return StartWorkflowResult.Failure(duplicate);
         db.Entry(document).State = EntityState.Detached;
 
@@ -151,10 +180,17 @@ public sealed partial class WorkflowExecutionService(
         {
             // A failed dispatch is not evidence of a forced cancellation.
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var reservation = await db.Tasks.SingleAsync(d => d.Id == document.Id, cleanup.Token).ConfigureAwait(false);
+            if (reservation.ExecutionStatus == "Starting") reservation.StartFailed = true;
             db.UserActionLogs.Add(document.Log("StartFailed"));
             await db.SaveChangesAsync(cleanup.Token).ConfigureAwait(false);
             throw;
         }
+
+        var started = await db.Tasks.SingleAsync(d => d.Id == document.Id, cancellationToken).ConfigureAwait(false);
+        started.Observe("Running");
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        db.Entry(started).State = EntityState.Detached;
 
         LogWorkflowStarted(
             logger,
@@ -191,11 +227,21 @@ public sealed partial class WorkflowExecutionService(
                 .ConfigureAwait(false);
 
             var before = await client.ExportStateAsync(cancellationToken).ConfigureAwait(false);
-            if (before is null || before.Status == WorkflowStatus.Finished) return false;
+            if (before is null)
+            {
+                return false;
+            }
 
-            await client.CancelAsync(cancellationToken).ConfigureAwait(false);
-            var after = await client.ExportStateAsync(cancellationToken).ConfigureAwait(false);
-            if (after is not { Status: WorkflowStatus.Finished, SubStatus: WorkflowSubStatus.Cancelled }) return false;
+            var after = before;
+            if (before.Status != WorkflowStatus.Finished)
+            {
+                await client.CancelAsync(cancellationToken).ConfigureAwait(false);
+                after = await client.ExportStateAsync(cancellationToken).ConfigureAwait(false);
+            }
+            if (after is not { Status: WorkflowStatus.Finished, SubStatus: WorkflowSubStatus.Cancelled })
+            {
+                return false;
+            }
             state = after;
         }
         catch (InvalidOperationException)

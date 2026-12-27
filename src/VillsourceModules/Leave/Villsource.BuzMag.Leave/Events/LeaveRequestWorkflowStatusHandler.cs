@@ -91,6 +91,21 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
         WorkflowStatusUpdatedIntegrationEvent integrationEvent,
         CancellationToken ct)
     {
+        // An earlier attempt may still deliver a cancellation after resubmission.
+        // Validate the correlation before falling back to a document lookup.
+        var execution = await dbContext.LeaveWorkflowExecutions.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.CorrelationId == integrationEvent.CorrelationId, ct).ConfigureAwait(false);
+        if (execution is not null)
+        {
+            if (execution.WorkflowInstanceId is not null && execution.WorkflowInstanceId != integrationEvent.WorkflowInstanceId)
+                return null;
+            return await dbContext.LeaveRequests.AsNoTracking()
+                .Where(r => r.Id == execution.LeaveRequestId &&
+                    (r.CurrentWorkflowInstanceId == null || r.CurrentWorkflowInstanceId == integrationEvent.WorkflowInstanceId) &&
+                    !dbContext.LeaveWorkflowExecutions.Any(e => e.LeaveRequestId == r.Id && e.AttemptNumber > execution.AttemptNumber))
+                .Select(r => r.ReferenceId).SingleOrDefaultAsync(ct).ConfigureAwait(false);
+        }
+
         if (!string.IsNullOrWhiteSpace(integrationEvent.WorkflowInstanceId))
         {
             string? byInstance = await dbContext.LeaveRequests
@@ -110,26 +125,10 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
         {
             string correlationId = integrationEvent.CorrelationId.Trim();
 
-            string? byExecution = await dbContext.LeaveWorkflowExecutions
-                .AsNoTracking()
-                .Where(x => x.CorrelationId == correlationId)
-                .OrderByDescending(x => x.AttemptNumber)
-                .Join(
-                    dbContext.LeaveRequests.AsNoTracking(),
-                    exec => exec.LeaveRequestId,
-                    req => req.Id,
-                    (_, req) => req.ReferenceId)
-                .FirstOrDefaultAsync(ct)
-                .ConfigureAwait(false);
-
-            if (!string.IsNullOrWhiteSpace(byExecution))
-            {
-                return byExecution;
-            }
-
             string? byRefOrNo = await dbContext.LeaveRequests
                 .AsNoTracking()
-                .Where(x => x.ReferenceId == correlationId || x.RequestNo == correlationId)
+                .Where(x => (x.ReferenceId == correlationId || x.RequestNo == correlationId) &&
+                    (x.CurrentWorkflowInstanceId == null || x.CurrentWorkflowInstanceId == integrationEvent.WorkflowInstanceId))
                 .Select(x => x.ReferenceId)
                 .FirstOrDefaultAsync(ct)
                 .ConfigureAwait(false);

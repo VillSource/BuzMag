@@ -38,9 +38,12 @@ using Villsource.BuzMag.Workflows.Contracts.Events;
 using Villsource.BuzMag.Workflows.Contracts.v1.Tasks;
 using Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
 using Villsource.BuzMag.Workflows.Data;
-using Villsource.BuzMag.Workflows.Features.v1.Tasks;
+using Villsource.BuzMag.Workflows.Features.v1.Tasks.Queries;
 using Villsource.BuzMag.Workflows.Features.v1.UserActions;
+using Villsource.BuzMag.Workflows.Features.v1.UserActions.Commands;
+using Villsource.BuzMag.Workflows.Features.v1.UserActions.Queries;
 using Villsource.BuzMag.Workflows.Modifiers;
+using Villsource.BuzMag.Workflows.Services;
 using Xunit;
 
 namespace Villsource.BuzMag.Workflows.Tests;
@@ -201,207 +204,33 @@ public sealed class UserActionActivitiesTests
         bookmark.Metadata["eventName"].ShouldBe("user-action:custom:bypass");
     }
 
-    [Fact]
-    public async Task TriggerUserActionCommandHandler_Should_Send_Stimulus_For_BuiltIn_Action()
+    [Theory]
+    [InlineData("Approve", "user-action:approve")]
+    [InlineData("bypass", "user-action:custom:bypass")]
+    public async Task Dispatch_requires_an_exact_eligible_bookmark(string action, string eventName)
     {
-        var stimulusSender = Substitute.For<IStimulusSender>();
-        stimulusSender
-            .SendAsync(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<StimulusMetadata>(), Arg.Any<CancellationToken>())
-            .Returns(new SendStimulusResult([new RunWorkflowInstanceResponse()]));
-
-        var stimulusHasher = Substitute.For<IStimulusHasher>();
-        stimulusHasher
-            .Hash(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<string?>())
-            .Returns("hash-approve");
-
-        var bookmarkStore = Substitute.For<IBookmarkStore>();
-        bookmarkStore
-            .FindAsync(Arg.Any<BookmarkFilter>(), Arg.Any<CancellationToken>())
-            .Returns(new StoredBookmark { Id = "bm-1", WorkflowInstanceId = "inst-1", Hash = "hash-approve" });
-
-        var handler = new TriggerUserActionCommandHandler(
-            stimulusSender,
-            bookmarkStore,
-            stimulusHasher,
-            NullLogger<TriggerUserActionCommandHandler>.Instance,
-            Substitute.For<ITaskActions>());
-
-        var command = CreateCommand(
-            instanceId: "inst-1",
-            action: "Approve",
-            payload: new { Comment = "LGTM" });
-
-        var response = await handler.Handle(command, CancellationToken.None);
-
-        response.EventName.ShouldBe("user-action:approve");
-        response.Action.ShouldBe("Approve");
-        response.Dispatched.ShouldBeTrue();
-
-        await bookmarkStore.Received(1).FindAsync(
-            Arg.Is<BookmarkFilter>(f =>
-                f.WorkflowInstanceId == "inst-1" &&
-                f.Name == ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>() &&
-                f.Hash == "hash-approve"),
-            Arg.Any<CancellationToken>());
-
-        await stimulusSender.Received(1).SendAsync(
-            ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>(),
-            Arg.Is<EventStimulus>(s => s.EventName == "user-action:approve"),
-            Arg.Is<StimulusMetadata>(m =>
-                m.WorkflowInstanceId == "inst-1" &&
-                m.Input != null &&
-                m.Input.ContainsKey(Event.EventInputWorkflowInputKey)),
-            Arg.Any<CancellationToken>());
+        var tasks = Substitute.For<ITaskActions>();
+        var handler = new TriggerUserActionCommandHandler(tasks);
+        var command = CreateCommand("instance", action);
+        var target = new TaskActionTarget(null, "bookmark", new PendingUserActionDto(eventName, action, null));
+        tasks.VisibleAsync("instance", default).Returns(Array.Empty<TaskActionTarget>(), [target]);
+        tasks.ResumeAsync(command, target, Arg.Any<Guid>(), Arg.Any<string>(),
+            Arg.Any<Dictionary<string, object>>(), default).Returns(true);
+        (await handler.Handle(command, default)).Dispatched.ShouldBeFalse();
+        (await handler.Handle(command, default)).Dispatched.ShouldBeTrue();
+        (await handler.Handle(command with { AssignmentRefId = "wrong" }, default)).Dispatched.ShouldBeFalse();
     }
 
     [Fact]
-    public async Task TriggerUserActionCommandHandler_Should_Send_Custom_Stimulus_To_UserActionEvent()
+    public void Mapper_preserves_metadata_and_custom_event_names()
     {
-        var stimulusSender = Substitute.For<IStimulusSender>();
-        stimulusSender
-            .SendAsync(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<StimulusMetadata>(), Arg.Any<CancellationToken>())
-            .Returns(new SendStimulusResult([new RunWorkflowInstanceResponse()]));
-
-        var stimulusHasher = Substitute.For<IStimulusHasher>();
-        stimulusHasher
-            .Hash(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<string?>())
-            .Returns("hash-bypass");
-
-        var bookmarkStore = Substitute.For<IBookmarkStore>();
-        bookmarkStore
-            .FindAsync(Arg.Any<BookmarkFilter>(), Arg.Any<CancellationToken>())
-            .Returns(new StoredBookmark { Id = "bm-2", WorkflowInstanceId = "inst-2", Hash = "hash-bypass" });
-
-        var handler = new TriggerUserActionCommandHandler(
-            stimulusSender,
-            bookmarkStore,
-            stimulusHasher,
-            NullLogger<TriggerUserActionCommandHandler>.Instance,
-            Substitute.For<ITaskActions>());
-
-        var command = CreateCommand(
-            instanceId: "inst-2",
-            action: "bypass");
-
-        var response = await handler.Handle(command, CancellationToken.None);
-
-        response.EventName.ShouldBe("user-action:custom:bypass");
-        response.Action.ShouldBe("custom:bypass");
-        response.Dispatched.ShouldBeTrue();
-
-        await bookmarkStore.Received(1).FindAsync(
-            Arg.Is<BookmarkFilter>(f =>
-                f.WorkflowInstanceId == "inst-2" &&
-                f.Name == ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>() &&
-                f.Hash == "hash-bypass"),
-            Arg.Any<CancellationToken>());
-
-        await stimulusSender.Received(1).SendAsync(
-            ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>(),
-            Arg.Is<EventStimulus>(s => s.EventName == "user-action:custom:bypass"),
-            Arg.Is<StimulusMetadata>(m => m.WorkflowInstanceId == "inst-2"),
-            Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task TriggerUserActionCommandHandler_Should_Not_Dispatch_When_Bookmark_Not_Found()
-    {
-        var stimulusSender = Substitute.For<IStimulusSender>();
-        var stimulusHasher = Substitute.For<IStimulusHasher>();
-        stimulusHasher
-            .Hash(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<string?>())
-            .Returns("hash-approve");
-
-        var bookmarkStore = Substitute.For<IBookmarkStore>();
-        bookmarkStore
-            .FindAsync(Arg.Any<BookmarkFilter>(), Arg.Any<CancellationToken>())
-            .Returns((StoredBookmark?)null);
-
-        var handler = new TriggerUserActionCommandHandler(
-            stimulusSender,
-            bookmarkStore,
-            stimulusHasher,
-            NullLogger<TriggerUserActionCommandHandler>.Instance,
-            Substitute.For<ITaskActions>());
-
-        var command = CreateCommand(
-            instanceId: "inst-missing",
-            action: "Approve");
-
-        var response = await handler.Handle(command, CancellationToken.None);
-
-        response.EventName.ShouldBe("user-action:approve");
-        response.Action.ShouldBe("Approve");
-        response.Dispatched.ShouldBeFalse();
-
-        await stimulusSender.DidNotReceive().SendAsync(
-            Arg.Any<string>(),
-            Arg.Any<object>(),
-            Arg.Any<StimulusMetadata>(),
-            Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task ListUserActionsQueryHandler_Should_Filter_And_Map_User_Action_Bookmarks()
-    {
-        string userActionType = ActivityTypeNameHelper.GenerateTypeName<UserActionEvent>();
-        var older = DateTimeOffset.UtcNow.AddMinutes(-10);
-        var newer = DateTimeOffset.UtcNow.AddMinutes(-2);
-
-        var bookmarkStore = Substitute.For<IBookmarkStore>();
-        bookmarkStore
-            .FindManyAsync(Arg.Any<BookmarkFilter>(), Arg.Any<CancellationToken>())
-            .Returns(
-            [
-                new StoredBookmark
-                {
-                    Id = "bm-duplicate",
-                    Metadata = new Dictionary<string, string> { ["eventName"] = "user-action:approve" },
-                    CreatedAt = newer
-                },
-                new StoredBookmark
-                {
-                    Id = "bm-custom",
-                    WorkflowInstanceId = "inst-1",
-                    CorrelationId = "corr-1",
-                    ActivityInstanceId = "act-2",
-                    Name = userActionType,
-                    Payload = new EventStimulus("user-action:custom:bypass"),
-                    Metadata = new Dictionary<string, string> { ["metadata"] = "{\"color\":\"orange\"}" },
-                    CreatedAt = newer
-                },
-                new StoredBookmark
-                {
-                    Id = "bm-builtin",
-                    WorkflowInstanceId = "inst-1",
-                    CorrelationId = "corr-1",
-                    ActivityInstanceId = "act-1",
-                    Name = userActionType,
-                    Metadata = new Dictionary<string, string> { ["eventName"] = "user-action:approve" },
-                    CreatedAt = older
-                }
-            ]);
-
-        var handler = new ListUserActionsQueryHandler(bookmarkStore, Substitute.For<ITaskActions>());
-        var query = new ListUserActionsQuery(InstanceId: "inst-1");
-
-        var results = await handler.Handle(query, CancellationToken.None);
-
-        await bookmarkStore.Received(1).FindManyAsync(
-            Arg.Is<BookmarkFilter>(f =>
-                f.WorkflowInstanceId == "inst-1" &&
-                f.Name == userActionType),
-            Arg.Any<CancellationToken>());
-
-        results.Count.ShouldBe(2);
-        results[0].EventName.ShouldBe("user-action:approve");
-        results[0].Action.ShouldBe("approve");
-        results[0].Metadata.ShouldBeNull();
-
-        results[1].EventName.ShouldBe("user-action:custom:bypass");
-        results[1].Action.ShouldBe("custom:bypass");
-        results[1].Metadata.ShouldNotBeNull();
-        results[1].Metadata!["color"]!.ToString().ShouldBe("orange");
+        var dto = UserActionMapper.MapToDto(new StoredBookmark
+        {
+            Payload = new EventStimulus("user-action:custom:bypass"),
+            Metadata = new Dictionary<string, string> { ["metadata"] = "{\"color\":\"orange\"}" }
+        });
+        dto.Action.ShouldBe("custom:bypass");
+        dto.Metadata!["color"]!.ToString().ShouldBe("orange");
     }
 
     [Fact]
@@ -425,7 +254,10 @@ public sealed class UserActionActivitiesTests
         validator.Validate(CreateCommand(instanceId: "inst-1", action: "user-action:custom:")).IsValid.ShouldBeFalse();
         validator.Validate(CreateCommand(instanceId: "inst-1", action: "custom:")).IsValid.ShouldBeFalse();
 
-        validator.Validate(CreateCommand(instanceId: "inst-1", action: "Approve")).IsValid.ShouldBeTrue();
+        var approve = CreateCommand(instanceId: "inst-1", action: "Approve");
+        validator.Validate(approve).IsValid.ShouldBeTrue();
+        validator.Validate(approve with { AssignmentRefId = Guid.NewGuid().ToString() }).IsValid.ShouldBeFalse();
+        validator.Validate(approve with { AssignmentRefId = "A7b2CE8mZ90" }).IsValid.ShouldBeTrue();
         validator.Validate(CreateCommand(instanceId: "inst-1", action: "Withdraw")).IsValid.ShouldBeTrue();
         validator.Validate(CreateCommand(instanceId: "inst-1", action: "bypass")).IsValid.ShouldBeTrue();
     }
@@ -633,7 +465,7 @@ public sealed class UserActionActivitiesTests
         await sync.RunAsync();
         (await lists.Handle(new ListTasksQuery(true), default)).TotalCount.ShouldBe(0);
         user.GetUserId().Returns(owner);
-        (await lists.Handle(new ListTasksQuery(false), default)).Items.Single().Status.ShouldBe("Pending");
+        (await lists.Handle(new ListTasksQuery(false), default)).Items.Single().AssignmentStatus.ShouldBe("Superseded");
         (await db.UserActionLogs.AnyAsync(l => l.Kind == "Cancelled")).ShouldBeFalse();
         (await db.UserActionLogs.CountAsync(l => l.Kind == "WaitEnded")).ShouldBe(1);
         tenant = new TenantAccessor("two");

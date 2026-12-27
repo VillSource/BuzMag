@@ -11,7 +11,6 @@ using FSH.Framework.Core.Context;
 using FSH.Framework.Eventing;
 using FSH.Framework.Eventing.Abstractions;
 using FSH.Framework.Eventing.InMemory;
-using Villsource.BuzMag.Workflows.Events;
 using FSH.Framework.Shared.Multitenancy;
 using FSH.Framework.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -25,8 +24,11 @@ using Villsource.BuzMag.Workflows.Contracts.Services;
 using Villsource.BuzMag.Workflows.Contracts.v1.Tasks;
 using Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
 using Villsource.BuzMag.Workflows.Data;
-using Villsource.BuzMag.Workflows.Features.v1.Tasks;
-using Villsource.BuzMag.Workflows.Features.v1.UserActions;
+using Villsource.BuzMag.Workflows.Domain.Tasks;
+using Villsource.BuzMag.Workflows.Events;
+using Villsource.BuzMag.Workflows.Features.v1.Tasks.Queries;
+using Villsource.BuzMag.Workflows.Features.v1.UserActions.Commands;
+using Villsource.BuzMag.Workflows.Features.v1.UserActions.Queries;
 using Villsource.BuzMag.Workflows.Services;
 using Xunit;
 
@@ -34,6 +36,30 @@ namespace Villsource.BuzMag.Workflows.Tests;
 
 public sealed class WorkflowTaskTests
 {
+    [Fact]
+    public async Task Task_mappings_preserve_document_uniqueness_and_assignment_concurrency()
+    {
+        await using var provider = BuildProvider(Substitute.For<ICurrentUser>());
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkflowsDbContext>();
+
+        var document = db.Model.FindEntityType(typeof(WorkflowDocumentTask))!;
+        document.GetSchema().ShouldBe("workflows");
+        document.GetTableName().ShouldBe("Tasks");
+        document.FindProperty(nameof(WorkflowDocumentTask.CancelledAtUtc))!.IsConcurrencyToken.ShouldBeTrue();
+        var key = document.GetIndexes().Single(index => index.GetDatabaseName() == "UX_Tasks_Document");
+        key.IsUnique.ShouldBeTrue();
+        key.Properties.Select(property => property.Name).ShouldBe(
+            new[] { "TenantId", "OwnerUserId", "InitiatorUserId", "CorrelationId", "SourceName", "ObjectType" });
+
+        var assignment = db.Model.FindEntityType(typeof(WorkflowTask))!;
+        assignment.GetTableName().ShouldBe("TaskAssignments");
+        assignment.FindProperty(nameof(WorkflowTask.Revision))!.IsConcurrencyToken.ShouldBeTrue();
+        assignment.GetForeignKeys().Single(fk => fk.PrincipalEntityType == document)
+            .DeleteBehavior.ShouldBe(DeleteBehavior.Restrict);
+        db.Model.FindEntityType(typeof(UserActionLog))!.GetTableName().ShouldBe("UserActionLogs");
+    }
+
     [Theory]
     [InlineData("Approved")]
     [InlineData("Rejected")]
@@ -72,19 +98,20 @@ public sealed class WorkflowTaskTests
         await sync.RunAsync();
         var lists = sp.GetRequiredService<ListTasksQueryHandler>();
         var inbox = (await lists.Handle(new ListTasksQuery(true), default)).Items.Single();
-        inbox.WorkflowStatus.ShouldBe("Submitted");
-        inbox.Status.ShouldBe("Pending");
+        inbox.BusinessStatus.ShouldBe("Submitted");
+        inbox.AssignmentStatus.ShouldBe("Pending");
 
         var trigger = sp.GetRequiredService<TriggerUserActionCommandHandler>();
-        (await trigger.Handle(new TriggerUserActionCommand(instance, "Approve", null, null), default))
+        (await trigger.Handle(new TriggerUserActionCommand(instance, "Approve", null, null, inbox.AssignmentRefId), default))
             .Dispatched.ShouldBeTrue();
         await sync.RunAsync();
         var db = sp.GetRequiredService<WorkflowsDbContext>();
         var document = await db.Tasks.AsNoTracking().SingleAsync();
         document.Status.ShouldBe(outcome);
+        document.BusinessRevision.ShouldBe(2);
         var result = (await lists.Handle(new ListTasksQuery(false, "Completed"), default)).Items.Single();
-        result.WorkflowStatus.ShouldBe(outcome);
-        result.TaskId.ShouldBe(inbox.TaskId);
+        result.BusinessStatus.ShouldBe(outcome);
+        result.TaskRefId.ShouldBe(inbox.TaskRefId);
     }
 
     [Theory]
@@ -115,10 +142,10 @@ public sealed class WorkflowTaskTests
         (await service.CancelWorkflowAsync(started.WorkflowInstanceId!)).ShouldBe(forceCancel);
         var lists = sp.GetRequiredService<ListTasksQueryHandler>();
         var row = (await lists.Handle(new ListTasksQuery(false), default)).Items.Single();
-        row.Status.ShouldBe(forceCancel ? "Cancelled" : "Pending");
-        row.WorkflowStatus.ShouldBe(forceCancel ? "Cancelled" : null);
-        row.AssignmentId.ShouldBeNull();
-        row.ClosedAtUtc.HasValue.ShouldBe(forceCancel);
+        row.ExecutionStatus.ShouldBe(forceCancel ? "Cancelled" : "Completed");
+        row.BusinessStatus.ShouldBeNull();
+        row.AssignmentRefId.ShouldBeNull();
+        row.ClosedAtUtc.ShouldNotBeNull();
     }
 
     [Theory]
@@ -162,19 +189,20 @@ public sealed class WorkflowTaskTests
         else
         {
             user.GetUserId().Returns(reviewer);
+            var review = (await sp.GetRequiredService<ListTasksQueryHandler>().Handle(new ListTasksQuery(true), default)).Items.Single();
             var trigger = sp.GetRequiredService<TriggerUserActionCommandHandler>();
-            (await trigger.Handle(new TriggerUserActionCommand(instance, "Approve", null, null), default))
+            (await trigger.Handle(new TriggerUserActionCommand(instance, "Approve", null, null, review.AssignmentRefId), default))
                 .Dispatched.ShouldBeTrue();
         }
         await sync.RunAsync();
         await sync.RunAsync();
-        (await service.CancelWorkflowAsync(instance)).ShouldBeFalse();
+        (await service.CancelWorkflowAsync(instance)).ShouldBe(forceCancel);
         var lists = sp.GetRequiredService<ListTasksQueryHandler>();
         user.GetUserId().Returns(other);
         (await lists.Handle(new ListTasksQuery(true), default)).TotalCount.ShouldBe(0);
         user.GetUserId().Returns(owner);
         var row = (await lists.Handle(new ListTasksQuery(false), default)).Items.Single();
-        row.Status.ShouldBe(forceCancel ? "Cancelled" : "Completed");
+        row.ExecutionStatus.ShouldBe(forceCancel ? "Cancelled" : "Completed");
         var db = sp.GetRequiredService<WorkflowsDbContext>();
         (await db.Tasks.AsNoTracking().SingleAsync()).CancelledAtUtc.HasValue.ShouldBe(forceCancel);
         (await db.Assignments.CountAsync(a => a.Status == "Cancelled")).ShouldBe(forceCancel ? 2 : 0);
@@ -257,18 +285,18 @@ public sealed class WorkflowTaskTests
         initial.AssigneeUserId.ShouldBe(reviewer);
         user.GetUserId().Returns(reviewer);
         var trigger = sp.GetRequiredService<TriggerUserActionCommandHandler>();
-        (await trigger.Handle(new TriggerUserActionCommand(initial.InstanceId, "Approve", null, null), default))
+        (await trigger.Handle(new TriggerUserActionCommand(initial.InstanceId, "Approve", null, null, initial.AssignmentRefId), default))
             .Dispatched.ShouldBeTrue();
         await sync.RunAsync();
         user.GetUserId().Returns(owner);
         var updated = (await lists.Handle(new ListTasksQuery(false), default)).Items.Single();
-        updated.TaskId.ShouldBe(initial.TaskId);
-        updated.AssignmentId.ShouldNotBe(initial.AssignmentId);
+        updated.TaskRefId.ShouldBe(initial.TaskRefId);
+        updated.AssignmentRefId.ShouldNotBe(initial.AssignmentRefId);
         updated.AssigneeUserId.ShouldBe(next);
         updated.DocumentNumber.ShouldBe("LV-1");
         var db = sp.GetRequiredService<WorkflowsDbContext>();
         (await db.Tasks.AsNoTracking().SingleAsync()).AssigneeUserId.ShouldBe(next);
-        (await db.Assignments.AsNoTracking().SingleAsync(a => a.Id == initial.AssignmentId)).Status.ShouldBe("Completed");
+        (await db.Assignments.AsNoTracking().SingleAsync(a => a.ReferenceId == initial.AssignmentRefId)).Status.ShouldBe("Completed");
     }
 
     [Theory]
@@ -324,23 +352,75 @@ public sealed class WorkflowTaskTests
         (await trigger.Handle(command, default)).Dispatched.ShouldBeFalse();
 
         user.GetUserId().Returns(first);
-        (await actions.Handle(new ListUserActionsQuery(instance), default)).Single().EventName.ShouldBe("user-action:approve");
-        (await trigger.Handle(command, default)).Dispatched.ShouldBe(!sameReviewer);
-        if (sameReviewer)
-        {
-            (await db.Assignments.CountAsync(t => t.Status == "Pending")).ShouldBe(2);
-            (await db.UserActionLogs.AnyAsync(l => l.Reason == "AmbiguousAssignment")).ShouldBeTrue();
-            return;
-        }
-
+        var available = await actions.Handle(new ListUserActionsQuery(instance), default);
+        available.Count.ShouldBe(sameReviewer ? 2 : 1);
+        available.Select(a => a.AssignmentRefId).Distinct().Count().ShouldBe(available.Count);
+        (await trigger.Handle(command, default)).Dispatched.ShouldBeFalse();
+        command = command with { AssignmentRefId = available[0].AssignmentRefId };
+        (await trigger.Handle(command, default)).Dispatched.ShouldBeTrue();
         (await trigger.Handle(command, default)).Dispatched.ShouldBeFalse();
         var completed = await db.Assignments.AsNoTracking().SingleAsync(t => t.Status == "Completed");
         completed.AssigneeUserId.ShouldBe(first);
         (await db.UserActionLogs.CountAsync(l => l.TaskId == completed.Id && l.Kind == "Succeeded")).ShouldBe(1);
+        user.GetUserId().Returns(owner);
+        var tracking = (await lists.Handle(new ListTasksQuery(false), default)).Items.Single();
+        tracking.ExecutionStatus.ShouldBe("Running");
+        tracking.OpenReviewCount.ShouldBe(1);
         user.GetUserId().Returns(second);
+        var remaining = (await actions.Handle(new ListUserActionsQuery(instance), default)).Single();
+        remaining.AssignmentRefId.ShouldNotBe(command.AssignmentRefId);
+        command = command with { AssignmentRefId = remaining.AssignmentRefId };
         (await lists.Handle(new ListTasksQuery(true), default)).TotalCount.ShouldBe(1);
         (await trigger.Handle(command, default)).Dispatched.ShouldBeTrue();
         (await db.UserActionLogs.CountAsync(l => l.Kind == "Completed")).ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData("Submit", null, true)]
+    [InlineData("Withdraw", null, true)]
+    [InlineData("Approve", null, false)]
+    [InlineData("custom:review", null, false)]
+    [InlineData("custom:review", "Owner", true)]
+    [InlineData("Approve", "Owner", true)]
+    [InlineData("Submit", "Reviewer", false)]
+    [InlineData("custom:review", "Permission:reviews.act", true)]
+    public async Task Document_actions_apply_the_same_rule_for_listing_and_execution(
+        string action, string? rule, bool eligible)
+    {
+        Guid owner = Guid.NewGuid();
+        var user = Substitute.For<ICurrentUser>();
+        user.GetUserId().Returns(owner);
+        await using var provider = BuildProvider(user);
+        await using var scope = provider.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        await sp.GetRequiredService<IActivityRegistryPopulator>().PopulateRegistryAsync();
+        string definitionId = Guid.NewGuid().ToString("N");
+        var publisher = sp.GetRequiredService<IWorkflowDefinitionPublisher>();
+        sp.GetRequiredService<FSH.Modules.Identity.Contracts.Services.IUserPermissionService>()
+            .HasPermissionAsync(owner.ToString(), "reviews.act", Arg.Any<CancellationToken>()).Returns(true);
+        var wait = new UserActionEvent { Id = "decision", Action = new(action) };
+        if (rule is not null) wait.ActorRule = new(rule);
+        var definition = await publisher.NewAsync(new Workflow
+        {
+            Identity = new WorkflowIdentity(definitionId, 1, Guid.NewGuid().ToString("N")),
+            Root = new Sequence { Activities = [wait] }
+        });
+        definition.DefinitionId = definitionId;
+        definition.Name = "Actor " + definitionId;
+        await publisher.PublishAsync(definition);
+        var service = sp.GetRequiredService<IWorkflowExecutionService>();
+        var start = await service.StartWorkflowAsync(new StartWorkflowRequest(definitionId, "doc", "Request", "Leave"));
+        string instance = start.WorkflowInstanceId!;
+        var list = sp.GetRequiredService<ListUserActionsQueryHandler>();
+        var trigger = sp.GetRequiredService<TriggerUserActionCommandHandler>();
+        var command = new TriggerUserActionCommand(instance, action, null, null);
+        user.GetUserId().Returns(Guid.NewGuid());
+        (await list.Handle(new(instance), default)).ShouldBeEmpty();
+        (await trigger.Handle(command, default)).Dispatched.ShouldBeFalse();
+        user.GetUserId().Returns(owner);
+        (await list.Handle(new(instance), default)).Count.ShouldBe(eligible ? 1 : 0);
+        (await trigger.Handle(command, default)).Dispatched.ShouldBe(eligible);
+        (await trigger.Handle(command, default)).Dispatched.ShouldBeFalse();
     }
 
     private static Sequence Branch(string name, Guid reviewer)
@@ -375,6 +455,7 @@ public sealed class WorkflowTaskTests
         });
         services.AddActivitiesFrom<WorkflowsModule>();
         services.AddSingleton(user);
+        services.AddSingleton(Substitute.For<FSH.Modules.Identity.Contracts.Services.IUserPermissionService>());
         if (bus is null)
         {
             services.AddSingleton<IEventTenantScope, NullEventTenantScope>();

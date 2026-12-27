@@ -19,7 +19,8 @@ public sealed record WorkflowStatusUpdatedIntegrationEvent(
     string WorkflowInstanceId,
     string Status,
     string? Reason = null,
-    IReadOnlyDictionary<string, object?>? Context = null) : IIntegrationEvent
+    IReadOnlyDictionary<string, object?>? Context = null,
+    long Revision = 0) : IIntegrationEvent
 {
     /// <summary>
     /// Normalized channel key derived from <see cref="SourceName"/> and <see cref="ObjectType"/>.

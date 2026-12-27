@@ -4,7 +4,7 @@ namespace Villsource.BuzMag.Workflows.Contracts.Events;
 
 /// <summary>
 /// The workflow has reached a user action wait. The assignment ID is the stable
-/// event ID so retries refer to the same inbox notification.
+/// internal event ID. Inbox entries use a separate stable key on redelivery.
 /// </summary>
 public sealed record UserActionWorkflowWaited(
     Guid Id,
@@ -17,4 +17,5 @@ public sealed record UserActionWorkflowWaited(
     string Title,
     string? Message,
     string? SourceUrl,
-    Guid TaskId) : IIntegrationEvent;
+    string TaskRefId,
+    string AssignmentRefId) : IIntegrationEvent;

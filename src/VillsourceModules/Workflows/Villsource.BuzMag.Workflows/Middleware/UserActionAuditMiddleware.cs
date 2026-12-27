@@ -4,8 +4,9 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
 using Villsource.BuzMag.Workflows.Data;
+using Villsource.BuzMag.Workflows.Domain.Tasks;
 
-namespace Villsource.BuzMag.Workflows.Features.v1.UserActions;
+namespace Villsource.BuzMag.Workflows.Middleware;
 
 /// <summary>Capture authenticated requests rejected before the command handler runs.</summary>
 public sealed class UserActionAuditMiddleware(RequestDelegate next)

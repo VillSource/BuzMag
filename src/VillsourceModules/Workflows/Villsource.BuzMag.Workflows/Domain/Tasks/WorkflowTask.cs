@@ -1,7 +1,10 @@
-namespace Villsource.BuzMag.Workflows.Data;
+using Villsource.Tool.UniqueKey;
+
+namespace Villsource.BuzMag.Workflows.Domain.Tasks;
 
 public sealed class WorkflowTask
 {
+    public string ReferenceId { get; private set; } = VillsourceId.Key;
     public Guid Id { get; init; } = Guid.CreateVersion7();
     public required string InstanceId { get; init; }
     public required Guid DocumentTaskId { get; set; }
@@ -28,6 +31,7 @@ public sealed class WorkflowTask
     public Guid? CompletedByUserId { get; private set; }
     public string? ActionTaken { get; private set; }
     public string? CancellationReason { get; private set; }
+    public Guid? ClaimedByUserId { get; private set; }
     public Guid? AttemptId { get; private set; }
     public DateTime? ClaimedAtUtc { get; private set; }
     public string? ClaimedAction { get; private set; }
@@ -45,11 +49,14 @@ public sealed class WorkflowTask
         Revision++;
     }
 
-    internal void Claim(Guid attempt, string action)
+    internal void Claim(Guid attempt, string action, Guid actor)
     {
         if (Status != "Pending" || AttemptId.HasValue || !ReadyAtUtc.HasValue)
+        {
             throw new InvalidOperationException("Task is unavailable.");
+        }
         AttemptId = attempt;
+        ClaimedByUserId = actor;
         ClaimedAtUtc = DateTime.UtcNow;
         ClaimedAction = action;
         Revision++;
@@ -58,6 +65,7 @@ public sealed class WorkflowTask
     internal void Release()
     {
         AttemptId = null;
+        ClaimedByUserId = null;
         ClaimedAtUtc = null;
         ClaimedAction = null;
         Revision++;
@@ -66,9 +74,11 @@ public sealed class WorkflowTask
     internal void Complete()
     {
         if (AttemptId is null || Status != "Pending")
+        {
             throw new InvalidOperationException("No pending claim.");
+        }
         ActionTaken = ClaimedAction;
-        CompletedByUserId = AssigneeUserId;
+        CompletedByUserId = ClaimedByUserId ?? AssigneeUserId;
         ClosedAtUtc = DateTime.UtcNow;
         Status = "Completed";
         Release();
@@ -77,6 +87,8 @@ public sealed class WorkflowTask
     // The workflow stopped waiting without a decision. Preserve its business status.
     internal void RetireWait()
     {
+        Status = "Superseded";
+        CancellationReason = "Workflow stopped waiting for this decision";
         ReadyAtUtc = null;
         ClosedAtUtc = DateTime.UtcNow;
         Revision++;
@@ -85,32 +97,12 @@ public sealed class WorkflowTask
     internal void Cancel(string reason)
     {
         if (Status != "Pending" || AttemptId.HasValue)
+        {
             throw new InvalidOperationException("Cannot cancel a closed or claimed task.");
+        }
         CancellationReason = reason;
         Status = "Cancelled";
         ClosedAtUtc = DateTime.UtcNow;
         Revision++;
     }
-}
-
-public sealed class UserActionLog
-{
-    public Guid Id { get; init; } = Guid.CreateVersion7();
-    public DateTime OccurredAtUtc { get; init; } = DateTime.UtcNow;
-    public Guid? AttemptId { get; init; }
-    public Guid? ActorId { get; init; }
-    public required string Kind { get; init; }
-    public string? InstanceId { get; init; }
-    public Guid? TaskId { get; init; }
-    public string? Action { get; init; }
-    public string? EventName { get; init; }
-    public string? Reason { get; init; }
-    public string? CorrelationId { get; init; }
-
-    internal static UserActionLog Lifecycle(WorkflowTask task, string kind, Guid? attempt = null) => new()
-    {
-        TaskId = task.Id, InstanceId = task.InstanceId, ActorId = task.CompletedByUserId,
-        Kind = kind, Action = task.ActionTaken, Reason = task.CancellationReason,
-        AttemptId = attempt, CorrelationId = task.CorrelationId
-    };
 }

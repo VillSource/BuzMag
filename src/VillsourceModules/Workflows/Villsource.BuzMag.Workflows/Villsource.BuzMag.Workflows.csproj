@@ -17,6 +17,8 @@
     </ItemGroup>
 
     <ItemGroup>
+      <ProjectReference Include="..\..\..\Modules\Identity\Modules.Identity.Contracts\Modules.Identity.Contracts.csproj" />
+      <ProjectReference Include="..\..\Core\Villsource.Tool.UniqueKey\Villsource.Tool.UniqueKey.csproj" />
       <PackageReference Include="Elsa" />
     </ItemGroup>
 

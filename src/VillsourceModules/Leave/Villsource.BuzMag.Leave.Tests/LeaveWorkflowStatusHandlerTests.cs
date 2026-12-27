@@ -145,6 +145,14 @@ public sealed class LeaveWorkflowStatusHandlerTests
             status: "Cancelled",
             reason: "Withdrawn by requester"));
 
+        await sender.DidNotReceiveWithAnyArgs().Send(default(CancelLeaveRequestCommand)!, default);
+
+        await handler.HandleAsync(CreateEvent(
+            workflowInstanceId: "inst-cancel-1",
+            correlationId: $"leave:{req.ReferenceId}:1",
+            status: "Cancelled",
+            reason: "Withdrawn by requester"));
+
         await sender.Received(1).Send(
             Arg.Is<CancelLeaveRequestCommand>(c =>
                 c.LeaveRequestRefId == req.ReferenceId &&

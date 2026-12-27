@@ -23,6 +23,7 @@ using Villsource.BuzMag.Workflows.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Events;
 using Villsource.BuzMag.Workflows.Data;
+using Villsource.BuzMag.Workflows.Domain.Tasks;
 using Villsource.BuzMag.Workflows.Events;
 using Xunit;
 
@@ -373,7 +374,7 @@ public sealed class WorkflowStatusRoutingTests
         var statusEvent = new WorkflowStatusUpdatedIntegrationEvent(
             Id: Guid.CreateVersion7(),
             OccurredOnUtc: DateTime.UtcNow,
-            TenantId: "tenant-1",
+            TenantId: "one",
             CorrelationId: "LV-2026120001",
             Source: "Workflows",
             SourceName: "people",
@@ -382,6 +383,7 @@ public sealed class WorkflowStatusRoutingTests
             WorkflowInstanceId: "inst-1",
             Status: "Cancelled");
 
+        await eventBus.PublishAsync(statusEvent);
         await eventBus.PublishAsync(statusEvent);
 
         recorder.Calls.ShouldBe(["LeaveConsumerOne:Cancelled", "LeaveConsumerTwo:Cancelled"]);
@@ -419,11 +421,19 @@ public sealed class WorkflowStatusRoutingTests
         db.Tasks.AddRange(target, Document("inst-2", "LV-999", "unregistered-type"),
             Document("inst-1", "LV-998", "unregistered-type"), Document("inst-1", "LV-999", "other"));
         await db.SaveChangesAsync();
-        await router.HandleAsync(statusEvent);
-        await router.HandleAsync(statusEvent);
+        await router.HandleAsync(statusEvent with { Revision = 2 });
+        await router.HandleAsync(statusEvent with { Revision = 2 });
+        await router.HandleAsync(statusEvent with { Id = Guid.NewGuid(), Status = "Submitted", Revision = 1 });
+        await router.HandleAsync(statusEvent with { Id = Guid.NewGuid(), Status = "Returned" });
         var updated = await db.Tasks.AsNoTracking().SingleAsync(t => t.Status != null);
         updated.Id.ShouldBe(target.Id);
         updated.Status.ShouldBe("Approved");
+        target.Cancel("Cancelled by owner");
+        await db.SaveChangesAsync();
+        await router.HandleAsync(statusEvent with { Id = Guid.NewGuid(), Revision = 3, Status = "Rejected" });
+        (await db.Tasks.AsNoTracking().SingleAsync(t => t.Id == target.Id)).Status.ShouldBe("Approved");
+        await Should.ThrowAsync<InvalidOperationException>(() =>
+            router.HandleAsync(statusEvent with { TenantId = "other" }));
     }
 
     private static ServiceProvider BuildElsaServiceProvider(

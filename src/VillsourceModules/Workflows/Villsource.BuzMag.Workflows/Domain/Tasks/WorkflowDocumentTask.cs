@@ -1,8 +1,11 @@
-namespace Villsource.BuzMag.Workflows.Data;
+using Villsource.Tool.UniqueKey;
+
+namespace Villsource.BuzMag.Workflows.Domain.Tasks;
 
 // One submission per business key. Assignments retain their own snapshots and Elsa receipts.
 public sealed class WorkflowDocumentTask
 {
+    public string ReferenceId { get; private set; } = VillsourceId.Key;
     public Guid Id { get; init; } = Guid.CreateVersion7();
     public required string InstanceId { get; set; }
     public required string DefinitionId { get; set; }
@@ -19,21 +22,42 @@ public sealed class WorkflowDocumentTask
     public string? Message { get; private set; }
     public string? SourceUrl { get; private set; }
     public string? DocumentSnapshot { get; private set; }
+    public bool StartFailed { get; internal set; }
+    public string ExecutionStatus { get; private set; } = "Starting";
+    public DateTime? FinishedAtUtc { get; private set; }
+    public long BusinessRevision { get; private set; }
     public string? Status { get; private set; }
     public DateTime CreatedAtUtc { get; init; } = DateTime.UtcNow;
     public DateTime? CancelledAtUtc { get; private set; }
     public string? CancellationReason { get; private set; }
 
-    internal void RecordStatus(string status)
+    internal void Observe(string status)
     {
-        if (CancelledAtUtc is null) Status = status;
+        if (FinishedAtUtc.HasValue) return;
+        ExecutionStatus = status;
+        if (status is "Completed" or "Failed" or "Cancelled") FinishedAtUtc = DateTime.UtcNow;
+    }
+
+    internal void RecordStatus(string status, long revision = 0)
+    {
+        if (CancelledAtUtc.HasValue || (BusinessRevision > 0 && revision <= BusinessRevision)) return;
+        Status = status;
+        BusinessRevision = revision;
     }
 
     internal void Assign(WorkflowTask step)
     {
         if (CancelledAtUtc.HasValue)
+        {
             throw new InvalidOperationException("Cannot assign a cancelled document.");
-        if (InstanceId != step.InstanceId) Status = null;
+        }
+        if (InstanceId != step.InstanceId)
+        {
+            Status = null;
+            BusinessRevision = 0;
+            FinishedAtUtc = null;
+        }
+        Observe("Running");
         InstanceId = step.InstanceId;
         DefinitionId = step.DefinitionId;
         WorkflowVersion = step.WorkflowVersion;
@@ -54,7 +78,8 @@ public sealed class WorkflowDocumentTask
 
     internal UserActionLog Cancel(string reason)
     {
-        Status = "Cancelled";
+        ExecutionStatus = "Cancelled";
+        FinishedAtUtc = DateTime.UtcNow;
         CancellationReason = reason;
         CancelledAtUtc = DateTime.UtcNow;
         return Log("Cancelled");

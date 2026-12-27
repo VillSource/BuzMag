@@ -87,6 +87,14 @@ public class UpdateObjectStatusActivity : CodeActivity
         DateTime occurredOnUtc = context.GetService<TimeProvider>()?.GetUtcNow().UtcDateTime ?? DateTime.UtcNow;
         IEventBus eventBus = context.GetRequiredService<IEventBus>();
 
+        // Elsa persists these properties across waits. Order by workflow execution, not delivery time.
+        const string revisionKey = "buzmag:business-revision";
+        var properties = context.WorkflowExecutionContext.Properties;
+        long revision = properties.TryGetValue(revisionKey, out var previous)
+            ? checked(long.Parse(previous.ToString()!, System.Globalization.CultureInfo.InvariantCulture) + 1)
+            : 1;
+        properties[revisionKey] = revision;
+
         var integrationEvent = new WorkflowStatusUpdatedIntegrationEvent(
             Id: Guid.CreateVersion7(),
             OccurredOnUtc: occurredOnUtc,
@@ -99,7 +107,8 @@ public class UpdateObjectStatusActivity : CodeActivity
             WorkflowInstanceId: context.WorkflowExecutionContext.Id,
             Status: status,
             Reason: string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(),
-            Context: eventContext);
+            Context: eventContext,
+            Revision: revision);
 
         await eventBus.PublishAsync(integrationEvent, context.CancellationToken).ConfigureAwait(false);
     }

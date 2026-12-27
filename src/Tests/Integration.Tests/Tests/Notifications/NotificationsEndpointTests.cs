@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Finbuckle.MultiTenant;
 using Finbuckle.MultiTenant.Abstractions;
+using FSH.Framework.Eventing.Abstractions;
 using FSH.Framework.Shared.Multitenancy;
 using FSH.Modules.Identity.Domain;
 using FSH.Modules.Notifications.Contracts.v1.DTOs;
@@ -8,6 +10,7 @@ using FSH.Modules.Notifications.Domain;
 using Integration.Tests.Infrastructure;
 using Integration.Tests.Infrastructure.Extensions;
 using Microsoft.AspNetCore.Identity;
+using Villsource.BuzMag.Workflows.Contracts.Events;
 
 namespace Integration.Tests.Tests.Notifications;
 
@@ -29,6 +32,34 @@ public sealed class NotificationsEndpointTests
     {
         _factory = factory;
         _auth = new AuthHelper(factory);
+    }
+
+    [Fact]
+    public async Task Concurrent_workflow_redelivery_creates_one_inbox_item_with_public_references()
+    {
+        var message = new UserActionWorkflowWaited(Guid.NewGuid(), DateTime.UtcNow, TestConstants.RootTenantId,
+            "doc", "Workflows", "instance", Guid.NewGuid(), "Review", null, null, "A7b2CE8mZ90", "B7b2CE8mZ91");
+        using var scope = _factory.Services.CreateScope();
+        var sp = scope.ServiceProvider;
+        var tenant = await sp.GetRequiredService<IMultiTenantStore<AppTenantInfo>>().GetAsync(TestConstants.RootTenantId);
+        sp.GetRequiredService<IMultiTenantContextSetter>().MultiTenantContext = new MultiTenantContext<AppTenantInfo>(tenant);
+
+        async Task DeliverAsync()
+        {
+            await using var delivery = sp.CreateAsyncScope();
+            var handler = delivery.ServiceProvider.GetRequiredService<IIntegrationEventHandler<UserActionWorkflowWaited>>();
+            await handler.HandleAsync(message);
+        }
+
+        await Task.WhenAll(DeliverAsync(), DeliverAsync());
+        var inbox = sp.GetRequiredService<NotificationsDbContext>();
+        var item = await inbox.Notifications.SingleAsync(n => n.UserId == message.AssigneeUserId.ToString());
+        item.Id.ShouldNotBe(message.Id);
+        using var json = JsonDocument.Parse(item.MetadataJson);
+        json.RootElement.GetProperty("taskRefId").GetString().ShouldBe(message.TaskRefId);
+        json.RootElement.GetProperty("assignmentRefId").GetString().ShouldBe(message.AssignmentRefId);
+        json.RootElement.TryGetProperty("assignmentId", out _).ShouldBeFalse();
+        json.RootElement.TryGetProperty("taskId", out _).ShouldBeFalse();
     }
 
     // ─── auth gating ─────────────────────────────────────────────────

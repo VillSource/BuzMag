@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Routing;
 using Villsource.BuzMag.Workflows.Contracts.Authorization;
 using Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
 
-namespace Villsource.BuzMag.Workflows.Features.v1.UserActions;
+namespace Villsource.BuzMag.Workflows.Features.v1.UserActions.Endpoints;
 
 public static class UserActionEndpoints
 {
@@ -38,7 +38,7 @@ public static class UserActionEndpoints
             .RequirePermission(WorkflowsPermissions.UserActions.View)
             .WithName("ListWorkflowUserActions")
             .WithSummary("List actions available to me for a workflow instance")
-            .WithDescription("Returns each visible event name once. Use the action value when submitting a decision. An empty array means no visible actions are waiting.")
+            .WithDescription("Returns actions per eligible assignment. Use the action value when submitting a decision. An empty array means no visible actions are waiting.")
             .Produces<IReadOnlyList<PendingUserActionDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
@@ -51,7 +51,8 @@ public static class UserActionEndpoints
                     InstanceId: request.InstanceId,
                     Action: request.Action,
                     Payload: request.Payload,
-                    Metadata: request.Metadata);
+                    Metadata: request.Metadata,
+                    AssignmentRefId: request.AssignmentRefId);
 
                 TriggerUserActionResponse result = await mediator
                     .Send(command, cancellationToken)
@@ -63,7 +64,7 @@ public static class UserActionEndpoints
             .WithName("TriggerWorkflowUserAction")
             .WithSummary("Submit a workflow action")
             .Accepts<TriggerUserActionRequest>("application/json")
-            .WithDescription("Send instanceId and action, for example {\"instanceId\":\"wf-42\",\"action\":\"Approve\"}. The server matches assignments by instance, signed-in user and action. Check dispatched even on HTTP 200. No matching wait or an ambiguous assignment returns false.")
+            .WithDescription("Include assignmentRefId from the selected review. Omit it only for document actions. Check dispatched even on HTTP 200. No matching wait or an ambiguous assignment returns false.")
             .Produces<TriggerUserActionResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Finbuckle.MultiTenant.Abstractions;
 using FSH.Framework.Eventing.Abstractions;
 using FSH.Framework.Shared.Multitenancy;
@@ -20,15 +22,31 @@ public sealed class UserActionWorkflowWaitedHandler(
         if (string.IsNullOrWhiteSpace(@event.TenantId) || tenant.MultiTenantContext.TenantInfo?.Id != @event.TenantId)
             throw new InvalidOperationException("Workflow assignment tenant mismatch.");
 
-        // The assignment ID doubles as the inbox primary key, including on redelivery.
-        if (await db.Notifications.AnyAsync(x => x.Id == @event.Id, ct).ConfigureAwait(false))
+        // Derive a stable, separate inbox key. Older deliveries used the assignment GUID.
+        byte[] digest = SHA256.HashData(Encoding.UTF8.GetBytes($"workflow.task:{@event.TenantId}:{@event.Id:D}"));
+        var inboxId = new Guid(digest.AsSpan(0, 16));
+        if (await db.Notifications.AnyAsync(x => x.Id == inboxId || x.Id == @event.Id, ct).ConfigureAwait(false))
             return;
 
         var item = Notification.Create(@event.AssigneeUserId.ToString(), "workflow.task", @event.Title,
-            @event.Message, @event.SourceUrl, @event.Source, new { taskId = @event.TaskId, assignmentId = @event.Id, workflowInstanceId = @event.WorkflowInstanceId });
-        db.Entry(item).Property(x => x.Id).CurrentValue = @event.Id;
+            @event.Message, @event.SourceUrl, @event.Source, new
+            {
+                taskRefId = @event.TaskRefId,
+                assignmentRefId = @event.AssignmentRefId,
+                workflowInstanceId = @event.WorkflowInstanceId
+            });
+        db.Entry(item).Property(x => x.Id).CurrentValue = inboxId;
         db.Notifications.Add(item);
-        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        }
+        catch (DbUpdateException)
+        {
+            db.Entry(item).State = EntityState.Detached;
+            if (await db.Notifications.AnyAsync(x => x.Id == inboxId, ct).ConfigureAwait(false)) return;
+            throw;
+        }
 
         await hub.Clients.Group($"user:{item.UserId}").SendAsync("NotificationCreated", new
         {

@@ -51,7 +51,7 @@ public sealed class WorkflowOpenApiTests
             Parameter(operation, "pageNumber").GetProperty("default").GetInt32().ShouldBe(1);
         }
         Parameter(mine, "status").GetProperty("enum").EnumerateArray().Select(s => s.GetString())
-            .ShouldBe(new[] { "Pending", "Completed", "Cancelled" });
+            .ShouldBe(new[] { "Starting", "Running", "Completed", "Cancelled", "Failed" });
         list.GetProperty("parameters").EnumerateArray().Single().GetProperty("name").GetString().ShouldBe("instanceId");
         trigger.GetProperty("requestBody").GetProperty("required").GetBoolean().ShouldBeTrue();
 
@@ -64,10 +64,13 @@ public sealed class WorkflowOpenApiTests
         page.GetProperty("required").EnumerateArray().Select(s => s.GetString()).ShouldContain("items");
         page.GetProperty("properties").GetProperty("totalCount").GetProperty("type").GetString().ShouldBe("integer");
         var fields = schemas.GetProperty("WorkflowTaskDto").GetProperty("properties");
-        foreach (string name in new[] { "assignmentId", "assigneeUserId", "activityExecutionId", "message", "workflowStatus" })
+        foreach (string name in new[] { "assignmentRefId", "assigneeUserId", "activityExecutionId", "message", "businessStatus", "assignmentStatus" })
             fields.GetProperty(name).GetProperty("type").EnumerateArray().Select(t => t.GetString()).ShouldContain("null");
-        fields.GetProperty("status")
-            .GetProperty("enum").GetArrayLength().ShouldBe(3);
+        fields.TryGetProperty("taskId", out _).ShouldBeFalse();
+        fields.TryGetProperty("assignmentId", out _).ShouldBeFalse();
+        fields.TryGetProperty("taskRefId", out _).ShouldBeTrue();
+        fields.GetProperty("executionStatus")
+            .GetProperty("enum").GetArrayLength().ShouldBe(5);
 
         JsonElement Operation(string path, string method, string id)
         {

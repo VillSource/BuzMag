@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using Villsource.BuzMag.Workflows.Contracts.v1.Tasks;
 
-namespace Villsource.BuzMag.Workflows.Features.v1.Tasks;
+namespace Villsource.BuzMag.Workflows.Features.v1.Tasks.Endpoints;
 
 /// <summary>Describe the JSON emitted by workflow lists without changing other modules' paging schemas.</summary>
 public sealed class WorkflowTaskSchemaTransformer : IOpenApiSchemaTransformer
@@ -13,7 +13,10 @@ public sealed class WorkflowTaskSchemaTransformer : IOpenApiSchemaTransformer
     {
         ArgumentNullException.ThrowIfNull(schema);
         ArgumentNullException.ThrowIfNull(context);
-        if (schema.Properties is not { } properties) return Task.CompletedTask;
+        if (schema.Properties is not { } properties)
+        {
+            return Task.CompletedTask;
+        }
 
         if (context.JsonTypeInfo.Type == typeof(PagedResponse<WorkflowTaskDto>))
         {
@@ -25,7 +28,7 @@ public sealed class WorkflowTaskSchemaTransformer : IOpenApiSchemaTransformer
         else if (context.JsonTypeInfo.Type == typeof(WorkflowTaskDto))
         {
             if (properties.TryGetValue("workflowVersion", out var value) && value is OpenApiSchema version) SpecifyInteger(version);
-            if (properties.TryGetValue("status", out var state) && state is OpenApiSchema status) SpecifyStatus(status);
+            if (properties.TryGetValue("executionStatus", out var state) && state is OpenApiSchema status) SpecifyStatus(status);
         }
         return Task.CompletedTask;
     }
@@ -33,7 +36,10 @@ public sealed class WorkflowTaskSchemaTransformer : IOpenApiSchemaTransformer
     internal static void SpecifyInteger(OpenApiSchema schema)
     {
         // The web JSON defaults also allow reading quoted numbers. Responses use JSON numbers.
-        if (schema.Format is not ("int32" or "int64")) return;
+        if (schema.Format is not ("int32" or "int64"))
+        {
+            return;
+        }
         schema.Type = JsonSchemaType.Integer;
         schema.Pattern = null;
     }

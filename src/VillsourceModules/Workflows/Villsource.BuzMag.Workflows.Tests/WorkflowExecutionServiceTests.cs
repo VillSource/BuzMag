@@ -4,26 +4,52 @@ using Elsa.Workflows.Management.Entities;
 using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Runtime;
 using Elsa.Workflows.Runtime.Messages;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.DependencyInjection;
 using FSH.Framework.Core.Context;
 using FSH.Framework.Eventing.Abstractions;
-using Villsource.BuzMag.Workflows.Data;
-using Villsource.BuzMag.Workflows.Contracts.v1.Tasks;
-using Villsource.BuzMag.Workflows.Features.v1.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Shouldly;
+using StartWorkflowRequest = Villsource.BuzMag.Workflows.Contracts.Services.StartWorkflowRequest;
 using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Services;
+using Villsource.BuzMag.Workflows.Contracts.v1.Tasks;
+using Villsource.BuzMag.Workflows.Data;
+using Villsource.BuzMag.Workflows.Features.v1.Tasks.Queries;
 using Villsource.BuzMag.Workflows.Services;
 using Xunit;
-using StartWorkflowRequest = Villsource.BuzMag.Workflows.Contracts.Services.StartWorkflowRequest;
 
 namespace Villsource.BuzMag.Workflows.Tests;
 
 public sealed class WorkflowExecutionServiceTests
 {
+    [Fact]
+    public async Task Failed_start_reuses_the_reserved_instance_after_confirming_absence()
+    {
+        var client = Substitute.For<IWorkflowClient>();
+        client.WorkflowInstanceId.Returns("reserved");
+        client.CreateAndRunInstanceAsync(Arg.Any<CreateAndRunWorkflowInstanceRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<RunWorkflowInstanceResponse>(new InvalidOperationException("Interrupted")),
+                Task.FromResult(new RunWorkflowInstanceResponse { WorkflowInstanceId = "reserved" }));
+        var runtime = Substitute.For<IWorkflowRuntime>();
+        runtime.CreateClientAsync(Arg.Any<CancellationToken>()).Returns(client);
+        runtime.CreateClientAsync("reserved", Arg.Any<CancellationToken>()).Returns(client);
+        var store = Substitute.For<IWorkflowDefinitionStore>();
+        store.FindAsync(Arg.Any<WorkflowDefinitionFilter>(), Arg.Any<CancellationToken>())
+            .Returns(new WorkflowDefinition { Id = "v1", DefinitionId = "flow", Version = 1, IsPublished = true });
+        var user = Substitute.For<ICurrentUser>();
+        user.GetUserId().Returns(Guid.NewGuid());
+        await using var provider = WorkflowTaskTests.BuildProvider(user);
+        var db = provider.GetRequiredService<WorkflowsDbContext>();
+        var service = new WorkflowExecutionService(runtime, store, NullLogger<WorkflowExecutionService>.Instance, db, user);
+        var request = new StartWorkflowRequest("flow", "doc", "Request", "Leave");
+        await Should.ThrowAsync<InvalidOperationException>(() => service.StartWorkflowAsync(request));
+        (await service.StartWorkflowAsync(request)).WorkflowInstanceId.ShouldBe("reserved");
+        (await db.Tasks.SingleAsync()).ExecutionStatus.ShouldBe("Running");
+        await runtime.Received(1).CreateClientAsync(Arg.Any<CancellationToken>());
+    }
+
     [Theory]
     [InlineData("", "LV-2026120001", "leave-request", "people", "WorkflowId")]
     [InlineData("wf-leave", "", "leave-request", "people", "CorrelationId")]
@@ -154,16 +180,17 @@ public sealed class WorkflowExecutionServiceTests
         foreach (Guid viewer in new[] { initiator, owner })
         {
             user.GetUserId().Returns(viewer);
-            var item = (await lists.Handle(new ListTasksQuery(false, "Pending"), default)).Items.Single();
-            item.TaskId.ShouldBe(document.Id);
-            item.AssignmentId.ShouldBeNull();
+            var item = (await lists.Handle(new ListTasksQuery(false, "Running"), default)).Items.Single();
+            item.TaskRefId.ShouldBe(document.ReferenceId);
+            item.AssignmentRefId.ShouldBeNull();
             item.AssigneeUserId.ShouldBeNull();
             (await lists.Handle(new ListTasksQuery(true), default)).TotalCount.ShouldBe(0);
         }
         user.GetUserId().Returns(initiator);
         var duplicate = await service.StartWorkflowAsync(new StartWorkflowRequest(
             "workflow-a", "LV-2026120001", "leave-request", "people", Context: context));
-        duplicate.Succeeded.ShouldBeFalse();
+        duplicate.Succeeded.ShouldBeTrue();
+        duplicate.WorkflowInstanceId.ShouldBe(result.WorkflowInstanceId);
         (await db.Tasks.CountAsync()).ShouldBe(1);
         result.WorkflowInstanceId.ShouldBe("inst-leave-1");
         result.WorkflowDefinitionId.ShouldBe("workflow-a");

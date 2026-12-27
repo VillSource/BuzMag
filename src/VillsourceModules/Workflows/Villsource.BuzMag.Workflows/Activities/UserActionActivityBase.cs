@@ -30,6 +30,9 @@ public abstract class UserActionActivityBase : Event
         Order = 3)]
     public Input<string?> ActionMetadata { get; set; } = default!;
 
+    [Input(DisplayName = "Actor rule", Description = "Leave blank for built-in defaults, or use Owner, Initiator, OwnerOrInitiator, Reviewer or Permission:<name>. Custom actions require a rule.")]
+    public Input<string?> ActorRule { get; set; } = default!;
+
     [Input(DisplayName = "Task ID", Description = "Bind the TaskId output from Notify For Action. Leave unset for ordinary events.")]
     public Input<string?> TaskId { get; set; } = default!;
 
@@ -131,6 +134,11 @@ public abstract class UserActionActivityBase : Event
         {
             ["eventName"] = eventName
         };
+
+        if (ActorRule.GetOrDefault(context)?.Trim() is { Length: > 0 } rule)
+        {
+            metadata["actorRule"] = rule;
+        }
 
         string? actionMetadata = ActionMetadata.GetOrDefault(context);
         if (!string.IsNullOrWhiteSpace(actionMetadata))

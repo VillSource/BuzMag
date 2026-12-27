@@ -1,8 +1,9 @@
 using FluentValidation;
 using Villsource.BuzMag.Workflows.Constants;
 using Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
+using Villsource.Tool.UniqueKey;
 
-namespace Villsource.BuzMag.Workflows.Features.v1.UserActions;
+namespace Villsource.BuzMag.Workflows.Features.v1.UserActions.Commands;
 
 public sealed class TriggerUserActionCommandValidator : AbstractValidator<TriggerUserActionCommand>
 {
@@ -12,6 +13,11 @@ public sealed class TriggerUserActionCommandValidator : AbstractValidator<Trigge
             .NotEmpty()
             .WithMessage("InstanceId is required.")
             .MaximumLength(256);
+
+        RuleFor(x => x.AssignmentRefId)
+            .IsVillsourceId()
+            .WithMessage("AssignmentRefId must be a valid workflow reference.")
+            .When(x => x.AssignmentRefId is not null);
 
         RuleFor(x => x.Action)
             .NotEmpty()

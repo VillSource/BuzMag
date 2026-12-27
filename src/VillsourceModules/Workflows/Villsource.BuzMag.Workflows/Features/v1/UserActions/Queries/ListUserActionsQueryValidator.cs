@@ -1,7 +1,7 @@
 using FluentValidation;
 using Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
 
-namespace Villsource.BuzMag.Workflows.Features.v1.UserActions;
+namespace Villsource.BuzMag.Workflows.Features.v1.UserActions.Queries;
 
 public sealed class ListUserActionsQueryValidator : AbstractValidator<ListUserActionsQuery>
 {

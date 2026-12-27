@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Villsource.BuzMag.Workflows.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Villsource.BuzMag.Workflows.Data;
+using Villsource.BuzMag.Workflows.Domain.Tasks;
 
 namespace Villsource.BuzMag.Workflows.Activities;
 

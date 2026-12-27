@@ -17,8 +17,9 @@ using Villsource.BuzMag.Workflows.Contracts.Events;
 using Villsource.BuzMag.Workflows.Contracts.Services;
 using Villsource.BuzMag.Workflows.Data;
 using Villsource.BuzMag.Workflows.Events;
-using Villsource.BuzMag.Workflows.Features.v1.Tasks;
-using Villsource.BuzMag.Workflows.Features.v1.UserActions;
+using Villsource.BuzMag.Workflows.Features.v1.Tasks.Endpoints;
+using Villsource.BuzMag.Workflows.Features.v1.UserActions.Endpoints;
+using Villsource.BuzMag.Workflows.Middleware;
 using Villsource.BuzMag.Workflows.Modifiers;
 using Villsource.BuzMag.Workflows.Services;
 
