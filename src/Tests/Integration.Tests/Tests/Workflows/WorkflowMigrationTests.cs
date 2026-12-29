@@ -90,9 +90,6 @@ public sealed class WorkflowMigrationTests
         submission.OpenReviewCount.ShouldBe(1);
         review.TaskRefId.ShouldBe(submission.TaskRefId);
         review.AssignmentRefId.ShouldBe(assignments.Single(a => a.Status == "Pending").ReferenceId);
-        (await db.Database.SqlQueryRaw<int>("""
-            SELECT count(*)::int AS "Value" FROM workflows."AssignmentEmailDeliveries"
-            """).SingleAsync(ct)).ShouldBe(0);
 
         // Two reviewers' submissions must not both win the same revision.
         await using var other = new WorkflowsDbContext(new TenantAccessor(), options,

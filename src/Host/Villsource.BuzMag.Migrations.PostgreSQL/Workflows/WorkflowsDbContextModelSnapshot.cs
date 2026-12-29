@@ -23,29 +23,6 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Villsource.BuzMag.Workflows.Domain.Tasks.AssignmentEmailDelivery", b =>
-                {
-                    b.Property<string>("TenantId")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<Guid>("AssignmentId")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Attempts")
-                        .IsConcurrencyToken()
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("SentAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("TenantId", "AssignmentId");
-
-                    b.ToTable("AssignmentEmailDeliveries", "workflows");
-
-                    b.HasAnnotation("Finbuckle:MultiTenant", true);
-                });
-
             modelBuilder.Entity("Villsource.BuzMag.Workflows.Domain.Tasks.StatusDelivery", b =>
                 {
                     b.Property<Guid>("Id")

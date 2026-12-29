@@ -11,8 +11,6 @@
 
     <ItemGroup>
       <ProjectReference Include="..\..\..\BuildingBlocks\Persistence\Persistence.csproj" />
-      <ProjectReference Include="..\..\..\BuildingBlocks\Jobs\Jobs.csproj" />
-      <ProjectReference Include="..\..\..\BuildingBlocks\Mailing\Mailing.csproj" />
       <ProjectReference Include="..\..\..\BuildingBlocks\Web\Web.csproj" />
       <ProjectReference Include="..\..\Elsa\Villsource.BuzMag.Elsa.Contracts\Villsource.BuzMag.Elsa.Contracts.csproj" />
       <ProjectReference Include="..\..\Organization\Villsource.BuzMag.Organization.Contracts\Villsource.BuzMag.Organization.Contracts.csproj" />

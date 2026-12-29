@@ -20,7 +20,6 @@ public sealed class WorkflowsDbContext(
 
     public DbSet<WorkflowTask> WorkflowTasks => Set<WorkflowTask>();
     public DbSet<WorkflowTaskAssignment> WorkflowTaskAssignments => Set<WorkflowTaskAssignment>();
-    internal DbSet<AssignmentEmailDelivery> AssignmentEmails => Set<AssignmentEmailDelivery>();
     public DbSet<StatusDelivery> StatusDeliveries => Set<StatusDelivery>();
     public DbSet<UserActionLog> UserActionLogs => Set<UserActionLog>();
 

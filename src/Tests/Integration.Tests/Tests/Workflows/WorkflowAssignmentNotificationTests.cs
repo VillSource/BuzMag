@@ -6,7 +6,6 @@ using Elsa.Workflows.Memory;
 using Elsa.Workflows.Models;
 using Finbuckle.MultiTenant;
 using Finbuckle.MultiTenant.Abstractions;
-using FSH.Framework.Mailing.Services;
 using FSH.Framework.Shared.Multitenancy;
 using FSH.Modules.Identity.Domain;
 using FSH.Modules.Notifications.Data;
@@ -16,7 +15,6 @@ using Villsource.BuzMag.Workflows.Activities;
 using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Services;
 using Villsource.BuzMag.Workflows.Data;
-using Villsource.BuzMag.Workflows.Jobs;
 using Villsource.BuzMag.Workflows.Services;
 
 namespace Integration.Tests.Tests.Workflows;
@@ -25,7 +23,7 @@ namespace Integration.Tests.Tests.Workflows;
 public sealed class WorkflowAssignmentNotificationTests(FshWebApplicationFactory factory)
 {
     [Fact]
-    public async Task Actionable_review_creates_one_inbox_item_and_one_email_even_on_job_replay()
+    public async Task Actionable_review_creates_one_inbox_item()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         CancellationToken ct = timeout.Token;
@@ -37,7 +35,6 @@ public sealed class WorkflowAssignmentNotificationTests(FshWebApplicationFactory
         await using var elsa = services.GetRequiredService<ITenantScopeFactory>().CreateScope(
             new Tenant { Id = tenant.Id, Name = tenant.Name ?? tenant.Id });
         var sp = elsa.ServiceProvider;
-        var mail = sp.GetRequiredService<IMailService>().ShouldBeOfType<NoOpMailService>();
         var actor = await sp.GetRequiredService<UserManager<FshUser>>().FindByEmailAsync(TestConstants.RootAdminEmail);
         actor.ShouldNotBeNull();
         string key = Guid.NewGuid().ToString("N");
@@ -57,7 +54,7 @@ public sealed class WorkflowAssignmentNotificationTests(FshWebApplicationFactory
             }
         });
         definition.DefinitionId = key;
-        definition.Name = "Email review " + key;
+        definition.Name = "Review " + key;
         await publisher.PublishAsync(definition);
         var execution = sp.GetRequiredService<IWorkflowExecutionService>();
         var result = await execution.StartWorkflowAsync(new StartWorkflowRequest(key, key, "Request", "Leave",
@@ -72,20 +69,6 @@ public sealed class WorkflowAssignmentNotificationTests(FshWebApplicationFactory
         review.NotifiedAtUtc.ShouldNotBeNull();
         var inbox = sp.GetRequiredService<NotificationsDbContext>();
         (await inbox.Notifications.CountAsync(n => n.Title == key && n.UserId == actor.Id, ct)).ShouldBe(1);
-
-        // The test mail service captures the message before the job commits its receipt.
-        while (!await db.Database.SqlQuery<int>($"""
-            SELECT 1 AS "Value" FROM workflows."AssignmentEmailDeliveries"
-            WHERE "TenantId" = {tenant.Id} AND "AssignmentId" = {review.Id} AND "SentAtUtc" IS NOT NULL
-            """).AnyAsync(ct))
-        {
-            await Task.Delay(200, ct);
-        }
-
-        var job = ActivatorUtilities.CreateInstance<AssignmentEmailJob>(services);
-        await job.SendAsync(tenant.Id, review.Id, Guid.Parse(actor.Id), ct);
-        var sent = mail.Sent.Single(m => m.Body?.Contains(review.ReferenceId, StringComparison.Ordinal) == true);
-        sent.To.Single().ShouldBe(actor.Email);
         await execution.CancelWorkflowAsync(result.WorkflowInstanceId!, ct);
     }
 }
