@@ -411,27 +411,27 @@ public sealed class WorkflowStatusRoutingTests
             WorkflowInstanceId: "inst-1",
             Status: "Approved");
 
-        static WorkflowDocumentTask Document(string instance, string correlation, string type) => new()
+        static WorkflowTask Document(string instance, string correlation, string type) => new()
         {
             InstanceId = instance, DefinitionId = "wf-1", CorrelationId = correlation,
             SourceName = "Unregistered-Source", ObjectType = type, OwnerUserId = Guid.NewGuid(),
             InitiatorUserId = Guid.NewGuid(), DocumentId = "doc", Title = "Document"
         };
         var target = Document("inst-1", "LV-999", "Unregistered-Type");
-        db.Tasks.AddRange(target, Document("inst-2", "LV-999", "unregistered-type"),
+        db.WorkflowTasks.AddRange(target, Document("inst-2", "LV-999", "unregistered-type"),
             Document("inst-1", "LV-998", "unregistered-type"), Document("inst-1", "LV-999", "other"));
         await db.SaveChangesAsync();
         await router.HandleAsync(statusEvent with { Revision = 2 });
         await router.HandleAsync(statusEvent with { Revision = 2 });
         await router.HandleAsync(statusEvent with { Id = Guid.NewGuid(), Status = "Submitted", Revision = 1 });
         await router.HandleAsync(statusEvent with { Id = Guid.NewGuid(), Status = "Returned" });
-        var updated = await db.Tasks.AsNoTracking().SingleAsync(t => t.Status != null);
+        var updated = await db.WorkflowTasks.AsNoTracking().SingleAsync(t => t.Status != null);
         updated.Id.ShouldBe(target.Id);
         updated.Status.ShouldBe("Approved");
         target.Cancel("Cancelled by owner");
         await db.SaveChangesAsync();
         await router.HandleAsync(statusEvent with { Id = Guid.NewGuid(), Revision = 3, Status = "Rejected" });
-        (await db.Tasks.AsNoTracking().SingleAsync(t => t.Id == target.Id)).Status.ShouldBe("Approved");
+        (await db.WorkflowTasks.AsNoTracking().SingleAsync(t => t.Id == target.Id)).Status.ShouldBe("Approved");
         await Should.ThrowAsync<InvalidOperationException>(() =>
             router.HandleAsync(statusEvent with { TenantId = "other" }));
     }

@@ -2,107 +2,78 @@ using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Workflows.Domain.Tasks;
 
+// One submission per business key. Assignments retain their own snapshots and Elsa receipts.
 public sealed class WorkflowTask
 {
     public string ReferenceId { get; private set; } = VillsourceId.Key;
     public Guid Id { get; init; } = Guid.CreateVersion7();
-    public required string InstanceId { get; init; }
-    public required Guid DocumentTaskId { get; set; }
-    public required string ActivityExecutionId { get; init; }
-    public required string DefinitionId { get; init; }
-    public int WorkflowVersion { get; init; }
+    public required string InstanceId { get; set; }
+    public required string DefinitionId { get; set; }
+    public int WorkflowVersion { get; set; }
     public required string CorrelationId { get; init; }
     public required string SourceName { get; init; }
     public required string ObjectType { get; init; }
-    public required string DocumentId { get; init; }
-    public string? DocumentNumber { get; init; }
-    public required string Title { get; init; }
-    public string? SourceUrl { get; init; }
-    public string? DocumentSnapshot { get; init; }
-    public string? Message { get; init; }
     public required Guid OwnerUserId { get; init; }
     public required Guid InitiatorUserId { get; init; }
-    public required Guid AssigneeUserId { get; init; }
+    public required string DocumentId { get; set; }
+    public string? DocumentNumber { get; set; }
+    public required string Title { get; set; }
+    public ICollection<WorkflowTaskAssignment> Assignments { get; } = new List<WorkflowTaskAssignment>();
+    public bool StartFailed { get; internal set; }
+    public string ExecutionStatus { get; private set; } = "Starting";
+    public DateTime? FinishedAtUtc { get; private set; }
+    public long BusinessRevision { get; private set; }
+    public string? Status { get; private set; }
     public DateTime CreatedAtUtc { get; init; } = DateTime.UtcNow;
-    public string Status { get; private set; } = "Pending";
-    public DateTime? ReadyAtUtc { get; private set; }
-    public DateTime? NotifiedAtUtc { get; private set; }
-    public DateTime? ClosedAtUtc { get; private set; }
-    public Guid? CompletedByUserId { get; private set; }
-    public string? ActionTaken { get; private set; }
+    public DateTime? CancelledAtUtc { get; private set; }
     public string? CancellationReason { get; private set; }
-    public Guid? ClaimedByUserId { get; private set; }
-    public Guid? AttemptId { get; private set; }
-    public DateTime? ClaimedAtUtc { get; private set; }
-    public string? ClaimedAction { get; private set; }
-    public int Revision { get; private set; }
 
-    internal void Ready()
+    internal void Observe(string status)
     {
-        ReadyAtUtc = DateTime.UtcNow;
-        Revision++;
+        if (FinishedAtUtc.HasValue) return;
+        ExecutionStatus = status;
+        if (status is "Completed" or "Failed" or "Cancelled") FinishedAtUtc = DateTime.UtcNow;
     }
 
-    internal void Notified()
+    internal void RecordStatus(string status, long revision = 0)
     {
-        NotifiedAtUtc = DateTime.UtcNow;
-        Revision++;
+        if (CancelledAtUtc.HasValue || (BusinessRevision > 0 && revision <= BusinessRevision)) return;
+        Status = status;
+        BusinessRevision = revision;
     }
 
-    internal void Claim(Guid attempt, string action, Guid actor)
+    internal void BeginReview(string instanceId, string definitionId, int version)
     {
-        if (Status != "Pending" || AttemptId.HasValue || !ReadyAtUtc.HasValue)
+        if (CancelledAtUtc.HasValue || (InstanceId == instanceId && FinishedAtUtc.HasValue))
         {
-            throw new InvalidOperationException("Task is unavailable.");
+            throw new InvalidOperationException("Cannot assign a closed workflow.");
         }
-        AttemptId = attempt;
-        ClaimedByUserId = actor;
-        ClaimedAtUtc = DateTime.UtcNow;
-        ClaimedAction = action;
-        Revision++;
-    }
 
-    internal void Release()
-    {
-        AttemptId = null;
-        ClaimedByUserId = null;
-        ClaimedAtUtc = null;
-        ClaimedAction = null;
-        Revision++;
-    }
-
-    internal void Complete()
-    {
-        if (AttemptId is null || Status != "Pending")
+        if (InstanceId != instanceId)
         {
-            throw new InvalidOperationException("No pending claim.");
+            Status = null;
+            BusinessRevision = 0;
+            FinishedAtUtc = null;
+            InstanceId = instanceId;
+            DefinitionId = definitionId;
+            WorkflowVersion = version;
         }
-        ActionTaken = ClaimedAction;
-        CompletedByUserId = ClaimedByUserId ?? AssigneeUserId;
-        ClosedAtUtc = DateTime.UtcNow;
-        Status = "Completed";
-        Release();
+
+        Observe("Running");
     }
 
-    // The workflow stopped waiting without a decision. Preserve its business status.
-    internal void RetireWait()
+    internal UserActionLog Log(string kind) => new()
     {
-        Status = "Superseded";
-        CancellationReason = "Workflow stopped waiting for this decision";
-        ReadyAtUtc = null;
-        ClosedAtUtc = DateTime.UtcNow;
-        Revision++;
-    }
+        TaskId = Id, InstanceId = InstanceId, CorrelationId = CorrelationId,
+        Kind = kind, Reason = CancellationReason, ActorId = kind == "Created" ? InitiatorUserId : null
+    };
 
-    internal void Cancel(string reason)
+    internal UserActionLog Cancel(string reason)
     {
-        if (Status != "Pending" || AttemptId.HasValue)
-        {
-            throw new InvalidOperationException("Cannot cancel a closed or claimed task.");
-        }
+        ExecutionStatus = "Cancelled";
+        FinishedAtUtc = DateTime.UtcNow;
         CancellationReason = reason;
-        Status = "Cancelled";
-        ClosedAtUtc = DateTime.UtcNow;
-        Revision++;
+        CancelledAtUtc = DateTime.UtcNow;
+        return Log("Cancelled");
     }
 }

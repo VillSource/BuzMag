@@ -36,7 +36,7 @@ public sealed class NotifyForAction : CodeActivity
         var db = context.GetRequiredService<WorkflowsDbContext>();
         var workflow = context.WorkflowExecutionContext;
         var ct = context.CancellationToken;
-        var existing = await db.Assignments.AsNoTracking().SingleOrDefaultAsync(
+        var existing = await db.WorkflowTaskAssignments.AsNoTracking().SingleOrDefaultAsync(
             t => t.InstanceId == workflow.Id && t.ActivityExecutionId == context.Id, ct).ConfigureAwait(false);
         if (existing is not null)
         {
@@ -69,51 +69,64 @@ public sealed class NotifyForAction : CodeActivity
         string correlation = workflow.CorrelationId ?? workflow.Id;
         var document = await db.Documents(owner, initiator, correlation, source, type)
             .SingleOrDefaultAsync(ct).ConfigureAwait(false);
+        string definition = Required(workflow.Workflow.Identity?.DefinitionId);
+        int version = workflow.Workflow.Identity?.Version ?? document?.WorkflowVersion ?? 0;
+        string documentId = Required(DocumentId.GetOrDefault(context) ?? document?.DocumentId);
+        string? number = DocumentNumber.GetOrDefault(context) ?? document?.DocumentNumber;
+        string title = Required(Title.GetOrDefault(context) ?? document?.Title);
+        string? message = Message.GetOrDefault(context);
+        Guid assignee = UserId(AssigneeUserId.GetOrDefault(context));
+        if (title.Length > 256 || message?.Length > 1024)
+        {
+            throw new InvalidOperationException("Notification title or message exceeds the inbox limit.");
+        }
+
         bool inserting = document is null;
         if (document is null)
         {
-            document = new WorkflowDocumentTask
+            document = new WorkflowTask
             {
-                InstanceId = workflow.Id, DefinitionId = Required(workflow.Workflow.Identity?.DefinitionId),
-                WorkflowVersion = workflow.Workflow.Identity?.Version ?? 0,
+                InstanceId = workflow.Id, DefinitionId = definition, WorkflowVersion = version,
                 CorrelationId = correlation, SourceName = source, ObjectType = type,
                 OwnerUserId = owner, InitiatorUserId = initiator,
-                DocumentId = Required(DocumentId.GetOrDefault(context)), Title = Required(Title.GetOrDefault(context))
+                DocumentId = documentId, DocumentNumber = number, Title = title
             };
         }
 
-        var task = new WorkflowTask
+        WorkflowTaskAssignment AddReview(WorkflowTask parent)
         {
-            InstanceId = workflow.Id, ActivityExecutionId = context.Id,
-            DocumentTaskId = document.Id, DefinitionId = Required(workflow.Workflow.Identity?.DefinitionId),
-            WorkflowVersion = workflow.Workflow.Identity?.Version ?? document.WorkflowVersion,
-            CorrelationId = document.CorrelationId, SourceName = document.SourceName, ObjectType = document.ObjectType,
-            DocumentId = Required(DocumentId.GetOrDefault(context) ?? document.DocumentId),
-            DocumentNumber = DocumentNumber.GetOrDefault(context) ?? document.DocumentNumber,
-            Title = Required(Title.GetOrDefault(context) ?? document.Title), Message = Message.GetOrDefault(context),
-            SourceUrl = url, DocumentSnapshot = string.IsNullOrWhiteSpace(snapshot) ? null : snapshot,
-            AssigneeUserId = UserId(AssigneeUserId.GetOrDefault(context)),
-            InitiatorUserId = document.InitiatorUserId, OwnerUserId = document.OwnerUserId
-        };
-        if (task.Title.Length > 256 || task.Message?.Length > 1024)
-            throw new InvalidOperationException("Notification title or message exceeds the inbox limit.");
+            parent.BeginReview(workflow.Id, definition, version);
+            var review = new WorkflowTaskAssignment
+            {
+                WorkflowTask = parent,
+                InstanceId = workflow.Id,
+                ActivityExecutionId = context.Id,
+                AssigneeUserId = assignee,
+                DocumentIdOverride = documentId == parent.DocumentId ? null : documentId,
+                DocumentNumberOverride = number == parent.DocumentNumber ? null : number,
+                TitleOverride = title == parent.Title ? null : title,
+                Message = message,
+                SourceUrl = url,
+                DocumentSnapshot = string.IsNullOrWhiteSpace(snapshot) ? null : snapshot
+            };
+            db.WorkflowTaskAssignments.Add(review);
+            return review;
+        }
 
-        document.Assign(task);
-        var assigned = UserActionLog.Lifecycle(task, "Assigned");
-        db.Assignments.Add(task);
+        var assignment = AddReview(document);
+        var assigned = UserActionLog.Lifecycle(assignment, "Assigned");
         db.UserActionLogs.Add(assigned);
         if (inserting)
         {
-            // The assignment and both audit entries commit with the standalone document.
             if (!await db.TryInsertDocumentAsync(document, ct).ConfigureAwait(false))
             {
-                // A parallel activity inserted this key first. Rebind only this branch.
-                db.Entry(task).State = EntityState.Detached;
+                // A parallel branch created the task. Recompute overrides against its values.
+                db.Entry(assignment).State = EntityState.Detached;
+                db.Entry(assigned).State = EntityState.Detached;
                 var winner = await db.Documents(owner, initiator, correlation, source, type)
                     .SingleAsync(ct).ConfigureAwait(false);
-                task.DocumentTaskId = winner.Id;
-                winner.Assign(task);
-                db.Assignments.Add(task);
+                assignment = AddReview(winner);
+                db.UserActionLogs.Add(UserActionLog.Lifecycle(assignment, "Assigned"));
                 await db.SaveChangesAsync(ct).ConfigureAwait(false);
             }
         }
@@ -121,7 +134,9 @@ public sealed class NotifyForAction : CodeActivity
         {
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
         }
-        TaskId.Set(context, task.Id.ToString());
+
+        // Existing Elsa definitions bind this output to the assignment bookmark.
+        TaskId.Set(context, assignment.Id.ToString());
     }
 
     private static Guid UserId(string? value) => Guid.TryParse(value, out var id) && id != Guid.Empty

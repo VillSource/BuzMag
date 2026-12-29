@@ -1,5 +1,6 @@
 using Elsa.Workflows;
 using Elsa.Workflows.Management;
+using Elsa.Workflows.Management.Entities;
 using Elsa.Workflows.Management.Filters;
 using Finbuckle.MultiTenant.Abstractions;
 using FSH.Framework.Eventing.Abstractions;
@@ -21,7 +22,8 @@ public sealed class WorkflowTaskSync(WorkflowsDbContext db, IWorkflowInstanceSto
         Guid cursor = Guid.Empty;
         while (true)
         {
-            var batch = await db.Assignments.Where(t => t.Status == "Pending" && t.ClosedAtUtc == null && t.Id.CompareTo(cursor) > 0)
+            var batch = await db.WorkflowTaskAssignments.Include(a => a.WorkflowTask)
+                .Where(t => t.Status == "Pending" && t.ClosedAtUtc == null && t.Id.CompareTo(cursor) > 0)
                 .OrderBy(t => t.Id).Take(100).ToListAsync(ct).ConfigureAwait(false);
             if (batch.Count == 0)
             {
@@ -30,10 +32,7 @@ public sealed class WorkflowTaskSync(WorkflowsDbContext db, IWorkflowInstanceSto
             cursor = batch[^1].Id;
             var filter = new WorkflowInstanceFilter { Ids = batch.Select(t => t.InstanceId).Distinct().ToArray() };
             var states = (await instances.FindManyAsync(filter, ct).ConfigureAwait(false)).ToDictionary(x => x.Id);
-            var documentIds = batch.Select(t => t.DocumentTaskId).Distinct().ToArray();
-            var documents = await db.Tasks.AsNoTracking().Where(d => documentIds.Contains(d.Id))
-                .ToDictionaryAsync(d => d.Id, ct).ConfigureAwait(false);
-            var actionable = new List<WorkflowTask>();
+            var actionable = new List<WorkflowTaskAssignment>();
             foreach (var task in batch)
             {
                 // The initial Elsa transaction may still be committing. Missing state alone
@@ -42,47 +41,8 @@ public sealed class WorkflowTaskSync(WorkflowsDbContext db, IWorkflowInstanceSto
                 {
                     continue;
                 }
-                var state = instance.WorkflowState;
-                bool cancelled = instance.SubStatus == WorkflowSubStatus.Cancelled;
-                bool ended = instance.Status == WorkflowStatus.Finished || instance.SubStatus == WorkflowSubStatus.Faulted;
-                bool waiting = state.Bookmarks.Any(b => b.Metadata?.TryGetValue("taskId", out var id) == true &&
-                    id == task.Id.ToString());
-                bool accepted = state.Properties.ContainsKey($"task-response:{task.Id}");
-                if (task.AttemptId is { } attempt)
+                if (Reconcile(task, instance))
                 {
-                    if (!accepted && !ended && task.ClaimedAtUtc > DateTime.UtcNow.AddMinutes(-5))
-                    {
-                        continue;
-                    }
-                    if (accepted)
-                    {
-                        task.Complete();
-                        db.UserActionLogs.Add(UserActionLog.Lifecycle(task, "Completed", attempt));
-                        continue;
-                    }
-                    // A timeout alone is inconclusive. Only a committed suspension at the
-                    // original wait without a receipt permits a reviewer to try again.
-                    if (!ended && waiting && instance.SubStatus != WorkflowSubStatus.Suspended) continue;
-                    task.Release();
-                    db.UserActionLogs.Add(UserActionLog.Lifecycle(task, "ClaimReleased", attempt));
-                }
-
-                // A fast competing branch can retire a wait before the first poll.
-                bool wasBound = task.ReadyAtUtc.HasValue || state.Properties.ContainsKey($"task-wait:{task.Id}");
-                if (cancelled)
-                {
-                    task.Cancel("Workflow cancelled by request");
-                    db.UserActionLogs.Add(UserActionLog.Lifecycle(task, "Cancelled"));
-                }
-                else if (ended || (!waiting && wasBound))
-                {
-                    task.RetireWait();
-                    db.UserActionLogs.Add(UserActionLog.Lifecycle(task, "WaitEnded"));
-                }
-                else if (waiting && documents.TryGetValue(task.DocumentTaskId, out var document) &&
-                    document.InstanceId == task.InstanceId && document.ExecutionStatus == "Running")
-                {
-                    if (task.ReadyAtUtc is null) task.Ready();
                     actionable.Add(task);
                 }
             }
@@ -98,24 +58,81 @@ public sealed class WorkflowTaskSync(WorkflowsDbContext db, IWorkflowInstanceSto
                 continue;
             }
 
-            foreach (var task in actionable.Where(t => t.Status == "Pending" && t.ReadyAtUtc.HasValue &&
-                         t.NotifiedAtUtc is null && t.AttemptId is null))
+            foreach (WorkflowTaskAssignment task in actionable)
             {
-                try
-                {
-                    await bus.PublishAsync(new UserActionWorkflowWaited(task.Id, task.ReadyAtUtc!.Value,
-                        tenant.MultiTenantContext.TenantInfo?.Id, task.CorrelationId, "Workflows",
-                        task.InstanceId, task.AssigneeUserId, task.Title, task.Message, task.SourceUrl, documents[task.DocumentTaskId].ReferenceId, task.ReferenceId), ct).ConfigureAwait(false);
-                    task.Notified();
-                    await db.SaveChangesAsync(ct).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (!ct.IsCancellationRequested)
-                {
-                    db.Entry(task).State = EntityState.Detached;
-                    logger.LogWarning(ex, "Retrying workflow notification for task {TaskId} on next pass", task.Id);
-                }
+                await PublishAssignmentAsync(task, ct).ConfigureAwait(false);
             }
             db.ChangeTracker.Clear();
+        }
+    }
+
+    internal static bool IsWaiting(WorkflowInstance instance, Guid assignmentId) =>
+        instance.WorkflowState.Bookmarks.Any(bookmark =>
+            bookmark.Metadata?.TryGetValue("taskId", out var id) == true && id == assignmentId.ToString());
+
+    // Only a committed wait on the current instance can trigger a notification.
+    private bool Reconcile(WorkflowTaskAssignment task, WorkflowInstance instance)
+    {
+        var state = instance.WorkflowState;
+        bool cancelled = instance.SubStatus == WorkflowSubStatus.Cancelled;
+        bool ended = instance.Status == WorkflowStatus.Finished || instance.SubStatus == WorkflowSubStatus.Faulted;
+        bool waiting = IsWaiting(instance, task.Id);
+        bool accepted = state.Properties.ContainsKey($"task-response:{task.Id}");
+        if (task.AttemptId is { } attempt)
+        {
+            if (!accepted && !ended && task.ClaimedAtUtc > DateTime.UtcNow.AddMinutes(-5))
+            {
+                return false;
+            }
+            if (accepted)
+            {
+                task.Complete();
+                db.UserActionLogs.Add(UserActionLog.Lifecycle(task, "Completed", attempt));
+                return false;
+            }
+            // A timeout alone is inconclusive. Only a committed suspension at the
+            // original wait without a receipt permits a reviewer to try again.
+            if (!ended && waiting && instance.SubStatus != WorkflowSubStatus.Suspended) return false;
+            task.Release();
+            db.UserActionLogs.Add(UserActionLog.Lifecycle(task, "ClaimReleased", attempt));
+        }
+
+        // A fast competing branch can retire a wait before the first poll.
+        bool wasBound = task.ReadyAtUtc.HasValue || state.Properties.ContainsKey($"task-wait:{task.Id}");
+        if (cancelled)
+        {
+            task.Cancel("Workflow cancelled by request");
+            db.UserActionLogs.Add(UserActionLog.Lifecycle(task, "Cancelled"));
+        }
+        else if (ended || (!waiting && wasBound))
+        {
+            task.RetireWait();
+            db.UserActionLogs.Add(UserActionLog.Lifecycle(task, "WaitEnded"));
+        }
+        else if (waiting && task.WorkflowTask.InstanceId == task.InstanceId &&
+            task.WorkflowTask.ExecutionStatus == "Running")
+        {
+            if (task.ReadyAtUtc is null) task.Ready();
+            return task.NotifiedAtUtc is null;
+        }
+        return false;
+    }
+
+    private async Task PublishAssignmentAsync(WorkflowTaskAssignment task, CancellationToken ct)
+    {
+        try
+        {
+            await bus.PublishAsync(new UserActionWorkflowWaited(task.Id, task.ReadyAtUtc!.Value,
+                tenant.MultiTenantContext.TenantInfo?.Id, task.WorkflowTask.CorrelationId, "Workflows",
+                task.InstanceId, task.AssigneeUserId, task.TitleOverride ?? task.WorkflowTask.Title,
+                task.Message, task.SourceUrl, task.WorkflowTask.ReferenceId, task.ReferenceId), ct).ConfigureAwait(false);
+            task.Notified();
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            db.Entry(task).State = EntityState.Detached;
+            logger.LogWarning(ex, "Retrying workflow notification for task {TaskId} on next pass", task.Id);
         }
     }
 
@@ -124,7 +141,7 @@ public sealed class WorkflowTaskSync(WorkflowsDbContext db, IWorkflowInstanceSto
         Guid cursor = Guid.Empty;
         while (true)
         {
-            var documents = await db.Tasks.Where(d => d.FinishedAtUtc == null && d.Id.CompareTo(cursor) > 0)
+            var documents = await db.WorkflowTasks.Where(d => d.FinishedAtUtc == null && d.Id.CompareTo(cursor) > 0)
                 .OrderBy(d => d.Id).Take(100).ToListAsync(ct).ConfigureAwait(false);
             if (documents.Count == 0) return;
             cursor = documents[^1].Id;

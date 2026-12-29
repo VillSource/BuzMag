@@ -47,8 +47,7 @@ public sealed class NotificationsEndpointTests
         async Task DeliverAsync()
         {
             await using var delivery = sp.CreateAsyncScope();
-            var handler = delivery.ServiceProvider.GetRequiredService<IIntegrationEventHandler<UserActionWorkflowWaited>>();
-            await handler.HandleAsync(message);
+            await delivery.ServiceProvider.GetRequiredService<IEventBus>().PublishAsync(message);
         }
 
         await Task.WhenAll(DeliverAsync(), DeliverAsync());

@@ -23,6 +23,29 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Villsource.BuzMag.Workflows.Domain.Tasks.AssignmentEmailDelivery", b =>
+                {
+                    b.Property<string>("TenantId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SentAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TenantId", "AssignmentId");
+
+                    b.ToTable("AssignmentEmailDeliveries", "workflows");
+
+                    b.HasAnnotation("Finbuckle:MultiTenant", true);
+                });
+
             modelBuilder.Entity("Villsource.BuzMag.Workflows.Domain.Tasks.StatusDelivery", b =>
                 {
                     b.Property<Guid>("Id")
@@ -117,13 +140,10 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.BuzMag.Workflows.Domain.Tasks.WorkflowDocumentTask", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Workflows.Domain.Tasks.WorkflowTask", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("AssigneeUserId")
                         .HasColumnType("uuid");
 
                     b.Property<long>("BusinessRevision")
@@ -155,9 +175,6 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
                     b.Property<string>("DocumentNumber")
                         .HasColumnType("text");
 
-                    b.Property<string>("DocumentSnapshot")
-                        .HasColumnType("jsonb");
-
                     b.Property<string>("ExecutionStatus")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -171,9 +188,6 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
 
                     b.Property<string>("InstanceId")
                         .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Message")
                         .HasColumnType("text");
 
                     b.Property<string>("ObjectType")
@@ -190,9 +204,6 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
 
                     b.Property<string>("SourceName")
                         .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("SourceUrl")
                         .HasColumnType("text");
 
                     b.Property<bool>("StartFailed")
@@ -218,22 +229,26 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
 
                     b.HasIndex("ReferenceId", "TenantId")
                         .IsUnique()
-                        .HasDatabaseName("IX_Tasks_ReferenceId");
+                        .HasDatabaseName("IX_WorkflowTasks_ReferenceId");
 
                     b.HasIndex("TenantId", "InstanceId");
 
                     b.HasIndex("TenantId", "InitiatorUserId", "CreatedAtUtc");
 
+                    b.HasIndex("TenantId", "OwnerUserId", "CreatedAtUtc");
+
+                    b.HasIndex("TenantId", "SourceName", "ObjectType", "DocumentId");
+
                     b.HasIndex("TenantId", "OwnerUserId", "InitiatorUserId", "CorrelationId", "SourceName", "ObjectType")
                         .IsUnique()
-                        .HasDatabaseName("UX_Tasks_Document");
+                        .HasDatabaseName("UX_WorkflowTasks_Document");
 
-                    b.ToTable("Tasks", "workflows");
+                    b.ToTable("WorkflowTasks", "workflows");
 
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.BuzMag.Workflows.Domain.Tasks.WorkflowTask", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Workflows.Domain.Tasks.WorkflowTaskAssignment", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -270,32 +285,17 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
                     b.Property<Guid?>("CompletedByUserId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("CorrelationId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("DefinitionId")
-                        .IsRequired()
+                    b.Property<string>("DocumentIdOverride")
                         .HasColumnType("text");
 
-                    b.Property<string>("DocumentId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("DocumentNumber")
+                    b.Property<string>("DocumentNumberOverride")
                         .HasColumnType("text");
 
                     b.Property<string>("DocumentSnapshot")
                         .HasColumnType("jsonb");
-
-                    b.Property<Guid>("DocumentTaskId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("InitiatorUserId")
-                        .HasColumnType("uuid");
 
                     b.Property<string>("InstanceId")
                         .IsRequired()
@@ -306,13 +306,6 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
 
                     b.Property<DateTime?>("NotifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ObjectType")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<Guid>("OwnerUserId")
-                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("ReadyAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -326,10 +319,6 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
                         .IsConcurrencyToken()
                         .HasColumnType("integer");
 
-                    b.Property<string>("SourceName")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<string>("SourceUrl")
                         .HasColumnType("text");
 
@@ -342,46 +331,46 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
-                    b.Property<string>("Title")
-                        .IsRequired()
+                    b.Property<string>("TitleOverride")
                         .HasColumnType("text");
 
-                    b.Property<int>("WorkflowVersion")
-                        .HasColumnType("integer");
+                    b.Property<Guid>("WorkflowTaskId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DocumentTaskId");
+                    b.HasIndex("WorkflowTaskId");
 
                     b.HasIndex("ReferenceId", "TenantId")
                         .IsUnique()
-                        .HasDatabaseName("IX_TaskAssignments_ReferenceId");
-
-                    b.HasIndex("TenantId", "InitiatorUserId", "CreatedAtUtc");
+                        .HasDatabaseName("IX_WorkflowTaskAssignments_ReferenceId");
 
                     b.HasIndex("TenantId", "InstanceId", "ActivityExecutionId")
                         .IsUnique();
-
-                    b.HasIndex("TenantId", "OwnerUserId", "CreatedAtUtc");
 
                     b.HasIndex("TenantId", "Status", "Id");
 
                     b.HasIndex("TenantId", "AssigneeUserId", "Status", "CreatedAtUtc");
 
-                    b.HasIndex("TenantId", "SourceName", "ObjectType", "DocumentId");
-
-                    b.ToTable("TaskAssignments", "workflows");
+                    b.ToTable("WorkflowTaskAssignments", "workflows");
 
                     b.HasAnnotation("Finbuckle:MultiTenant", true);
                 });
 
-            modelBuilder.Entity("Villsource.BuzMag.Workflows.Domain.Tasks.WorkflowTask", b =>
+            modelBuilder.Entity("Villsource.BuzMag.Workflows.Domain.Tasks.WorkflowTaskAssignment", b =>
                 {
-                    b.HasOne("Villsource.BuzMag.Workflows.Domain.Tasks.WorkflowDocumentTask", null)
-                        .WithMany()
-                        .HasForeignKey("DocumentTaskId")
+                    b.HasOne("Villsource.BuzMag.Workflows.Domain.Tasks.WorkflowTask", "WorkflowTask")
+                        .WithMany("Assignments")
+                        .HasForeignKey("WorkflowTaskId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("WorkflowTask");
+                });
+
+            modelBuilder.Entity("Villsource.BuzMag.Workflows.Domain.Tasks.WorkflowTask", b =>
+                {
+                    b.Navigation("Assignments");
                 });
 #pragma warning restore 612, 618
         }

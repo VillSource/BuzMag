@@ -13,16 +13,17 @@ public sealed class WorkflowTaskConfiguration : IEntityTypeConfiguration<Workflo
 
         builder.Property(x => x.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
         builder.HasIndex(x => x.ReferenceId).IsUnique();
-        builder.ToTable("TaskAssignments");
-        builder.HasOne<WorkflowDocumentTask>().WithMany().HasForeignKey(t => t.DocumentTaskId).OnDelete(DeleteBehavior.Restrict);
-        builder.Property(x => x.DocumentSnapshot).HasColumnType("jsonb");
-        builder.Property(x => x.Revision).IsConcurrencyToken();
+        builder.ToTable("WorkflowTasks");
         builder.Property<string>("TenantId").HasMaxLength(64);
-        builder.HasIndex("TenantId", "InstanceId", "ActivityExecutionId").IsUnique();
-        builder.HasIndex("TenantId", "AssigneeUserId", "Status", "CreatedAtUtc");
-        builder.HasIndex("TenantId", "OwnerUserId", "CreatedAtUtc");
-        builder.HasIndex("TenantId", "InitiatorUserId", "CreatedAtUtc");
         builder.HasIndex("TenantId", "SourceName", "ObjectType", "DocumentId");
-        builder.HasIndex("TenantId", "Status", "Id");
+        builder.HasIndex("TenantId", "OwnerUserId", "CreatedAtUtc");
+        builder.Property(t => t.StartFailed).IsConcurrencyToken();
+        builder.Property(t => t.ExecutionStatus).IsConcurrencyToken();
+        builder.Property(t => t.BusinessRevision).IsConcurrencyToken();
+        builder.Property(t => t.CancelledAtUtc).IsConcurrencyToken();
+        builder.HasIndex("TenantId", "OwnerUserId", "InitiatorUserId", "CorrelationId", "SourceName", "ObjectType")
+            .IsUnique().HasDatabaseName("UX_WorkflowTasks_Document");
+        builder.HasIndex("TenantId", "InstanceId");
+        builder.HasIndex("TenantId", "InitiatorUserId", "CreatedAtUtc");
     }
 }

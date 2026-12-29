@@ -46,7 +46,7 @@ public sealed class WorkflowExecutionServiceTests
         var request = new StartWorkflowRequest("flow", "doc", "Request", "Leave");
         await Should.ThrowAsync<InvalidOperationException>(() => service.StartWorkflowAsync(request));
         (await service.StartWorkflowAsync(request)).WorkflowInstanceId.ShouldBe("reserved");
-        (await db.Tasks.SingleAsync()).ExecutionStatus.ShouldBe("Running");
+        (await db.WorkflowTasks.SingleAsync()).ExecutionStatus.ShouldBe("Running");
         await runtime.Received(1).CreateClientAsync(Arg.Any<CancellationToken>());
     }
 
@@ -168,11 +168,11 @@ public sealed class WorkflowExecutionServiceTests
                 Context: context));
 
         result.Succeeded.ShouldBeTrue();
-        var document = await db.Tasks.SingleAsync();
+        var document = await db.WorkflowTasks.SingleAsync();
         document.InstanceId.ShouldBe("inst-leave-1");
         document.OwnerUserId.ShouldBe(owner);
         document.InitiatorUserId.ShouldBe(initiator);
-        document.AssigneeUserId.ShouldBeNull();
+        document.Assignments.ShouldBeEmpty();
         document.DocumentId.ShouldBe("doc-1");
         document.DocumentNumber.ShouldBe("LV-01");
         document.Title.ShouldBe("Leave request");
@@ -191,7 +191,7 @@ public sealed class WorkflowExecutionServiceTests
             "workflow-a", "LV-2026120001", "leave-request", "people", Context: context));
         duplicate.Succeeded.ShouldBeTrue();
         duplicate.WorkflowInstanceId.ShouldBe(result.WorkflowInstanceId);
-        (await db.Tasks.CountAsync()).ShouldBe(1);
+        (await db.WorkflowTasks.CountAsync()).ShouldBe(1);
         result.WorkflowInstanceId.ShouldBe("inst-leave-1");
         result.WorkflowDefinitionId.ShouldBe("workflow-a");
         result.WorkflowVersion.ShouldBe(3);

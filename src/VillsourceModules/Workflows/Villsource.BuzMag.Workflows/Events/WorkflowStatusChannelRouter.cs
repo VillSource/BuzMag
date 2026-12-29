@@ -32,7 +32,7 @@ public sealed partial class WorkflowStatusChannelRouter(
 
         string channel = @event.Channel;
         // Record the status even when the source module has no registered consumer.
-        var documents = await db.Tasks.Where(t => t.InstanceId == @event.WorkflowInstanceId)
+        var documents = await db.WorkflowTasks.Where(t => t.InstanceId == @event.WorkflowInstanceId)
             .ToListAsync(ct).ConfigureAwait(false);
         var matching = documents.Where(d => d.CorrelationId == @event.CorrelationId &&
             WorkflowStatusChannels.Build(d.SourceName, d.ObjectType) == channel).ToList();

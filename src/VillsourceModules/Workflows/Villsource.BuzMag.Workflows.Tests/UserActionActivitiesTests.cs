@@ -436,7 +436,7 @@ public sealed class UserActionActivitiesTests
         var workflow = new Workflow { Identity = new WorkflowIdentity("review", 1, "review-v1"), Root = activity };
         var result = await runner.RunAsync(workflow, new global::Elsa.Workflows.Options.RunWorkflowOptions());
         result.WorkflowState.Incidents.Select(x => x.Message).ShouldBeEmpty();
-        var task = await db.Assignments.SingleAsync();
+        var task = await db.WorkflowTaskAssignments.SingleAsync();
         task.DocumentSnapshot.ShouldBe("""{"days":2}""");
         (await db.UserActionLogs.CountAsync(l => l.Kind == "Created")).ShouldBe(1);
         var user = Substitute.For<ICurrentUser>();
@@ -455,7 +455,7 @@ public sealed class UserActionActivitiesTests
         var sync = new WorkflowTaskSync(db, instances, tenant, bus, NullLogger<WorkflowTaskSync>.Instance);
         await sync.RunAsync();
         await sync.RunAsync();
-        var ready = await db.Assignments.AsNoTracking().SingleAsync();
+        var ready = await db.WorkflowTaskAssignments.AsNoTracking().SingleAsync();
         await bus.Received(1).PublishAsync(Arg.Is<UserActionWorkflowWaited>(e =>
             e.Id == task.Id && e.WorkflowInstanceId == task.InstanceId && e.AssigneeUserId == assignee &&
             e.TenantId == "one" && e.OccurredOnUtc == ready.ReadyAtUtc),
@@ -470,7 +470,7 @@ public sealed class UserActionActivitiesTests
         (await db.UserActionLogs.CountAsync(l => l.Kind == "WaitEnded")).ShouldBe(1);
         tenant = new TenantAccessor("two");
         await using var other = new WorkflowsDbContext(tenant, options, Options.Create(new DatabaseOptions()), Substitute.For<IHostEnvironment>());
-        (await other.Tasks.CountAsync()).ShouldBe(0);
+        (await other.WorkflowTasks.CountAsync()).ShouldBe(0);
         (await other.UserActionLogs.CountAsync()).ShouldBe(0);
     }
 

@@ -1,5 +1,3 @@
-using Elsa.Common.Multitenancy;
-using Finbuckle.MultiTenant;
 using Finbuckle.MultiTenant.Abstractions;
 using FSH.Framework.Shared.Multitenancy;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,7 +24,8 @@ public sealed class WorkflowTaskWorker(IServiceScopeFactory scopes, ILogger<Work
                 {
                     try
                     {
-                        await SyncTenantAsync(tenant, stoppingToken).ConfigureAwait(false);
+                        await WorkflowTenantScope.RunAsync(scopes, tenant, static (services, ct) =>
+                            services.GetRequiredService<WorkflowTaskSync>().RunAsync(ct), stoppingToken).ConfigureAwait(false);
                     }
                     catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
                     {
@@ -39,15 +38,5 @@ public sealed class WorkflowTaskWorker(IServiceScopeFactory scopes, ILogger<Work
                 logger.LogError(ex, "Unable to enumerate workflow tenants");
             }
         }
-    }
-
-    private async Task SyncTenantAsync(AppTenantInfo tenant, CancellationToken ct)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        var services = scope.ServiceProvider;
-        services.GetRequiredService<IMultiTenantContextSetter>().MultiTenantContext = new MultiTenantContext<AppTenantInfo>(tenant);
-        await using var elsa = services.GetRequiredService<ITenantScopeFactory>().CreateScope(
-            new Tenant { Id = tenant.Id, Name = tenant.Name ?? tenant.Id });
-        await elsa.ServiceProvider.GetRequiredService<WorkflowTaskSync>().RunAsync(ct).ConfigureAwait(false);
     }
 }

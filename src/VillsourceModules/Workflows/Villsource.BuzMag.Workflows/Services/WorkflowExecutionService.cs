@@ -158,7 +158,7 @@ public sealed partial class WorkflowExecutionService(
             : await workflowRuntime.CreateClientAsync(existing.InstanceId, cancellationToken).ConfigureAwait(false);
 
         // Elsa can run Notify For Action synchronously in another scope.
-        var document = existing ?? new WorkflowDocumentTask
+        var document = existing ?? new WorkflowTask
         {
             InstanceId = client.WorkflowInstanceId, DefinitionId = definition.DefinitionId, WorkflowVersion = definition.Version,
             OwnerUserId = owner, InitiatorUserId = initiator, CorrelationId = correlationId,
@@ -180,14 +180,14 @@ public sealed partial class WorkflowExecutionService(
         {
             // A failed dispatch is not evidence of a forced cancellation.
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            var reservation = await db.Tasks.SingleAsync(d => d.Id == document.Id, cleanup.Token).ConfigureAwait(false);
+            var reservation = await db.WorkflowTasks.SingleAsync(d => d.Id == document.Id, cleanup.Token).ConfigureAwait(false);
             if (reservation.ExecutionStatus == "Starting") reservation.StartFailed = true;
             db.UserActionLogs.Add(document.Log("StartFailed"));
             await db.SaveChangesAsync(cleanup.Token).ConfigureAwait(false);
             throw;
         }
 
-        var started = await db.Tasks.SingleAsync(d => d.Id == document.Id, cancellationToken).ConfigureAwait(false);
+        var started = await db.WorkflowTasks.SingleAsync(d => d.Id == document.Id, cancellationToken).ConfigureAwait(false);
         started.Observe("Running");
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         db.Entry(started).State = EntityState.Detached;
@@ -271,12 +271,13 @@ public sealed partial class WorkflowExecutionService(
     private async Task RecordCancellationAsync(WorkflowState state, CancellationToken ct)
     {
         const string reason = "Workflow cancelled by request";
-        var documents = await db.Tasks.Where(t => t.InstanceId == state.Id && t.CancelledAtUtc == null)
+        var documents = await db.WorkflowTasks.Where(t => t.InstanceId == state.Id && t.CancelledAtUtc == null)
             .ToListAsync(ct).ConfigureAwait(false);
         foreach (var document in documents)
             db.UserActionLogs.Add(document.Cancel(reason));
 
-        var pending = await db.Assignments.Where(t => t.InstanceId == state.Id && t.Status == "Pending")
+        var pending = await db.WorkflowTaskAssignments.Include(a => a.WorkflowTask)
+            .Where(t => t.InstanceId == state.Id && t.Status == "Pending")
             .ToListAsync(ct).ConfigureAwait(false);
         foreach (var assignment in pending)
         {

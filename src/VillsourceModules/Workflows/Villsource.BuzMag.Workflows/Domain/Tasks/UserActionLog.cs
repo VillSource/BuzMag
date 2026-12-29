@@ -14,10 +14,10 @@ public sealed class UserActionLog
     public string? Reason { get; init; }
     public string? CorrelationId { get; init; }
 
-    internal static UserActionLog Lifecycle(WorkflowTask task, string kind, Guid? attempt = null) => new()
+    internal static UserActionLog Lifecycle(WorkflowTaskAssignment task, string kind, Guid? attempt = null) => new()
     {
         TaskId = task.Id, InstanceId = task.InstanceId, ActorId = task.CompletedByUserId,
         Kind = kind, Action = task.ActionTaken, Reason = task.CancellationReason,
-        AttemptId = attempt, CorrelationId = task.CorrelationId
+        AttemptId = attempt, CorrelationId = task.WorkflowTask.CorrelationId
     };
 }

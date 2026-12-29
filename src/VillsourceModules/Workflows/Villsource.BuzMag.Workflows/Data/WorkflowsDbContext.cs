@@ -18,19 +18,20 @@ public sealed class WorkflowsDbContext(
 {
     public const string Schema = "workflows";
 
-    public DbSet<WorkflowDocumentTask> Tasks => Set<WorkflowDocumentTask>();
-    public DbSet<WorkflowTask> Assignments => Set<WorkflowTask>();
+    public DbSet<WorkflowTask> WorkflowTasks => Set<WorkflowTask>();
+    public DbSet<WorkflowTaskAssignment> WorkflowTaskAssignments => Set<WorkflowTaskAssignment>();
+    internal DbSet<AssignmentEmailDelivery> AssignmentEmails => Set<AssignmentEmailDelivery>();
     public DbSet<StatusDelivery> StatusDeliveries => Set<StatusDelivery>();
     public DbSet<UserActionLog> UserActionLogs => Set<UserActionLog>();
 
-    internal IQueryable<WorkflowDocumentTask> Documents(Guid owner, Guid initiator, string correlation, string source, string type) =>
-        Tasks.Where(t => t.OwnerUserId == owner && t.InitiatorUserId == initiator &&
+    internal IQueryable<WorkflowTask> Documents(Guid owner, Guid initiator, string correlation, string source, string type) =>
+        WorkflowTasks.Where(t => t.OwnerUserId == owner && t.InitiatorUserId == initiator &&
             t.CorrelationId == correlation && t.SourceName == source && t.ObjectType == type);
 
-    internal async Task<bool> TryInsertDocumentAsync(WorkflowDocumentTask document, CancellationToken ct)
+    internal async Task<bool> TryInsertDocumentAsync(WorkflowTask document, CancellationToken ct)
     {
         var created = document.Log("Created");
-        Tasks.Add(document);
+        WorkflowTasks.Add(document);
         UserActionLogs.Add(created);
         try
         {
@@ -38,7 +39,7 @@ public sealed class WorkflowsDbContext(
             return true;
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "UX_Tasks_Document" })
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "UX_WorkflowTasks_Document" })
         {
             Entry(created).State = EntityState.Detached;
             Entry(document).State = EntityState.Detached;

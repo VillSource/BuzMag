@@ -43,18 +43,18 @@ public sealed class WorkflowTaskTests
         await using var scope = provider.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<WorkflowsDbContext>();
 
-        var document = db.Model.FindEntityType(typeof(WorkflowDocumentTask))!;
+        var document = db.Model.FindEntityType(typeof(WorkflowTask))!;
         document.GetSchema().ShouldBe("workflows");
-        document.GetTableName().ShouldBe("Tasks");
-        document.FindProperty(nameof(WorkflowDocumentTask.CancelledAtUtc))!.IsConcurrencyToken.ShouldBeTrue();
-        var key = document.GetIndexes().Single(index => index.GetDatabaseName() == "UX_Tasks_Document");
+        document.GetTableName().ShouldBe("WorkflowTasks");
+        document.FindProperty(nameof(WorkflowTask.CancelledAtUtc))!.IsConcurrencyToken.ShouldBeTrue();
+        var key = document.GetIndexes().Single(index => index.GetDatabaseName() == "UX_WorkflowTasks_Document");
         key.IsUnique.ShouldBeTrue();
         key.Properties.Select(property => property.Name).ShouldBe(
             new[] { "TenantId", "OwnerUserId", "InitiatorUserId", "CorrelationId", "SourceName", "ObjectType" });
 
-        var assignment = db.Model.FindEntityType(typeof(WorkflowTask))!;
-        assignment.GetTableName().ShouldBe("TaskAssignments");
-        assignment.FindProperty(nameof(WorkflowTask.Revision))!.IsConcurrencyToken.ShouldBeTrue();
+        var assignment = db.Model.FindEntityType(typeof(WorkflowTaskAssignment))!;
+        assignment.GetTableName().ShouldBe("WorkflowTaskAssignments");
+        assignment.FindProperty(nameof(WorkflowTaskAssignment.Revision))!.IsConcurrencyToken.ShouldBeTrue();
         assignment.GetForeignKeys().Single(fk => fk.PrincipalEntityType == document)
             .DeleteBehavior.ShouldBe(DeleteBehavior.Restrict);
         db.Model.FindEntityType(typeof(UserActionLog))!.GetTableName().ShouldBe("UserActionLogs");
@@ -106,7 +106,7 @@ public sealed class WorkflowTaskTests
             .Dispatched.ShouldBeTrue();
         await sync.RunAsync();
         var db = sp.GetRequiredService<WorkflowsDbContext>();
-        var document = await db.Tasks.AsNoTracking().SingleAsync();
+        var document = await db.WorkflowTasks.AsNoTracking().SingleAsync();
         document.Status.ShouldBe(outcome);
         document.BusinessRevision.ShouldBe(2);
         var result = (await lists.Handle(new ListTasksQuery(false, "Completed"), default)).Items.Single();
@@ -204,8 +204,8 @@ public sealed class WorkflowTaskTests
         var row = (await lists.Handle(new ListTasksQuery(false), default)).Items.Single();
         row.ExecutionStatus.ShouldBe(forceCancel ? "Cancelled" : "Completed");
         var db = sp.GetRequiredService<WorkflowsDbContext>();
-        (await db.Tasks.AsNoTracking().SingleAsync()).CancelledAtUtc.HasValue.ShouldBe(forceCancel);
-        (await db.Assignments.CountAsync(a => a.Status == "Cancelled")).ShouldBe(forceCancel ? 2 : 0);
+        (await db.WorkflowTasks.AsNoTracking().SingleAsync()).CancelledAtUtc.HasValue.ShouldBe(forceCancel);
+        (await db.WorkflowTaskAssignments.CountAsync(a => a.Status == "Cancelled")).ShouldBe(forceCancel ? 2 : 0);
         (await db.UserActionLogs.CountAsync(l => l.Kind == "Cancelled")).ShouldBe(forceCancel ? 3 : 0);
         if (!forceCancel) row.ActionTaken.ShouldBe("Approve");
     }
@@ -242,14 +242,15 @@ public sealed class WorkflowTaskTests
         Guid owner = Guid.NewGuid();
         Guid next = Guid.NewGuid();
         await AssignAsync(owner, Guid.NewGuid(), "First");
-        Guid id = (await db.Tasks.AsNoTracking().SingleAsync()).Id;
+        Guid id = (await db.WorkflowTasks.AsNoTracking().SingleAsync()).Id;
         await AssignAsync(owner, next, "Second");
-        var updated = await db.Tasks.AsNoTracking().SingleAsync();
+        var updated = await db.WorkflowTasks.AsNoTracking().Include(t => t.Assignments).SingleAsync();
         updated.Id.ShouldBe(id);
-        updated.AssigneeUserId.ShouldBe(next);
-        updated.Title.ShouldBe("Second");
+        updated.Assignments.Count.ShouldBe(2);
+        updated.Assignments.Single(a => a.AssigneeUserId == next).TitleOverride.ShouldBe("Second");
+        updated.Title.ShouldBe("First");
         await AssignAsync(Guid.NewGuid(), next, "Another owner");
-        (await db.Tasks.CountAsync()).ShouldBe(2);
+        (await db.WorkflowTasks.CountAsync()).ShouldBe(2);
     }
 
     [Fact]
@@ -295,8 +296,8 @@ public sealed class WorkflowTaskTests
         updated.AssigneeUserId.ShouldBe(next);
         updated.DocumentNumber.ShouldBe("LV-1");
         var db = sp.GetRequiredService<WorkflowsDbContext>();
-        (await db.Tasks.AsNoTracking().SingleAsync()).AssigneeUserId.ShouldBe(next);
-        (await db.Assignments.AsNoTracking().SingleAsync(a => a.ReferenceId == initial.AssignmentRefId)).Status.ShouldBe("Completed");
+        (await db.WorkflowTaskAssignments.SingleAsync(a => a.Status == "Pending")).AssigneeUserId.ShouldBe(next);
+        (await db.WorkflowTaskAssignments.AsNoTracking().SingleAsync(a => a.ReferenceId == initial.AssignmentRefId)).Status.ShouldBe("Completed");
     }
 
     [Theory]
@@ -342,10 +343,12 @@ public sealed class WorkflowTaskTests
         var command = new TriggerUserActionCommand(instance, "Approve", null, null);
         var db = sp.GetRequiredService<WorkflowsDbContext>();
         (await lists.Handle(new ListTasksQuery(false), default)).TotalCount.ShouldBe(1);
-        var document = await db.Tasks.AsNoTracking().SingleAsync();
-        document.AssigneeUserId.ShouldBeOneOf(first, second);
-        document.Title.ShouldBe("Review leave");
-        (await db.Assignments.CountAsync(a => a.DocumentTaskId == document.Id)).ShouldBe(2);
+        var document = await db.WorkflowTasks.AsNoTracking().SingleAsync();
+        var reviewers = await db.WorkflowTaskAssignments.Where(a => a.WorkflowTaskId == document.Id)
+            .Select(a => a.AssigneeUserId).ToArrayAsync();
+        reviewers.Order().ShouldBe(new[] { first, second }.Order());
+        document.Title.ShouldBe("leave-123");
+        (await db.WorkflowTaskAssignments.CountAsync(a => a.WorkflowTaskId == document.Id)).ShouldBe(2);
         (await db.UserActionLogs.CountAsync(l => l.Kind == "Created")).ShouldBe(1);
         await bus.Received(2).PublishAsync(Arg.Any<UserActionWorkflowWaited>(), Arg.Any<CancellationToken>());
         (await actions.Handle(new ListUserActionsQuery(instance), default)).ShouldBeEmpty();
@@ -359,7 +362,7 @@ public sealed class WorkflowTaskTests
         command = command with { AssignmentRefId = available[0].AssignmentRefId };
         (await trigger.Handle(command, default)).Dispatched.ShouldBeTrue();
         (await trigger.Handle(command, default)).Dispatched.ShouldBeFalse();
-        var completed = await db.Assignments.AsNoTracking().SingleAsync(t => t.Status == "Completed");
+        var completed = await db.WorkflowTaskAssignments.AsNoTracking().SingleAsync(t => t.Status == "Completed");
         completed.AssigneeUserId.ShouldBe(first);
         (await db.UserActionLogs.CountAsync(l => l.TaskId == completed.Id && l.Kind == "Succeeded")).ShouldBe(1);
         user.GetUserId().Returns(owner);

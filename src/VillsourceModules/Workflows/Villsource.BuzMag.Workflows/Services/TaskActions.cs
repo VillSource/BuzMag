@@ -13,6 +13,7 @@ using Villsource.BuzMag.Workflows.Activities;
 using Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
 using Villsource.BuzMag.Workflows.Data;
 using Villsource.BuzMag.Workflows.Domain.Tasks;
+using Villsource.BuzMag.Workflows.Features.v1.Tasks.Specifications;
 using Villsource.BuzMag.Workflows.Features.v1.UserActions;
 using Villsource.BuzMag.Workflows.Middleware;
 
@@ -26,13 +27,12 @@ public sealed class TaskActions(WorkflowsDbContext db, ICurrentUser user, IServi
         Guid actor = user.GetUserId();
         if (actor == Guid.Empty) throw new UnauthorizedException("Missing user identity.");
 
-        var document = await db.Tasks.AsNoTracking().SingleOrDefaultAsync(
+        var document = await db.WorkflowTasks.AsNoTracking().SingleOrDefaultAsync(
             d => d.InstanceId == instanceId && d.ExecutionStatus == "Running", ct).ConfigureAwait(false);
         if (document is null) return [];
 
-        var reviews = await db.Assignments.AsNoTracking()
-            .Where(t => t.DocumentTaskId == document.Id && t.InstanceId == instanceId &&
-                t.Status == "Pending" && t.ReadyAtUtc != null && t.AttemptId == null)
+        var reviews = await db.WorkflowTaskAssignments.AsNoTracking().AwaitingAction()
+            .Where(t => t.WorkflowTaskId == document.Id && t.InstanceId == instanceId)
             .ToDictionaryAsync(t => t.Id, ct).ConfigureAwait(false);
         var waits = await store.FindManyAsync(new BookmarkFilter
         {
@@ -42,7 +42,7 @@ public sealed class TaskActions(WorkflowsDbContext db, ICurrentUser user, IServi
         var targets = new List<TaskActionTarget>();
         foreach (var wait in waits.OrderBy(w => w.CreatedAt).ThenBy(w => w.Id, StringComparer.Ordinal))
         {
-            WorkflowTask? review = null;
+            WorkflowTaskAssignment? review = null;
             if (wait.Metadata?.TryGetValue("taskId", out var key) == true &&
                 (!Guid.TryParse(key, out Guid id) || !reviews.TryGetValue(id, out review))) continue;
 
@@ -106,13 +106,17 @@ public sealed class TaskActions(WorkflowsDbContext db, ICurrentUser user, IServi
             return await resumer.ResumeAsync(target.BookmarkId, input, ct).ConfigureAwait(false) is not null;
         }
 
-        var task = await db.Assignments.SingleOrDefaultAsync(t => t.Id == target.TaskId &&
-            t.Status == "Pending" && t.AttemptId == null && t.ReadyAtUtc != null, ct).ConfigureAwait(false);
+        // Elsa may update the parent in another scope during resume. Track only the
+        // assignment so the next status read cannot reuse an outdated document.
+        var task = await db.WorkflowTaskAssignments.AsNoTracking().AwaitingAction()
+            .Include(a => a.WorkflowTask)
+            .SingleOrDefaultAsync(t => t.Id == target.TaskId && t.InstanceId == command.InstanceId, ct).ConfigureAwait(false);
         if (task is null)
         {
             return false;
         }
 
+        db.Entry(task).State = EntityState.Unchanged;
         task.Claim(attempt, action, user.GetUserId());
         try
         {
@@ -151,7 +155,7 @@ public sealed class TaskActions(WorkflowsDbContext db, ICurrentUser user, IServi
         {
             // Cancellation or the worker can record this same receipt first.
             db.ChangeTracker.Clear();
-            return accepted && await db.Assignments.AsNoTracking().AnyAsync(t =>
+            return accepted && await db.WorkflowTaskAssignments.AsNoTracking().AnyAsync(t =>
                 t.Id == target.TaskId && t.Status == "Completed" && t.ActionTaken == action, ct).ConfigureAwait(false);
         }
         return accepted;
