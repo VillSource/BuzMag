@@ -36,13 +36,6 @@ public sealed record StartWorkflowResult(
 /// Internal service for launching Elsa workflow instances from other modules.
 /// Not exposed as a public HTTP endpoint.
 /// </summary>
-public interface IWorkflowExecutionService
+public interface IWorkflowExecutionService: IWorkflowExecutionRunner, IWorkflowExecutionStopper
 {
-    Task<StartWorkflowResult> StartWorkflowAsync(
-        StartWorkflowRequest request,
-        CancellationToken cancellationToken = default);
-
-    Task<bool> CancelWorkflowAsync(
-        string workflowInstanceId,
-        CancellationToken cancellationToken = default);
 }

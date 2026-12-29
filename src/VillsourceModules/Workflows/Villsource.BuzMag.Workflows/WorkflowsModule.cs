@@ -47,6 +47,8 @@ public sealed class WorkflowsModule : IModule
         builder.Services.AddScoped<AssignmentEmailSender>();
         builder.Services.AddScoped<IIntegrationEventHandler<UserActionWorkflowWaited>, AssignmentEmailHandler>();
         builder.Services.AddValidatorsFromAssembly(typeof(WorkflowsModule).Assembly);
+        builder.Services.AddScoped<IWorkflowExecutionRunner, WorkflowExecutionRunner>();
+        builder.Services.AddScoped<IWorkflowExecutionStopper, WorkflowExecutionStopper>();
         builder.Services.AddScoped<IWorkflowExecutionService, WorkflowExecutionService>();
         builder.Services.AddScoped<IIntegrationEventHandler<WorkflowStatusUpdatedIntegrationEvent>, WorkflowStatusChannelRouter>();
         builder.Services.AddSingleton<IActivityDescriptorModifier, UserActionEventDescriptorModifier>();
