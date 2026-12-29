@@ -20,7 +20,7 @@ public sealed class UserActionEventDescriptorModifier : IActivityDescriptorModif
         }
 
         var eventNameInput = descriptor.Inputs.FirstOrDefault(
-            i => string.Equals(i.Name, nameof(UserActionActivityBase.EventName), StringComparison.OrdinalIgnoreCase));
+            i => string.Equals(i.Name, nameof(UserActionEvent.EventName), StringComparison.OrdinalIgnoreCase));
 
         if (eventNameInput is not null)
         {

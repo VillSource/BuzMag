@@ -1,35 +1,35 @@
-using Elsa.Common.Multitenancy;
 using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
 using Elsa.Workflows.Models;
 using Elsa.Workflows.UIHints;
-using FSH.Framework.Eventing.Abstractions;
+using Mediator;
 using Villsource.BuzMag.Workflows.Activities.OptionsProviders;
 using Villsource.BuzMag.Workflows.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Events;
+using Villsource.BuzMag.Workflows.Contracts.v1.ObjectStatus;
 
 namespace Villsource.BuzMag.Workflows.Activities;
 
 /// <summary>
-/// Elsa task activity that publishes a <see cref="WorkflowStatusUpdatedIntegrationEvent"/>
-/// back to the source object owner via channel <c>UpdateWfStatus:{sourceName}:{objectType}</c>.
+/// Elsa task activity that extracts object status update data from the workflow
+/// and publishes <see cref="UpdateObjectStatusRequested"/> via Mediator.
 /// </summary>
 [Activity(
     Version = 1,
     Namespace = "Villsource.BuzMag.Workflows",
     Category = WorkflowActivityConstants.Category,
     DisplayName = "Update Object Status",
-    Description = "Publishes an object status update integration event to channel 'UpdateWfStatus:{sourceName}:{objectType}'.",
+    Description =
+        "Publishes an object status update integration event to channel 'UpdateWfStatus:{sourceName}:{objectType}'.",
     Kind = ActivityKind.Task)]
 public class UpdateObjectStatusActivity : CodeActivity
 {
-    private const string EventSource = "Workflows";
-
     [Input(
         DisplayName = "Status",
-        Description = "Workflow status to send back to the source owner (e.g., Submitted, Approved, Rejected, Withdrawn, Returned, Cancelled).",
+        Description =
+            "Workflow status to send back to the source owner (e.g., Submitted, Approved, Rejected, Withdrawn, Returned, Cancelled).",
         UIHint = InputUIHints.DropDown,
         UIHandler = typeof(WorkflowStatusOptionsProvider),
         DefaultValue = nameof(WorkflowStatusType.Approved),
@@ -53,65 +53,36 @@ public class UpdateObjectStatusActivity : CodeActivity
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        string? status = Status.GetOrDefault(context)?.Trim();
-        if (string.IsNullOrWhiteSpace(status))
-        {
-            throw new InvalidOperationException("Workflow status is required for UpdateObjectStatusActivity.");
-        }
-
-        string? sourceName = TryResolveWorkflowValue(context, WorkflowInputKeys.SourceName)
-            ?? TryGetWorkflowPropertyString(context, "documentSource");
-        if (string.IsNullOrWhiteSpace(sourceName))
-        {
-            throw new InvalidOperationException(
-                $"SourceName is required for UpdateObjectStatusActivity. Set workflow input, variable, or property '{WorkflowInputKeys.SourceName}'.");
-        }
-
-        string? objectType = TryResolveWorkflowValue(context, WorkflowInputKeys.ObjectType)
-            ?? TryGetWorkflowPropertyString(context, "documentType");
-        if (string.IsNullOrWhiteSpace(objectType))
-        {
-            throw new InvalidOperationException(
-                $"ObjectType is required for UpdateObjectStatusActivity. Set workflow input, variable, or property '{WorkflowInputKeys.ObjectType}'.");
-        }
-
-        string correlationId = ResolveRequiredValue(
-            context.WorkflowExecutionContext.CorrelationId,
-            TryResolveWorkflowValue(context, WorkflowInputKeys.CorrelationId))
-            ?? context.WorkflowExecutionContext.Id;
-
+        string status = Status.Get(context);
         string? reason = Reason.GetOrDefault(context);
         Dictionary<string, object?>? eventContext = Context.GetOrDefault(context);
 
-        string? tenantId = context.GetService<ITenantAccessor>()?.TenantId;
-        DateTime occurredOnUtc = context.GetService<TimeProvider>()?.GetUtcNow().UtcDateTime ?? DateTime.UtcNow;
-        IEventBus eventBus = context.GetRequiredService<IEventBus>();
+        string sourceName = ResolveWorkflowValue(context, WorkflowInputKeys.SourceName);
+        string objectType = ResolveWorkflowValue(context, WorkflowInputKeys.ObjectType);
+        string correlationId = ResolveCorrelationId(context);
+        string workflowInstanceId = context.WorkflowExecutionContext.Id;
 
-        // Elsa persists these properties across waits. Order by workflow execution, not delivery time.
-        const string revisionKey = "buzmag:business-revision";
-        var properties = context.WorkflowExecutionContext.Properties;
-        long revision = properties.TryGetValue(revisionKey, out var previous)
-            ? checked(long.Parse(previous.ToString()!, System.Globalization.CultureInfo.InvariantCulture) + 1)
-            : 1;
-        properties[revisionKey] = revision;
-
-        var integrationEvent = new WorkflowStatusUpdatedIntegrationEvent(
-            Id: Guid.CreateVersion7(),
-            OccurredOnUtc: occurredOnUtc,
-            TenantId: tenantId,
-            CorrelationId: correlationId,
-            Source: EventSource,
+        var sender = context.GetRequiredService<ISender>();
+        var notification = new UpdateObjectStatusRequested(
+            Status: status,
             SourceName: sourceName,
             ObjectType: objectType,
-            WorkflowDefinitionId: context.WorkflowExecutionContext.Workflow.Identity?.DefinitionId ?? string.Empty,
-            WorkflowInstanceId: context.WorkflowExecutionContext.Id,
-            Status: status,
-            Reason: string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(),
+            CorrelationId: correlationId,
+            Reason: reason,
             Context: eventContext,
-            Revision: revision);
+            WorkflowInstanceId: workflowInstanceId);
 
-        await eventBus.PublishAsync(integrationEvent, context.CancellationToken).ConfigureAwait(false);
+        await sender.Send(notification, context.CancellationToken)
+            .ConfigureAwait(false);
     }
+
+    private static string ResolveWorkflowValue(ActivityExecutionContext context, string key) =>
+        TryResolveWorkflowValue(context, key) ??
+        throw new InvalidOperationException($"Cannot resolve workflow value '{key}'.");
+
+    private static string ResolveCorrelationId(ActivityExecutionContext context) =>
+        context.WorkflowExecutionContext.CorrelationId ??
+        throw new InvalidOperationException($"Cannot resolve CorrelationId");
 
     internal static string? TryResolveWorkflowValue(ActivityExecutionContext context, string key) =>
         TryGetWorkflowInputString(context, key)
@@ -179,21 +150,6 @@ public class UpdateObjectStatusActivity : CodeActivity
             !string.IsNullOrWhiteSpace(varText))
         {
             return varText.Trim();
-        }
-
-        return null;
-    }
-
-    private static string? ResolveRequiredValue(string? primary, string? fallback)
-    {
-        if (!string.IsNullOrWhiteSpace(primary))
-        {
-            return primary.Trim();
-        }
-
-        if (!string.IsNullOrWhiteSpace(fallback))
-        {
-            return fallback.Trim();
         }
 
         return null;

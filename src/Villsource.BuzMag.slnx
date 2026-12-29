@@ -112,7 +112,6 @@
   </Folder>
   <Folder Name="/VillsourceModules/Workflows/">
     <Project Path="VillsourceModules/Workflows/Villsource.BuzMag.Workflows.Contracts/Villsource.BuzMag.Workflows.Contracts.csproj" />
-    <Project Path="VillsourceModules/Workflows/Villsource.BuzMag.Workflows.Tests/Villsource.BuzMag.Workflows.Tests.csproj" />
     <Project Path="VillsourceModules/Workflows/Villsource.BuzMag.Workflows/Villsource.BuzMag.Workflows.csproj" />
   </Folder>
   <Folder Name="/VillsourceModules/Oidc/">

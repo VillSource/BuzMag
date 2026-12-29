@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Elsa.Workflows;
 using Elsa.Workflows.Management.Extensions;
 using FluentValidation;
 using FSH.Framework.Eventing.Abstractions;
@@ -48,10 +49,11 @@ public sealed class WorkflowsModule : IModule
         builder.Services.AddValidatorsFromAssembly(typeof(WorkflowsModule).Assembly);
         builder.Services.AddScoped<IWorkflowExecutionService, WorkflowExecutionService>();
         builder.Services.AddScoped<IIntegrationEventHandler<WorkflowStatusUpdatedIntegrationEvent>, WorkflowStatusChannelRouter>();
-        builder.Services.AddSingleton<global::Elsa.Workflows.IActivityDescriptorModifier, UserActionEventDescriptorModifier>();
-        builder.Services.AddScoped<global::Elsa.Workflows.IPropertyUIHandler, UserActionTypeOptionsProvider>();
-        builder.Services.AddScoped<global::Elsa.Workflows.IPropertyUIHandler, WorkflowStatusOptionsProvider>();
-        builder.Services.AddScoped<global::Elsa.Workflows.IPropertyUIHandler, JsonMetadataCodeEditorOptionsProvider>();
+        builder.Services.AddSingleton<IActivityDescriptorModifier, UserActionEventDescriptorModifier>();
+        builder.Services.AddScoped<IPropertyUIHandler, UserActionTypeOptionsProvider>();
+        builder.Services.AddScoped<IPropertyUIHandler, UserActorTypeOptionsProvider>();
+        builder.Services.AddScoped<IPropertyUIHandler, WorkflowStatusOptionsProvider>();
+        builder.Services.AddScoped<IPropertyUIHandler, JsonMetadataCodeEditorOptionsProvider>();
         builder.Services.AddActivitiesFrom<WorkflowsModule>();
     }
 
