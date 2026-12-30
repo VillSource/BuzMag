@@ -2,15 +2,18 @@ using Elsa.Workflows;
 using Elsa.Workflows.Management.Extensions;
 using FluentValidation;
 using FSH.Framework.Eventing.Abstractions;
+using FSH.Framework.Persistence;
 using FSH.Framework.Shared.Constants;
 using FSH.Framework.Web.Modules;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Villsource.BuzMag.Workflows.Activities.OptionsProviders;
 using Villsource.BuzMag.Workflows.Contracts.Authorization;
 using Villsource.BuzMag.Workflows.Contracts.Events;
 using Villsource.BuzMag.Workflows.Contracts.Services;
+using Villsource.BuzMag.Workflows.Data;
 using Villsource.BuzMag.Workflows.Events;
 using Villsource.BuzMag.Workflows.Features.v1.NotifyForAction;
 using Villsource.BuzMag.Workflows.Features.v1.NotifyForAction.Resolvers;
@@ -29,6 +32,9 @@ public sealed class WorkflowsModule : IModule
         ArgumentNullException.ThrowIfNull(builder);
 
         PermissionConstants.Register(WorkflowsPermissions.All);
+
+        builder.Services.AddHeroDbContext<WorkflowsDbContext>();
+        builder.Services.AddScoped<IDbInitializer, WorkflowsDbInitializer>();
 
         builder.Services.AddValidatorsFromAssembly(typeof(WorkflowsModule).Assembly);
         builder.Services.AddScoped<IWorkflowExecutionRunner, WorkflowExecutionRunner>();
@@ -49,6 +55,10 @@ public sealed class WorkflowsModule : IModule
         builder.Services.AddScoped<IPropertyUIHandler, WorkflowStatusOptionsProvider>();
         builder.Services.AddScoped<IPropertyUIHandler, JsonMetadataCodeEditorOptionsProvider>();
         builder.Services.AddActivitiesFrom<WorkflowsModule>();
+
+        builder.Services.AddHealthChecks().AddDbContextCheck<WorkflowsDbContext>(
+            name: "db:workflows",
+            failureStatus: HealthStatus.Unhealthy);
     }
 
     public void ConfigureMiddleware(Microsoft.AspNetCore.Builder.IApplicationBuilder app)

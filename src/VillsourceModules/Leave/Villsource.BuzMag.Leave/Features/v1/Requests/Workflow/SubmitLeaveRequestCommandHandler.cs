@@ -205,7 +205,7 @@ public sealed class SubmitLeaveRequestCommandHandler(
             .MaxAsync(x => (int?)x.AttemptNumber, cancellationToken)
             .ConfigureAwait(false) ?? 0) + 1;
 
-        string correlationId = $"leave:{request.ReferenceId}:{attemptNumber}";
+        string correlationId = $"leave:{request.ReferenceId}:{attemptNumber}{command.LeaveRequestRefId}";
         var payload = BuildWorkflowPayload(
             request,
             leaveType.ReferenceId,

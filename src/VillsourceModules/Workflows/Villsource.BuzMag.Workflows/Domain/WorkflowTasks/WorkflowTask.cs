@@ -1,0 +1,105 @@
+using System.Text.Json;
+using FSH.Framework.Core.Domain;
+using Villsource.Tool.UniqueKey;
+
+namespace Villsource.BuzMag.Workflows.Domain.WorkflowTasks;
+
+/// <summary>
+/// Records a workflow execution request dispatched to Elsa by <c>WorkflowExecutionRunner</c>.
+/// </summary>
+public sealed partial class WorkflowTask : AggregateRoot<Guid>, IAuditableEntity, ISoftDeletable
+{
+    public const string DefaultStatus = "Running";
+
+    private WorkflowTask() { }
+
+    public string ReferenceId { get; private set; } = VillsourceId.Key;
+    public string WorkflowDefinitionId { get; private set; } = default!;
+    public int WorkflowVersion { get; private set; }
+    public string WorkflowInstanceId { get; private set; } = default!;
+    public string CorrelationId { get; private set; } = default!;
+    public string SourceName { get; private set; } = default!;
+    public string ObjectType { get; private set; } = default!;
+    public JsonDocument? Context { get; private set; }
+    public string Status { get; private set; } = DefaultStatus;
+    public DateTimeOffset StartedAtUtc { get; private set; }
+
+    public static WorkflowTask Create(
+        string workflowDefinitionId,
+        int workflowVersion,
+        string workflowInstanceId,
+        string correlationId,
+        string sourceName,
+        string objectType,
+        IReadOnlyDictionary<string, object?>? context = null,
+        DateTimeOffset? startedAtUtc = null,
+        string? status = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(workflowDefinitionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(workflowInstanceId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(correlationId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(objectType);
+
+        if (workflowVersion <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(workflowVersion), "WorkflowVersion must be greater than zero.");
+        }
+
+        JsonDocument? contextDocument = ToJsonDocument(context);
+
+        return new WorkflowTask
+        {
+            Id = Guid.CreateVersion7(),
+            ReferenceId = VillsourceId.Key,
+            WorkflowDefinitionId = workflowDefinitionId.Trim(),
+            WorkflowVersion = workflowVersion,
+            WorkflowInstanceId = workflowInstanceId.Trim(),
+            CorrelationId = correlationId.Trim(),
+            SourceName = sourceName.Trim(),
+            ObjectType = objectType.Trim(),
+            Context = contextDocument,
+            Status = string.IsNullOrWhiteSpace(status) ? DefaultStatus : status.Trim(),
+            StartedAtUtc = startedAtUtc ?? DateTimeOffset.UtcNow
+        };
+    }
+
+    public void UpdateStatus(string status)
+    {
+        EnsureNotDeleted();
+        ArgumentException.ThrowIfNullOrWhiteSpace(status);
+        Status = status.Trim();
+    }
+
+    public void Delete(string? deletedBy = null)
+    {
+        if (IsDeleted) return;
+        IsDeleted = true;
+        DeletedOnUtc = DateTimeOffset.UtcNow;
+        DeletedBy = deletedBy;
+    }
+
+    private static JsonDocument? ToJsonDocument(IReadOnlyDictionary<string, object?>? context)
+    {
+        if (context is null || context.Count == 0)
+        {
+            return null;
+        }
+
+        var filtered = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in context.Where(e => e.Value is not null))
+        {
+            filtered[entry.Key] = entry.Value!;
+        }
+
+        return filtered.Count == 0 ? null : JsonSerializer.SerializeToDocument(filtered);
+    }
+
+    private void EnsureNotDeleted()
+    {
+        if (IsDeleted)
+        {
+            throw new InvalidOperationException($"WorkflowTask '{ReferenceId}' has already been deleted.");
+        }
+    }
+}

@@ -4,10 +4,13 @@ using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Models;
 using Elsa.Workflows.Runtime;
 using Elsa.Workflows.Runtime.Messages;
+using FSH.Framework.Core.Domain;
+using Mediator;
 using Microsoft.Extensions.Logging;
 using StartWorkflowRequest = Villsource.BuzMag.Workflows.Contracts.Services.StartWorkflowRequest;
 using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Services;
+using Villsource.BuzMag.Workflows.Domain.WorkflowTasks.Events;
 
 namespace Villsource.BuzMag.Workflows.Services;
 
@@ -18,6 +21,7 @@ namespace Villsource.BuzMag.Workflows.Services;
 public sealed partial class WorkflowExecutionRunner(
     IWorkflowRuntime workflowRuntime,
     IWorkflowDefinitionStore workflowDefinitionStore,
+    IPublisher publisher,
     ILogger<WorkflowExecutionRunner> logger)
     : IWorkflowExecutionRunner
 {
@@ -78,6 +82,19 @@ public sealed partial class WorkflowExecutionRunner(
             sourceName,
             objectType,
             correlationId);
+
+        var workflowExecuted = DomainEvent.Create((id, time) => new WorkflowExecuted(
+            WorkflowDefinitionId: definition.DefinitionId,
+            WorkflowVersion: definition.Version,
+            WorkflowInstanceId: response.WorkflowInstanceId,
+            SourceName: sourceName,
+            ObjectType: objectType,
+            Context: request.Context,
+            EventId: id,
+            OccurredOnUtc: time,
+            WorkflowCorrelationId: correlationId));
+
+        await publisher.Publish(workflowExecuted, cancellationToken).ConfigureAwait(false);
 
         return StartWorkflowResult.Success(
             response.WorkflowInstanceId,
