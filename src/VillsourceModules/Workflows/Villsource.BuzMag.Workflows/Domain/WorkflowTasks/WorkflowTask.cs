@@ -107,6 +107,22 @@ public sealed partial class WorkflowTask : AggregateRoot<Guid>, IAuditableEntity
         IsDeleted = true;
         DeletedOnUtc = DateTimeOffset.UtcNow;
         DeletedBy = deletedBy;
+
+        var @event = DomainEvent.Create((id, time) => new WorkflowTaskDeletedDomainEvent(
+            EventId: id,
+            OccurredOnUtc: time,
+            WorkflowTaskId: Id,
+            ReferenceId: ReferenceId,
+            WorkflowDefinitionId: WorkflowDefinitionId,
+            WorkflowVersion: WorkflowVersion,
+            WorkflowInstanceId: WorkflowInstanceId,
+            SourceName: SourceName,
+            ObjectType: ObjectType,
+            WorkflowCorrelationId: CorrelationId,
+            DeletedBy: DeletedBy,
+            DeletedOnUtc: DeletedOnUtc));
+
+        AddDomainEvent(@event);
     }
 
     private static JsonDocument? ToJsonDocument(IReadOnlyDictionary<string, object?>? context)
