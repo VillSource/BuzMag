@@ -3,9 +3,9 @@ using FSH.Framework.Core.Domain;
 namespace Villsource.BuzMag.Workflows.Domain.WorkflowTasks.Events;
 
 /// <summary>
-/// Domain event published after a published Elsa workflow instance has been created and started.
+/// Domain event raised when a <see cref="WorkflowTask"/> is created after a published Elsa workflow instance starts.
 /// </summary>
-public sealed record WorkflowExecuted(
+public sealed record WorkflowTaskCreatedDomainEvent(
     Guid EventId,
     DateTimeOffset OccurredOnUtc,
     string WorkflowDefinitionId,

@@ -4,13 +4,12 @@ using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Models;
 using Elsa.Workflows.Runtime;
 using Elsa.Workflows.Runtime.Messages;
-using FSH.Framework.Core.Domain;
-using Mediator;
 using Microsoft.Extensions.Logging;
 using StartWorkflowRequest = Villsource.BuzMag.Workflows.Contracts.Services.StartWorkflowRequest;
 using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Services;
-using Villsource.BuzMag.Workflows.Domain.WorkflowTasks.Events;
+using Villsource.BuzMag.Workflows.Data;
+using Villsource.BuzMag.Workflows.Domain.WorkflowTasks;
 
 namespace Villsource.BuzMag.Workflows.Services;
 
@@ -21,7 +20,7 @@ namespace Villsource.BuzMag.Workflows.Services;
 public sealed partial class WorkflowExecutionRunner(
     IWorkflowRuntime workflowRuntime,
     IWorkflowDefinitionStore workflowDefinitionStore,
-    IPublisher publisher,
+    WorkflowsDbContext dbContext,
     ILogger<WorkflowExecutionRunner> logger)
     : IWorkflowExecutionRunner
 {
@@ -83,18 +82,26 @@ public sealed partial class WorkflowExecutionRunner(
             objectType,
             correlationId);
 
-        var workflowExecuted = DomainEvent.Create((id, time) => new WorkflowExecuted(
-            WorkflowDefinitionId: definition.DefinitionId,
-            WorkflowVersion: definition.Version,
-            WorkflowInstanceId: response.WorkflowInstanceId,
-            SourceName: sourceName,
-            ObjectType: objectType,
-            Context: request.Context,
-            EventId: id,
-            OccurredOnUtc: time,
-            WorkflowCorrelationId: correlationId));
+        var workflowTask = WorkflowTask.Create(
+            workflowDefinitionId: definition.DefinitionId,
+            workflowVersion: definition.Version,
+            workflowInstanceId: response.WorkflowInstanceId,
+            correlationId: correlationId,
+            sourceName: sourceName,
+            objectType: objectType,
+            context: request.Context);
 
-        await publisher.Publish(workflowExecuted, cancellationToken).ConfigureAwait(false);
+        await dbContext.WorkflowTasks.AddAsync(workflowTask, cancellationToken).ConfigureAwait(false);
+        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        LogWorkflowTaskSaved(
+            logger,
+            workflowTask.Id,
+            workflowTask.WorkflowInstanceId,
+            workflowTask.WorkflowDefinitionId,
+            workflowTask.SourceName,
+            workflowTask.ObjectType,
+            workflowTask.CorrelationId);
 
         return StartWorkflowResult.Success(
             response.WorkflowInstanceId,
@@ -174,6 +181,19 @@ public sealed partial class WorkflowExecutionRunner(
         string workflowId,
         int workflowVersion,
         string workflowInstanceId,
+        string sourceName,
+        string objectType,
+        string correlationId);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message =
+            "Saved WorkflowTask {WorkflowTaskId} for instance {WorkflowInstanceId} ({WorkflowDefinitionId}) {SourceName}/{ObjectType} (CorrelationId: {CorrelationId})")]
+    private static partial void LogWorkflowTaskSaved(
+        ILogger logger,
+        Guid workflowTaskId,
+        string workflowInstanceId,
+        string workflowDefinitionId,
         string sourceName,
         string objectType,
         string correlationId);

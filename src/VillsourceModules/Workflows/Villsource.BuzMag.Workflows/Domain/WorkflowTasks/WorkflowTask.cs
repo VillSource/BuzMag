@@ -50,7 +50,7 @@ public sealed partial class WorkflowTask : AggregateRoot<Guid>, IAuditableEntity
 
         JsonDocument? contextDocument = ToJsonDocument(context);
 
-        return new WorkflowTask
+        var task = new WorkflowTask
         {
             Id = Guid.CreateVersion7(),
             ReferenceId = VillsourceId.Key,
@@ -64,6 +64,21 @@ public sealed partial class WorkflowTask : AggregateRoot<Guid>, IAuditableEntity
             Status = string.IsNullOrWhiteSpace(status) ? DefaultStatus : status.Trim(),
             StartedAtUtc = startedAtUtc ?? DateTimeOffset.UtcNow
         };
+
+        var @event = DomainEvent.Create((id, time) => new WorkflowTaskCreatedDomainEvent(
+            EventId: id,
+            OccurredOnUtc: time,
+            WorkflowDefinitionId: task.WorkflowDefinitionId,
+            WorkflowVersion: task.WorkflowVersion,
+            WorkflowInstanceId: task.WorkflowInstanceId,
+            SourceName: task.SourceName,
+            ObjectType: task.ObjectType,
+            Context: context,
+            WorkflowCorrelationId: task.CorrelationId));
+
+        task.AddDomainEvent(@event);
+
+        return task;
     }
 
     public void UpdateStatus(string status)
