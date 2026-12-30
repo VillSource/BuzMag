@@ -29,6 +29,11 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Anchor")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<JsonDocument>("Context")
                         .HasColumnType("jsonb")
                         .HasColumnName("ContextJson");
@@ -49,6 +54,10 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
 
                     b.Property<DateTimeOffset?>("DeletedOnUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Initiator")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
@@ -100,6 +109,8 @@ namespace Villsource.BuzMag.Migrations.PostgreSQL.Workflows
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Anchor");
 
                     b.HasIndex("CorrelationId");
 
