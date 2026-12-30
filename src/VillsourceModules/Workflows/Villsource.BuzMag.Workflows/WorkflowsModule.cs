@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Elsa.Workflows;
 using Elsa.Workflows.Management.Extensions;
 using FluentValidation;
@@ -5,11 +6,14 @@ using FSH.Framework.Eventing.Abstractions;
 using FSH.Framework.Persistence;
 using FSH.Framework.Shared.Constants;
 using FSH.Framework.Web.Modules;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Villsource.BuzMag.Workflows.Activities.OptionsProviders;
+using Villsource.BuzMag.Workflows.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Authorization;
 using Villsource.BuzMag.Workflows.Contracts.Events;
 using Villsource.BuzMag.Workflows.Contracts.Services;
@@ -17,6 +21,7 @@ using Villsource.BuzMag.Workflows.Data;
 using Villsource.BuzMag.Workflows.Events;
 using Villsource.BuzMag.Workflows.Features.v1.NotifyForAction;
 using Villsource.BuzMag.Workflows.Features.v1.NotifyForAction.Resolvers;
+using Villsource.BuzMag.Workflows.Features.v1.UserActions.Endpoints;
 using Villsource.BuzMag.Workflows.Modifiers;
 using Villsource.BuzMag.Workflows.Services;
 
@@ -70,5 +75,17 @@ public sealed class WorkflowsModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
+
+        var versionSet = endpoints.NewApiVersionSet()
+            .HasApiVersion(new ApiVersion(1))
+            .ReportApiVersions()
+            .Build();
+
+        var group = endpoints.MapGroup("api/v{version:apiVersion}/workflows")
+            .WithTags(ApiTags.Workflows)
+            .WithApiVersionSet(versionSet)
+            .RequireAuthorization();
+
+        group.MapUserActionEndpoints();
     }
 }
