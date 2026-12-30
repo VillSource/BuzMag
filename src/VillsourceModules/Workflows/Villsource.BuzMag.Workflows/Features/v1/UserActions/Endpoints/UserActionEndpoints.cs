@@ -42,6 +42,31 @@ public static class UserActionEndpoints
             .Produces<IReadOnlyList<PendingUserActionDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
+        group.MapPost("/", async (
+                [FromBody] TriggerUserActionRequest request,
+                ISender mediator,
+                CancellationToken cancellationToken) =>
+            {
+                var command = new TriggerUserActionCommand(
+                    InstanceId: request.InstanceId,
+                    Action: request.Action,
+                    Payload: request.Payload,
+                    Metadata: request.Metadata);
+
+                TriggerUserActionResponse result = await mediator
+                    .Send(command, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return Results.Ok(result);
+            })
+            .RequirePermission(WorkflowsPermissions.UserActions.Execute)
+            .WithName("TriggerWorkflowUserAction")
+            .WithSummary("Submit a user action to a workflow instance")
+            .Accepts<TriggerUserActionRequest>("application/json")
+            .WithDescription("Dispatches a UserActionEvent stimulus to an awaiting bookmark on the given workflow instance. Check dispatched even on HTTP 200; false means no matching waiting bookmark was found.")
+            .Produces<TriggerUserActionResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
         return app;
     }
 }

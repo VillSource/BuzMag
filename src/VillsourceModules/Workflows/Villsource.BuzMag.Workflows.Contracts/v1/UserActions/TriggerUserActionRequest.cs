@@ -16,6 +16,4 @@ public sealed record TriggerUserActionRequest(
     [property: Description("Optional JSON value passed to the workflow.")]
     object? Payload = null,
     [property: Description("Optional additional key-value pairs for this action.")]
-    Dictionary<string, object?>? Metadata = null,
-    [property: Description("Required for an assigned review. Use the assignmentRefId from the selected action.")]
-    string? AssignmentRefId = null);
+    Dictionary<string, object?>? Metadata = null);

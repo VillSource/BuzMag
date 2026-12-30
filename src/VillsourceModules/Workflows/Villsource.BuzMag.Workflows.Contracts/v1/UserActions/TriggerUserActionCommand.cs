@@ -9,5 +9,4 @@ public sealed record TriggerUserActionCommand(
     string InstanceId,
     string Action,
     object? Payload,
-    Dictionary<string, object?>? Metadata,
-    string? AssignmentRefId = null) : ICommand<TriggerUserActionResponse>;
+    Dictionary<string, object?>? Metadata) : ICommand<TriggerUserActionResponse>;
