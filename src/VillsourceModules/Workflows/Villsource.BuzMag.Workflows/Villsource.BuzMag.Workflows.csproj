@@ -13,6 +13,7 @@
       <ProjectReference Include="..\..\..\BuildingBlocks\Persistence\Persistence.csproj" />
       <ProjectReference Include="..\..\..\BuildingBlocks\Web\Web.csproj" />
       <ProjectReference Include="..\..\Elsa\Villsource.BuzMag.Elsa.Contracts\Villsource.BuzMag.Elsa.Contracts.csproj" />
+      <ProjectReference Include="..\..\Elsa\Villsource.BuzMag.Elsa.Core\Villsource.BuzMag.Elsa.Core.csproj" />
       <ProjectReference Include="..\..\Organization\Villsource.BuzMag.Organization.Contracts\Villsource.BuzMag.Organization.Contracts.csproj" />
       <ProjectReference Include="..\..\People\Villsource.BuzMag.People.Contracts\Villsource.BuzMag.People.Contracts.csproj" />
       <ProjectReference Include="..\Villsource.BuzMag.Workflows.Contracts\Villsource.BuzMag.Workflows.Contracts.csproj" />

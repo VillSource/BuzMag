@@ -1,4 +1,3 @@
-using Elsa.Expressions.Contracts;
 using Elsa.Expressions.Models;
 using Elsa.Extensions;
 using Elsa.Workflows;
@@ -7,6 +6,7 @@ using Elsa.Workflows.Models;
 using Elsa.Workflows.Runtime.Activities;
 using Elsa.Workflows.Runtime.Stimuli;
 using Elsa.Workflows.UIHints;
+using Villsource.BuzMag.Elsa.Core.Helpers;
 using Villsource.BuzMag.Workflows.Activities.OptionsProviders;
 using Villsource.BuzMag.Workflows.Constants;
 using Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
@@ -84,42 +84,13 @@ public class UserActionEvent()
 
     private async ValueTask<string> ResolveEventNameAsync(ExpressionExecutionContext context)
     {
-        string? action = await EvaluateStringInputAsync(Action, context).ConfigureAwait(false);
+        string? action = await context.EvaluateStringInputAsync(Action).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(action))
         {
             action = nameof(UserActionType.Submit);
         }
 
         return WorkflowActivityConstants.BuildUserActionEventName(action);
-    }
-
-    private static async ValueTask<string?> EvaluateStringInputAsync(
-        Input<string>? input,
-        ExpressionExecutionContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        if (input is null)
-        {
-            return null;
-        }
-
-        var blockReference = input.MemoryBlockReference();
-        if (!string.IsNullOrWhiteSpace(blockReference.Id) &&
-            context.TryGet(blockReference, out object? rawValue) &&
-            rawValue is string evaluated &&
-            !string.IsNullOrWhiteSpace(evaluated))
-        {
-            return evaluated;
-        }
-
-        if (input.Expression is not null)
-        {
-            var evaluator = context.GetRequiredService<IExpressionEvaluator>();
-            return await evaluator.EvaluateAsync<string>(input.Expression, context).ConfigureAwait(false);
-        }
-
-        return null;
     }
 
     private static ValueTask OnResumeAsync(ActivityExecutionContext context)
