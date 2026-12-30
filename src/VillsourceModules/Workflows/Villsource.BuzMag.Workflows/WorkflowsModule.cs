@@ -54,6 +54,7 @@ public sealed class WorkflowsModule : IModule
         builder.Services.AddScoped<IPropertyUIHandler, UserActorTypeOptionsProvider>();
         builder.Services.AddScoped<IPropertyUIHandler, WorkflowStatusOptionsProvider>();
         builder.Services.AddScoped<IPropertyUIHandler, JsonMetadataCodeEditorOptionsProvider>();
+        builder.Services.AddScoped<IWorkflowTaskService, WorkflowTaskService>();
         builder.Services.AddActivitiesFrom<WorkflowsModule>();
 
         builder.Services.AddHealthChecks().AddDbContextCheck<WorkflowsDbContext>(

@@ -1,4 +1,5 @@
 using FSH.Framework.Eventing.Abstractions;
+using System.Text.Json;
 
 namespace Villsource.BuzMag.Workflows.Contracts.Events;
 
@@ -13,17 +14,13 @@ public sealed record WorkflowStatusUpdatedIntegrationEvent(
     string? TenantId,
     string CorrelationId,
     string Source,
-    string SourceName,
     string ObjectType,
-    string WorkflowDefinitionId,
     string WorkflowInstanceId,
     string Status,
-    string? Reason = null,
-    IReadOnlyDictionary<string, object?>? Context = null,
-    long Revision = 0) : IIntegrationEvent
+    JsonDocument? Context = null ) : IIntegrationEvent
 {
     /// <summary>
-    /// Normalized channel key derived from <see cref="SourceName"/> and <see cref="ObjectType"/>.
+    /// Normalized channel key derived from <see cref="Source"/> and <see cref="ObjectType"/>.
     /// </summary>
-    public string Channel => WorkflowStatusChannels.Build(SourceName, ObjectType);
+    public string Channel => WorkflowStatusChannels.Build(Source, ObjectType);
 }

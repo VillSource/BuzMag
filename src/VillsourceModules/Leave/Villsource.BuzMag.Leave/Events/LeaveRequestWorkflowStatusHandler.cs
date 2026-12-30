@@ -35,7 +35,7 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
             return;
         }
 
-        string? actorId = ExtractActorId(integrationEvent.Context);
+        string? actorId = "MOCK-ACTOR-ID";
         string normalizedStatus = integrationEvent.Status.Trim();
 
         if (MatchesStatus(normalizedStatus, "Approve", "Approved"))
@@ -44,8 +44,7 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
                 new ApproveLeaveRequestCommand(
                     leaveRequestRefId,
                     integrationEvent.WorkflowInstanceId,
-                    actorId,
-                    integrationEvent.Reason),
+                    actorId),
                 ct).ConfigureAwait(false);
         }
         else if (MatchesStatus(normalizedStatus, "Reject", "Rejected"))
@@ -54,8 +53,7 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
                 new RejectLeaveRequestCommand(
                     leaveRequestRefId,
                     integrationEvent.WorkflowInstanceId,
-                    actorId,
-                    integrationEvent.Reason),
+                    actorId),
                 ct).ConfigureAwait(false);
         }
         else if (MatchesStatus(normalizedStatus, "Return", "Returned", "Returned"))
@@ -64,8 +62,7 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
                 new ReturnLeaveRequestCommand(
                     leaveRequestRefId,
                     integrationEvent.WorkflowInstanceId,
-                    actorId,
-                    integrationEvent.Reason),
+                    actorId),
                 ct).ConfigureAwait(false);
         }
         else if (MatchesStatus(normalizedStatus, "Cancel", "Cancelled", "Canceled", "Withdrawn"))
@@ -73,8 +70,7 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
             await sender.Send(
                 new CancelLeaveRequestCommand(
                     leaveRequestRefId,
-                    actorId,
-                    integrationEvent.Reason),
+                    actorId),
                 ct).ConfigureAwait(false);
         }
         else
@@ -142,23 +138,8 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
         return null;
     }
 
-    private static readonly string[] ActorContextKeys = ["actorId", "approvedBy", "updatedBy"];
-
     private static bool MatchesStatus(string status, params string[] candidates) =>
         Array.Exists(candidates, c => string.Equals(status, c, StringComparison.OrdinalIgnoreCase));
-
-    private static string? ExtractActorId(IReadOnlyDictionary<string, object?>? context)
-    {
-        if (context is null)
-        {
-            return null;
-        }
-
-        return ActorContextKeys
-            .Select(key => context.TryGetValue(key, out object? value) ? value as string : null)
-            .FirstOrDefault(actor => !string.IsNullOrWhiteSpace(actor))
-            ?.Trim();
-    }
 
     [LoggerMessage(
         Level = LogLevel.Warning,

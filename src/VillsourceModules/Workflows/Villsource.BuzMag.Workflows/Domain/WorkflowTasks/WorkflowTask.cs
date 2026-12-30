@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FSH.Framework.Core.Domain;
+using Villsource.BuzMag.Workflows.Domain.WorkflowTasks.Events;
 using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Workflows.Domain.WorkflowTasks;
@@ -43,7 +44,8 @@ public sealed partial class WorkflowTask : AggregateRoot<Guid>, IAuditableEntity
 
         if (workflowVersion <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(workflowVersion), "WorkflowVersion must be greater than zero.");
+            throw new ArgumentOutOfRangeException(nameof(workflowVersion),
+                "WorkflowVersion must be greater than zero.");
         }
 
         JsonDocument? contextDocument = ToJsonDocument(context);
@@ -69,6 +71,19 @@ public sealed partial class WorkflowTask : AggregateRoot<Guid>, IAuditableEntity
         EnsureNotDeleted();
         ArgumentException.ThrowIfNullOrWhiteSpace(status);
         Status = status.Trim();
+
+        var @event = DomainEvent.Create((id, time) => new WorkflowTaskStatusUpdatedDomainEvent(
+            EventId: id,
+            OccurredOnUtc: time,
+            SourceName: SourceName,
+            ObjectType: ObjectType,
+            WorkflowCorrelationId: CorrelationId,
+            WorkflowInstanceId: WorkflowInstanceId,
+            Status: status,
+            Context: Context
+        ));
+
+        AddDomainEvent(@event);
     }
 
     public void Delete(string? deletedBy = null)

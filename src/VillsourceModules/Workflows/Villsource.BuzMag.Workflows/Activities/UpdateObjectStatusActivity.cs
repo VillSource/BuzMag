@@ -3,18 +3,17 @@ using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
 using Elsa.Workflows.Models;
 using Elsa.Workflows.UIHints;
-using Mediator;
 using Villsource.BuzMag.Workflows.Activities.OptionsProviders;
 using Villsource.BuzMag.Workflows.Constants;
-using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Events;
-using Villsource.BuzMag.Workflows.Contracts.v1.ObjectStatus;
+using Villsource.BuzMag.Workflows.Contracts.Services;
+using Villsource.BuzMag.Workflows.Domain.WorkflowTasks.Events;
 
 namespace Villsource.BuzMag.Workflows.Activities;
 
 /// <summary>
 /// Elsa task activity that extracts object status update data from the workflow
-/// and publishes <see cref="UpdateObjectStatusRequested"/> via Mediator.
+/// and publishes <see cref="WorkflowTaskStatusUpdatedDomainEvent"/> via Mediator.
 /// </summary>
 [Activity(
     Version = 1,
@@ -37,13 +36,6 @@ public class UpdateObjectStatusActivity : CodeActivity
     public Input<string> Status { get; set; } = new(nameof(WorkflowStatusType.Approved));
 
     [Input(
-        DisplayName = "Reason",
-        Description = "Optional reason or comment explaining the status update.",
-        UIHint = InputUIHints.MultiLine,
-        Order = 2)]
-    public Input<string?> Reason { get; set; } = default!;
-
-    [Input(
         DisplayName = "Context",
         Description = "Optional key-value context dictionary to include in the status update event.",
         Order = 3)]
@@ -53,36 +45,17 @@ public class UpdateObjectStatusActivity : CodeActivity
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        string status = Status.Get(context);
-        string? reason = Reason.GetOrDefault(context);
-        Dictionary<string, object?>? eventContext = Context.GetOrDefault(context);
-
-        string sourceName = ResolveWorkflowValue(context, WorkflowInputKeys.SourceName);
-        string objectType = ResolveWorkflowValue(context, WorkflowInputKeys.ObjectType);
-        string correlationId = ResolveCorrelationId(context);
+        var status = Status.Get(context);
+        var eventContext = Context.GetOrDefault(context);
         string workflowInstanceId = context.WorkflowExecutionContext.Id;
 
-        var sender = context.GetRequiredService<ISender>();
-        var notification = new UpdateObjectStatusRequested(
-            Status: status,
-            SourceName: sourceName,
-            ObjectType: objectType,
-            CorrelationId: correlationId,
-            Reason: reason,
-            Context: eventContext,
-            WorkflowInstanceId: workflowInstanceId);
-
-        await sender.Send(notification, context.CancellationToken)
-            .ConfigureAwait(false);
+        var workflowTaskService = context.GetRequiredService<IWorkflowTaskService>();
+        await workflowTaskService.UpdateStatusAsync(
+            workflowInstanceId: workflowInstanceId,
+            status: status,
+            context: eventContext,
+            cancellationToken: context.CancellationToken);
     }
-
-    private static string ResolveWorkflowValue(ActivityExecutionContext context, string key) =>
-        TryResolveWorkflowValue(context, key) ??
-        throw new InvalidOperationException($"Cannot resolve workflow value '{key}'.");
-
-    private static string ResolveCorrelationId(ActivityExecutionContext context) =>
-        context.WorkflowExecutionContext.CorrelationId ??
-        throw new InvalidOperationException($"Cannot resolve CorrelationId");
 
     internal static string? TryResolveWorkflowValue(ActivityExecutionContext context, string key) =>
         TryGetWorkflowInputString(context, key)
