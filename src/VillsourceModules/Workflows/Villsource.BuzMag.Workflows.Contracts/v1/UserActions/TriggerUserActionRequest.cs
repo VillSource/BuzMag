@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
 
 /// <summary>
-/// Request body for triggering a <c>UserActionEvent</c> or <c>CustomUserActionEvent</c> activity
+/// Request body for triggering a <c>UserActionEvent</c> activity
 /// in a running workflow instance. Built-in names (Submit, Approve, Reject, Withdraw, Return)
 /// target <c>user-action:&lt;action&gt;</c>; any other name targets <c>user-action:custom:&lt;action&gt;</c>.
 /// </summary>

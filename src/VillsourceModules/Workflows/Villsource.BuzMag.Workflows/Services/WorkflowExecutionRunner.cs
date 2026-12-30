@@ -179,17 +179,4 @@ public sealed partial class WorkflowExecutionRunner(
         string sourceName,
         string objectType,
         string correlationId);
-
-    [LoggerMessage(
-        Level = LogLevel.Information,
-        Message =
-            "Saved WorkflowTask {WorkflowTaskId} for instance {WorkflowInstanceId} ({WorkflowDefinitionId}) {SourceName}/{ObjectType} (CorrelationId: {CorrelationId})")]
-    private static partial void LogWorkflowTaskSaved(
-        ILogger logger,
-        Guid workflowTaskId,
-        string workflowInstanceId,
-        string workflowDefinitionId,
-        string sourceName,
-        string objectType,
-        string correlationId);
 }

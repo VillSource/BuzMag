@@ -7,13 +7,11 @@ using Villsource.BuzMag.Workflows.Activities.OptionsProviders;
 using Villsource.BuzMag.Workflows.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Events;
 using Villsource.BuzMag.Workflows.Contracts.Services;
-using Villsource.BuzMag.Workflows.Domain.WorkflowTasks.Events;
 
 namespace Villsource.BuzMag.Workflows.Activities;
 
 /// <summary>
-/// Elsa task activity that extracts object status update data from the workflow
-/// and publishes <see cref="WorkflowTaskStatusUpdatedDomainEvent"/> via Mediator.
+/// Elsa task activity that updates the workflow task status via <see cref="IWorkflowTaskService"/>.
 /// </summary>
 [Activity(
     Version = 1,

@@ -18,8 +18,4 @@
       <ProjectReference Include="..\..\..\BuildingBlocks\Shared\Shared.csproj" />
     </ItemGroup>
 
-    <ItemGroup>
-      <Folder Include="v1\TaskStatus\" />
-    </ItemGroup>
-
 </Project>

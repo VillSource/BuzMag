@@ -12,7 +12,6 @@
     <ItemGroup>
       <ProjectReference Include="..\..\..\BuildingBlocks\Persistence\Persistence.csproj" />
       <ProjectReference Include="..\..\..\BuildingBlocks\Web\Web.csproj" />
-      <ProjectReference Include="..\..\Elsa\Villsource.BuzMag.Elsa.Contracts\Villsource.BuzMag.Elsa.Contracts.csproj" />
       <ProjectReference Include="..\..\Elsa\Villsource.BuzMag.Elsa.Core\Villsource.BuzMag.Elsa.Core.csproj" />
       <ProjectReference Include="..\..\Organization\Villsource.BuzMag.Organization.Contracts\Villsource.BuzMag.Organization.Contracts.csproj" />
       <ProjectReference Include="..\..\People\Villsource.BuzMag.People.Contracts\Villsource.BuzMag.People.Contracts.csproj" />
@@ -27,7 +26,6 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\..\..\Modules\Identity\Modules.Identity.Contracts\Modules.Identity.Contracts.csproj" />
       <ProjectReference Include="..\..\Core\Villsource.Tool.UniqueKey\Villsource.Tool.UniqueKey.csproj" />
       <PackageReference Include="Elsa" />
       <PackageReference Include="Riok.Mapperly" />

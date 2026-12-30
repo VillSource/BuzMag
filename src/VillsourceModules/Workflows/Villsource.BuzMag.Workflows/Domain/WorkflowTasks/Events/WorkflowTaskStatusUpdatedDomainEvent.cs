@@ -1,5 +1,4 @@
 using FSH.Framework.Core.Domain;
-using Mediator;
 using System.Text.Json;
 
 namespace Villsource.BuzMag.Workflows.Domain.WorkflowTasks.Events;

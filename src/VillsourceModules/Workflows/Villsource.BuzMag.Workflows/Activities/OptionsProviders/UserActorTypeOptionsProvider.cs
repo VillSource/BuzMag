@@ -1,7 +1,6 @@
 ﻿using Elsa.Workflows.UIHints.Dropdown;
 using System.Reflection;
 using Villsource.BuzMag.Workflows.Contracts.v1;
-using Villsource.BuzMag.Workflows.Contracts.v1.UserActions;
 
 namespace Villsource.BuzMag.Workflows.Activities.OptionsProviders;
 
