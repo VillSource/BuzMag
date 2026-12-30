@@ -10,6 +10,7 @@ using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Villsource.BuzMag.Workflows.Contracts.Services;
 using Villsource.BuzMag.Workflows.Data;
 using Villsource.BuzMag.Workflows.Domain.WorkflowTasks;
+using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Workflows.Services;
 
@@ -65,9 +66,24 @@ public sealed partial class WorkflowExecutionRunner(
             sourceName,
             request.Context);
 
+        var instantId = VillsourceId.Key;
+        
+        var workflowTask = WorkflowTask.Create(
+            workflowDefinitionId: definition.DefinitionId,
+            workflowVersion: definition.Version,
+            workflowInstanceId: instantId,
+            correlationId: correlationId,
+            sourceName: sourceName,
+            objectType: objectType,
+            context: request.Context);
+
+        await dbContext.WorkflowTasks.AddAsync(workflowTask, cancellationToken).ConfigureAwait(false);
+        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
         var client = await workflowRuntime
-            .CreateClientAsync(cancellationToken)
+            .CreateClientAsync(instantId, cancellationToken)
             .ConfigureAwait(false);
+
 
         var response = await client
             .CreateAndRunInstanceAsync(runRequest, cancellationToken)
@@ -81,28 +97,7 @@ public sealed partial class WorkflowExecutionRunner(
             sourceName,
             objectType,
             correlationId);
-
-        var workflowTask = WorkflowTask.Create(
-            workflowDefinitionId: definition.DefinitionId,
-            workflowVersion: definition.Version,
-            workflowInstanceId: response.WorkflowInstanceId,
-            correlationId: correlationId,
-            sourceName: sourceName,
-            objectType: objectType,
-            context: request.Context);
-
-        await dbContext.WorkflowTasks.AddAsync(workflowTask, cancellationToken).ConfigureAwait(false);
-        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-
-        LogWorkflowTaskSaved(
-            logger,
-            workflowTask.Id,
-            workflowTask.WorkflowInstanceId,
-            workflowTask.WorkflowDefinitionId,
-            workflowTask.SourceName,
-            workflowTask.ObjectType,
-            workflowTask.CorrelationId);
-
+        
         return StartWorkflowResult.Success(
             response.WorkflowInstanceId,
             definition.DefinitionId,
