@@ -21,6 +21,8 @@ public sealed partial class WorkflowTask : AggregateRoot<Guid>, IAuditableEntity
     public string CorrelationId { get; private set; } = default!;
     public string SourceName { get; private set; } = default!;
     public string ObjectType { get; private set; } = default!;
+    public string Anchor { get; private set; } = default!;
+    public string? Initiator { get; private set; }
     public JsonDocument? Context { get; private set; }
     public string Status { get; private set; } = DefaultStatus;
     public DateTimeOffset StartedAtUtc { get; private set; }
@@ -32,6 +34,8 @@ public sealed partial class WorkflowTask : AggregateRoot<Guid>, IAuditableEntity
         string correlationId,
         string sourceName,
         string objectType,
+        string anchor,
+        string? initiator = null,
         IReadOnlyDictionary<string, object?>? context = null,
         DateTimeOffset? startedAtUtc = null,
         string? status = null)
@@ -41,6 +45,7 @@ public sealed partial class WorkflowTask : AggregateRoot<Guid>, IAuditableEntity
         ArgumentException.ThrowIfNullOrWhiteSpace(correlationId);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
         ArgumentException.ThrowIfNullOrWhiteSpace(objectType);
+        ArgumentException.ThrowIfNullOrWhiteSpace(anchor);
 
         if (workflowVersion <= 0)
         {
@@ -60,6 +65,8 @@ public sealed partial class WorkflowTask : AggregateRoot<Guid>, IAuditableEntity
             CorrelationId = correlationId.Trim(),
             SourceName = sourceName.Trim(),
             ObjectType = objectType.Trim(),
+            Anchor = anchor.Trim(),
+            Initiator = string.IsNullOrWhiteSpace(initiator) ? null : initiator.Trim(),
             Context = contextDocument,
             Status = string.IsNullOrWhiteSpace(status) ? DefaultStatus : status.Trim(),
             StartedAtUtc = startedAtUtc ?? DateTimeOffset.UtcNow
@@ -73,6 +80,8 @@ public sealed partial class WorkflowTask : AggregateRoot<Guid>, IAuditableEntity
             WorkflowInstanceId: task.WorkflowInstanceId,
             SourceName: task.SourceName,
             ObjectType: task.ObjectType,
+            Anchor: task.Anchor,
+            Initiator: task.Initiator,
             Context: context,
             WorkflowCorrelationId: task.CorrelationId));
 

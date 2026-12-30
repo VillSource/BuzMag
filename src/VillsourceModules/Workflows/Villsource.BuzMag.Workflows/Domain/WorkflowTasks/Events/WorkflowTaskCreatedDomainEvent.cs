@@ -13,5 +13,7 @@ public sealed record WorkflowTaskCreatedDomainEvent(
     string WorkflowInstanceId,
     string SourceName,
     string ObjectType,
+    string Anchor,
+    string? Initiator,
     IReadOnlyDictionary<string, object?>? Context,
     string WorkflowCorrelationId) : DomainEvent(EventId, OccurredOnUtc);

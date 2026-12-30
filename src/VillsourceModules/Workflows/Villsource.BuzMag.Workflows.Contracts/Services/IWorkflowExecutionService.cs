@@ -1,6 +1,14 @@
 namespace Villsource.BuzMag.Workflows.Contracts.Services;
 
 /// <summary>
+/// Identifies the workflow author: the anchor (subject person/owner whose org context drives resolution)
+/// and the optional initiator (the user/actor who triggered the workflow).
+/// </summary>
+public sealed record WorkflowAuthor(
+    string Anchor,
+    string? Initiator = null);
+
+/// <summary>
 /// Request to start a published workflow instance for a domain object.
 /// </summary>
 public sealed record StartWorkflowRequest(
@@ -8,6 +16,7 @@ public sealed record StartWorkflowRequest(
     string CorrelationId,
     string ObjectType,
     string SourceName,
+    WorkflowAuthor Author,
     IReadOnlyDictionary<string, object?>? Context = null);
 
 /// <summary>

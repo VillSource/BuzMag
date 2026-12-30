@@ -243,12 +243,19 @@ public sealed class SubmitLeaveRequestCommandHandler(
 
         try
         {
+            string? initiator = !string.IsNullOrWhiteSpace(command.ActorId)
+                ? command.ActorId.Trim()
+                : ((IAuditableEntity)request).CreatedBy;
+
             dispatchResult = await workflowExecutionService.StartWorkflowAsync(
                 new StartWorkflowRequest(
                     WorkflowId: binding.WorkflowDefinitionId,
                     CorrelationId: correlationId,
                     ObjectType: LeaveModuleConstants.LeaveRequestDocumentTypeCode,
                     SourceName: LeaveModuleConstants.ModuleName,
+                    Author: new WorkflowAuthor(
+                        Anchor: request.EmployeeRefId,
+                        Initiator: initiator),
                     Context: inputMap),
                 cancellationToken).ConfigureAwait(false);
 

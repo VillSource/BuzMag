@@ -21,6 +21,7 @@ public sealed class WorkflowTaskConfiguration : IEntityTypeConfiguration<Workflo
             .HasFilter("\"IsDeleted\" = FALSE");
         builder.HasIndex(x => x.CorrelationId);
         builder.HasIndex(x => new { x.SourceName, x.ObjectType });
+        builder.HasIndex(x => x.Anchor);
         builder.HasIndex(x => x.WorkflowDefinitionId);
         builder.HasIndex(x => x.Status);
         builder.HasIndex(x => x.StartedAtUtc);
@@ -32,6 +33,8 @@ public sealed class WorkflowTaskConfiguration : IEntityTypeConfiguration<Workflo
         builder.Property(x => x.CorrelationId).HasMaxLength(200).IsRequired();
         builder.Property(x => x.SourceName).HasMaxLength(150).IsRequired();
         builder.Property(x => x.ObjectType).HasMaxLength(150).IsRequired();
+        builder.Property(x => x.Anchor).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.Initiator).HasMaxLength(200);
         builder.Property(x => x.Context)
             .HasColumnName("ContextJson")
             .HasColumnType("jsonb");

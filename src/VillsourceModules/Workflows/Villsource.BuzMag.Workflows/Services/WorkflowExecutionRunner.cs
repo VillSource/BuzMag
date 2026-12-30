@@ -41,6 +41,10 @@ public sealed partial class WorkflowExecutionRunner(
         string correlationId = request.CorrelationId.Trim();
         string objectType = request.ObjectType.Trim();
         string sourceName = request.SourceName.Trim();
+        string anchor = request.Author.Anchor.Trim();
+        string? initiator = string.IsNullOrWhiteSpace(request.Author.Initiator)
+            ? null
+            : request.Author.Initiator.Trim();
 
         var definition = await workflowDefinitionStore
             .FindAsync(
@@ -64,6 +68,8 @@ public sealed partial class WorkflowExecutionRunner(
             correlationId,
             objectType,
             sourceName,
+            anchor,
+            initiator,
             request.Context);
 
         var instantId = VillsourceId.Key;
@@ -75,6 +81,8 @@ public sealed partial class WorkflowExecutionRunner(
             correlationId: correlationId,
             sourceName: sourceName,
             objectType: objectType,
+            anchor: anchor,
+            initiator: initiator,
             context: request.Context);
 
         await dbContext.WorkflowTasks.AddAsync(workflowTask, cancellationToken).ConfigureAwait(false);
@@ -115,6 +123,10 @@ public sealed partial class WorkflowExecutionRunner(
             return "ObjectType is required.";
         if (string.IsNullOrWhiteSpace(request.SourceName))
             return "SourceName is required.";
+        if (request.Author is null)
+            return "Author is required.";
+        if (string.IsNullOrWhiteSpace(request.Author.Anchor))
+            return "Author.Anchor is required.";
 
         return null;
     }
@@ -124,21 +136,33 @@ public sealed partial class WorkflowExecutionRunner(
         string correlationId,
         string objectType,
         string sourceName,
-        IReadOnlyDictionary<string, object?>? context) =>
-        new()
+        string anchor,
+        string? initiator,
+        IReadOnlyDictionary<string, object?>? context)
+    {
+        var input = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            [WorkflowInputKeys.SourceName] = sourceName,
+            [WorkflowInputKeys.ObjectType] = objectType,
+            [WorkflowInputKeys.CorrelationId] = correlationId,
+            [WorkflowInputKeys.Anchor] = anchor,
+            [WorkflowInputKeys.Context] = CopyContext(context)
+        };
+
+        if (initiator is not null)
+        {
+            input[WorkflowInputKeys.Initiator] = initiator;
+        }
+
+        return new CreateAndRunWorkflowInstanceRequest
         {
             WorkflowDefinitionHandle = WorkflowDefinitionHandle.ByDefinitionId(
                 workflowId,
                 VersionOptions.Published),
             CorrelationId = correlationId,
-            Input = new Dictionary<string, object>(StringComparer.Ordinal)
-            {
-                [WorkflowInputKeys.SourceName] = sourceName,
-                [WorkflowInputKeys.ObjectType] = objectType,
-                [WorkflowInputKeys.CorrelationId] = correlationId,
-                [WorkflowInputKeys.Context] = CopyContext(context)
-            }
+            Input = input
         };
+    }
 
     private static Dictionary<string, object> CopyContext(IReadOnlyDictionary<string, object?>? context)
     {

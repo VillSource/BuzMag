@@ -4,8 +4,10 @@ using Elsa.Workflows.Attributes;
 using Elsa.Workflows.Models;
 using Elsa.Workflows.UIHints;
 using Mediator;
+using Villsource.BuzMag.Elsa.Core.Helpers;
 using Villsource.BuzMag.Workflows.Activities.OptionsProviders;
 using Villsource.BuzMag.Workflows.Constants;
+using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Villsource.BuzMag.Workflows.Contracts.v1;
 using Villsource.BuzMag.Workflows.Contracts.v1.NotifyForAction;
 
@@ -41,6 +43,11 @@ public sealed class NotifyForAction : CodeActivity
 
         string actorType = ActorType.Get(context);
         string? actorId = ActorId.GetOrDefault(context);
+        if (string.IsNullOrWhiteSpace(actorId))
+        {
+            actorId = context.TryResolveWorkflowValue(WorkflowInputKeys.Anchor);
+        }
+
         string workflowInstanceId = context.WorkflowExecutionContext.Id;
         string? correlationId = context.WorkflowExecutionContext.CorrelationId;
 
