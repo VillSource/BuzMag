@@ -1,8 +1,8 @@
 namespace Villsource.BuzMag.Workflows.Contracts.Services;
 
 /// <summary>
-/// Identifies the workflow author: the anchor (subject person/owner whose org context drives resolution)
-/// and the optional initiator (the user/actor who triggered the workflow).
+/// Identifies the workflow author using Person reference IDs: the anchor (subject person/owner
+/// whose org context drives resolution) and the optional initiator (the person who triggered the workflow).
 /// </summary>
 public sealed record WorkflowAuthor(
     string Anchor,

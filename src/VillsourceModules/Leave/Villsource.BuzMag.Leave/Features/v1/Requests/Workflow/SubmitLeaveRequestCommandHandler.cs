@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using FluentValidation;
+using FSH.Framework.Core.Context;
 using FSH.Framework.Core.Domain;
 using FSH.Framework.Core.Exceptions;
 using Villsource.BuzMag.Workflows.Contracts.Constants;
@@ -33,7 +34,8 @@ public sealed class SubmitLeaveRequestCommandHandler(
     ILeaveCalculationService calculationService,
     ILeaveBalanceLockProvider balanceLockProvider,
     IWorkflowExecutionService workflowExecutionService,
-    IPeopleDirectoryService peopleDirectoryService)
+    IPeopleDirectoryService peopleDirectoryService,
+    ICurrentUser? currentUser = null)
     : ICommandHandler<SubmitLeaveRequestCommand, LeaveSubmissionResultDto>
 {
     private static readonly JsonSerializerOptions PayloadSerializerOptions = new(JsonSerializerDefaults.Web);
@@ -243,9 +245,14 @@ public sealed class SubmitLeaveRequestCommandHandler(
 
         try
         {
-            string? initiator = !string.IsNullOrWhiteSpace(command.ActorId)
-                ? command.ActorId.Trim()
-                : ((IAuditableEntity)request).CreatedBy;
+            string? initiator = await ResolveInitiatorPersonRefIdAsync(
+                command.ActorId,
+                ((IAuditableEntity)request).CreatedBy,
+                cancellationToken).ConfigureAwait(false);
+
+            string anchor = !string.IsNullOrWhiteSpace(employeeContext.PersonRefId)
+                ? employeeContext.PersonRefId
+                : request.EmployeeRefId;
 
             dispatchResult = await workflowExecutionService.StartWorkflowAsync(
                 new StartWorkflowRequest(
@@ -254,7 +261,7 @@ public sealed class SubmitLeaveRequestCommandHandler(
                     ObjectType: LeaveModuleConstants.LeaveRequestDocumentTypeCode,
                     SourceName: LeaveModuleConstants.ModuleName,
                     Author: new WorkflowAuthor(
-                        Anchor: request.EmployeeRefId,
+                        Anchor: anchor,
                         Initiator: initiator),
                     Context: inputMap),
                 cancellationToken).ConfigureAwait(false);
@@ -337,6 +344,59 @@ public sealed class SubmitLeaveRequestCommandHandler(
             balance.Available);
     }
 
+    private async Task<string?> ResolveInitiatorPersonRefIdAsync(
+        string? actorId,
+        string? createdBy,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(actorId))
+        {
+            string trimmedActorId = actorId.Trim();
+
+            var personByRef = await peopleDirectoryService
+                .GetPersonByRefIdAsync(trimmedActorId, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (personByRef is not null)
+            {
+                return personByRef.PersonRefId;
+            }
+
+            var personByActorUser = await peopleDirectoryService
+                .GetPersonByUserIdAsync(trimmedActorId, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (personByActorUser is not null)
+            {
+                return personByActorUser.PersonRefId;
+            }
+        }
+
+        string? userId = null;
+        if (currentUser is not null && currentUser.IsAuthenticated())
+        {
+            Guid currentUserId = currentUser.GetUserId();
+            if (currentUserId != Guid.Empty)
+            {
+                userId = currentUserId.ToString();
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(userId) && !string.IsNullOrWhiteSpace(createdBy))
+        {
+            userId = createdBy.Trim();
+        }
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return null;
+        }
+
+        var person = await peopleDirectoryService
+            .GetPersonByUserIdAsync(userId, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        return person?.PersonRefId;
+    }
+
     private async Task<EmployeeWorkflowContext> ResolveEmployeeContextAsync(
         string employeeRefId,
         CancellationToken cancellationToken)
@@ -349,6 +409,7 @@ public sealed class SubmitLeaveRequestCommandHandler(
         {
             return new EmployeeWorkflowContext(
                 employeeRefId,
+                null,
                 "UNKNOWN",
                 "Unknown Employee",
                 null,
@@ -372,6 +433,7 @@ public sealed class SubmitLeaveRequestCommandHandler(
 
         return new EmployeeWorkflowContext(
             employeeRefId,
+            worker.PersonRefId,
             worker.WorkerCode,
             worker.FullName,
             worker.WorkLocationTaxBranchRefId,
@@ -591,6 +653,7 @@ public sealed class SubmitLeaveRequestCommandHandler(
 
     private sealed record EmployeeWorkflowContext(
         string EmployeeRefId,
+        string? PersonRefId,
         string EmployeeCode,
         string FullName,
         string? BranchRefId,
