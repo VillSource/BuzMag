@@ -110,7 +110,7 @@ public sealed class ApproveLeaveRequestCommandHandler(
                 DateTime.UtcNow,
                 tenantId,
                 command.WorkflowInstanceId,
-                "Leave",
+                LeaveModuleConstants.ModuleName,
                 request.ReferenceId,
                 request.RequestNo,
                 request.EmployeeRefId,

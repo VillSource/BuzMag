@@ -112,7 +112,7 @@ public sealed class CancelLeaveRequestCommandHandler(
                 DateTime.UtcNow,
                 tenantId,
                 activeWorkflowInstanceId ?? request.RequestNo,
-                "Leave",
+                LeaveModuleConstants.ModuleName,
                 request.ReferenceId,
                 request.RequestNo,
                 request.EmployeeRefId,

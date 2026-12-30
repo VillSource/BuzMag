@@ -205,7 +205,13 @@ public sealed class SubmitLeaveRequestCommandHandler(
             .MaxAsync(x => (int?)x.AttemptNumber, cancellationToken)
             .ConfigureAwait(false) ?? 0) + 1;
 
-        string correlationId = $"leave:{request.ReferenceId}:{attemptNumber}{command.LeaveRequestRefId}";
+        string documentKey = !string.IsNullOrWhiteSpace(request.RequestNo)
+            ? request.RequestNo.Trim()
+            : request.ReferenceId;
+#pragma warning disable CA1308 // Correlation ID prefix intentionally uses lowercase source:objectType format.
+        string correlationId =
+            $"{LeaveModuleConstants.ModuleName.ToLowerInvariant()}:{LeaveModuleConstants.LeaveRequestDocumentTypeCode.ToLowerInvariant()}:{documentKey}";
+#pragma warning restore CA1308
         var payload = BuildWorkflowPayload(
             request,
             leaveType.ReferenceId,

@@ -1,6 +1,8 @@
+using System.Text.Json;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Contracts.v1.Requests;
 using Villsource.BuzMag.Leave.Data;
 using Villsource.BuzMag.Workflows.Contracts.Events;
@@ -18,6 +20,9 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
     ILogger<LeaveRequestWorkflowStatusHandler> logger)
     : IWorkflowStatusUpdatedConsumer
 {
+    private static readonly string[] ActorContextKeys = ["actorId", "approvedBy", "updatedBy"];
+    private static readonly string[] ReasonContextKeys = ["reason", "comment", "remark"];
+
     public async Task HandleAsync(WorkflowStatusUpdatedIntegrationEvent integrationEvent, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(integrationEvent);
@@ -35,43 +40,57 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
             return;
         }
 
-        string? actorId = "MOCK-ACTOR-ID";
+        string? actorId = ExtractContextString(integrationEvent.Context, ActorContextKeys);
+        string? reason = ExtractContextString(integrationEvent.Context, ReasonContextKeys);
         string normalizedStatus = integrationEvent.Status.Trim();
 
-        if (MatchesStatus(normalizedStatus, "Approve", "Approved"))
+        if (MatchesStatus(normalizedStatus, nameof(WorkflowStatusType.Approved), "Approve"))
         {
             await sender.Send(
                 new ApproveLeaveRequestCommand(
                     leaveRequestRefId,
                     integrationEvent.WorkflowInstanceId,
-                    actorId),
+                    actorId,
+                    reason),
                 ct).ConfigureAwait(false);
         }
-        else if (MatchesStatus(normalizedStatus, "Reject", "Rejected"))
+        else if (MatchesStatus(normalizedStatus, nameof(WorkflowStatusType.Rejected), "Reject"))
         {
             await sender.Send(
                 new RejectLeaveRequestCommand(
                     leaveRequestRefId,
                     integrationEvent.WorkflowInstanceId,
-                    actorId),
+                    actorId,
+                    reason),
                 ct).ConfigureAwait(false);
         }
-        else if (MatchesStatus(normalizedStatus, "Return", "Returned", "Returned"))
+        else if (MatchesStatus(normalizedStatus, nameof(WorkflowStatusType.Returned), "Return"))
         {
             await sender.Send(
                 new ReturnLeaveRequestCommand(
                     leaveRequestRefId,
                     integrationEvent.WorkflowInstanceId,
-                    actorId),
+                    actorId,
+                    reason),
                 ct).ConfigureAwait(false);
         }
-        else if (MatchesStatus(normalizedStatus, "Cancel", "Cancelled", "Canceled", "Withdrawn"))
+        else if (MatchesStatus(
+                     normalizedStatus,
+                     nameof(WorkflowStatusType.Cancelled),
+                     nameof(WorkflowStatusType.Withdrawn),
+                     "Cancel",
+                     "Canceled"))
         {
             await sender.Send(
                 new CancelLeaveRequestCommand(
                     leaveRequestRefId,
-                    actorId),
+                    actorId,
+                    reason),
                 ct).ConfigureAwait(false);
+        }
+        else if (MatchesStatus(normalizedStatus, nameof(WorkflowStatusType.Submitted), "Submit"))
+        {
+            // Leave request is already marked SUBMITTED during dispatch.
         }
         else
         {
@@ -88,9 +107,12 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
         CancellationToken ct)
     {
         // An earlier attempt may still deliver a cancellation after resubmission.
-        // Validate the correlation before falling back to a document lookup.
+        // Multiple attempts can share the same correlationId (document number), so validate against the latest attempt.
         var execution = await dbContext.LeaveWorkflowExecutions.AsNoTracking()
-            .SingleOrDefaultAsync(x => x.CorrelationId == integrationEvent.CorrelationId, ct).ConfigureAwait(false);
+            .Where(x => x.CorrelationId == integrationEvent.CorrelationId)
+            .OrderByDescending(x => x.AttemptNumber)
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false);
         if (execution is not null)
         {
             if (execution.WorkflowInstanceId is not null && execution.WorkflowInstanceId != integrationEvent.WorkflowInstanceId)
@@ -120,10 +142,14 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
         if (!string.IsNullOrWhiteSpace(integrationEvent.CorrelationId))
         {
             string correlationId = integrationEvent.CorrelationId.Trim();
+            const string prefix = $"{LeaveModuleConstants.ModuleName}:{LeaveModuleConstants.LeaveRequestDocumentTypeCode}:";
+            string documentKey = correlationId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                ? correlationId[prefix.Length..].Trim()
+                : correlationId;
 
             string? byRefOrNo = await dbContext.LeaveRequests
                 .AsNoTracking()
-                .Where(x => (x.ReferenceId == correlationId || x.RequestNo == correlationId) &&
+                .Where(x => (x.ReferenceId == documentKey || x.RequestNo == documentKey) &&
                     (x.CurrentWorkflowInstanceId == null || x.CurrentWorkflowInstanceId == integrationEvent.WorkflowInstanceId))
                 .Select(x => x.ReferenceId)
                 .FirstOrDefaultAsync(ct)
@@ -140,6 +166,32 @@ public sealed partial class LeaveRequestWorkflowStatusHandler(
 
     private static bool MatchesStatus(string status, params string[] candidates) =>
         Array.Exists(candidates, c => string.Equals(status, c, StringComparison.OrdinalIgnoreCase));
+
+    private static string? ExtractContextString(JsonDocument? context, string[] keys)
+    {
+        if (context is null || context.RootElement.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        foreach (string key in keys)
+        {
+            foreach (JsonProperty property in context.RootElement.EnumerateObject())
+            {
+                if (string.Equals(property.Name, key, StringComparison.OrdinalIgnoreCase)
+                    && property.Value.ValueKind == JsonValueKind.String)
+                {
+                    string? value = property.Value.GetString();
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        return value.Trim();
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
 
     [LoggerMessage(
         Level = LogLevel.Warning,
