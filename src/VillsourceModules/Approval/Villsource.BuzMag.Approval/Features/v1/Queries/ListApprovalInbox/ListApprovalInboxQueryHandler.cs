@@ -59,7 +59,12 @@ public sealed class ListApprovalInboxQueryHandler(
                      && review.Status == ApprovalReviewStatus.Pending
                      && !doc.IsDeleted
                      && (doc.Status == ApprovalDocumentStatus.Submitted || doc.Status == ApprovalDocumentStatus.InReview)
-               select new JoinedReview(review, doc, stage);
+               select new JoinedReview
+               {
+                   Review = review,
+                   Document = doc,
+                   Stage = stage,
+               };
     }
 
     private static IQueryable<JoinedReview> ApplyFilters(
@@ -171,10 +176,12 @@ public sealed class ListApprovalInboxQueryHandler(
             IsOverdue: row.DueAtUtc.HasValue && row.DueAtUtc.Value < nowUtc);
     }
 
-    private sealed record JoinedReview(
-        ApprovalReview Review,
-        ApprovalDocument Document,
-        ApprovalStage Stage);
+    private sealed class JoinedReview
+    {
+        public required ApprovalReview Review { get; init; }
+        public required ApprovalDocument Document { get; init; }
+        public required ApprovalStage Stage { get; init; }
+    }
 
     private sealed record InboxRow(
         ApprovalReviewRefId ReviewRefId,

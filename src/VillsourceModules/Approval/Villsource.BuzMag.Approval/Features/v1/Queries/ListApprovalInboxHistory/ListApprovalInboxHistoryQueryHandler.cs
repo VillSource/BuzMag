@@ -60,7 +60,12 @@ public sealed class ListApprovalInboxHistoryQueryHandler(
                join stage in dbContext.ApprovalStages.AsNoTracking() on review.ApprovalStageId equals stage.Id
                where review.ReviewerUserId == userId
                      && !doc.IsDeleted
-               select new JoinedReview(review, doc, stage);
+               select new JoinedReview
+               {
+                   Review = review,
+                   Document = doc,
+                   Stage = stage,
+               };
     }
 
     private static IQueryable<JoinedReview> ApplyDocumentFilters(
@@ -225,10 +230,12 @@ public sealed class ListApprovalInboxHistoryQueryHandler(
             : dueAtUtc.Value < nowUtc;
     }
 
-    private sealed record JoinedReview(
-        ApprovalReview Review,
-        ApprovalDocument Document,
-        ApprovalStage Stage);
+    private sealed class JoinedReview
+    {
+        public required ApprovalReview Review { get; init; }
+        public required ApprovalDocument Document { get; init; }
+        public required ApprovalStage Stage { get; init; }
+    }
 
     private sealed record InboxHistoryRow(
         ApprovalReviewRefId ReviewRefId,

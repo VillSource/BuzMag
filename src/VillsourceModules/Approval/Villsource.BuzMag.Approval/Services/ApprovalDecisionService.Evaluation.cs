@@ -17,7 +17,7 @@ public sealed partial class ApprovalDecisionService
             .OrderBy(r => r.ReviewedAtUtc)
             .Select(r => new
             {
-                reviewRefId = r.ReferenceId,
+                reviewRefId = r.ReferenceId.Value,
                 reviewerUserId = r.ReviewerUserId,
                 reviewerPersonRefId = r.ReviewerPersonRefId,
                 reviewerName = r.ReviewerName,

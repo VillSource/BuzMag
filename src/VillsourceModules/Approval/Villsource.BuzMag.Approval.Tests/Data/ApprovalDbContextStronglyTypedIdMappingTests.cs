@@ -72,12 +72,29 @@ public sealed class ApprovalDbContextStronglyTypedIdMappingTests
             from review in dbContext.ApprovalReviews.AsNoTracking()
             join doc in dbContext.ApprovalDocuments.AsNoTracking() on review.ApprovalDocumentId equals doc.Id
             join stage in dbContext.ApprovalStages.AsNoTracking() on review.ApprovalStageId equals stage.Id
-            orderby doc.SubmittedAtUtc descending, doc.Id descending
-            select new { review.ReferenceId, DocRefId = doc.ReferenceId, StageRefId = stage.ReferenceId })
+            select new TestJoinedReview
+            {
+                Review = review,
+                Document = doc,
+                Stage = stage,
+            })
+            .Where(x => x.Document.Source == "Leave" && x.Review.DueAtUtc != null)
+            .OrderBy(x => x.Review.DueAtUtc == null)
+            .ThenBy(x => x.Review.DueAtUtc)
+            .ThenByDescending(x => x.Review.AssignedAtUtc)
+            .Select(x => new { x.Review.ReferenceId, DocRefId = x.Document.ReferenceId, StageRefId = x.Stage.ReferenceId })
             .ToQueryString();
         joinSql.ShouldContain("INNER JOIN");
         joinSql.ShouldContain("\"ApprovalDocumentId\"");
         joinSql.ShouldContain("\"ApprovalStageId\"");
+        joinSql.ShouldContain("ORDER BY");
+    }
+
+    private sealed class TestJoinedReview
+    {
+        public required ApprovalReview Review { get; init; }
+        public required ApprovalDocument Document { get; init; }
+        public required ApprovalStage Stage { get; init; }
     }
 
     private static void AssertUuidConverter<TId>(IEntityType entityType, string propertyName, TId sample)
