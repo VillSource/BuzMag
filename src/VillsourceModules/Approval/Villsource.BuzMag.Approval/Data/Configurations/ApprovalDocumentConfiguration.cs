@@ -13,6 +13,14 @@ public sealed class ApprovalDocumentConfiguration : IEntityTypeConfiguration<App
     {
         ArgumentNullException.ThrowIfNull(builder);
 
+        ConfigureTableAndKeys(builder);
+        ConfigureScalarProperties(builder);
+        ConfigureIndexes(builder);
+        ConfigureNavigations(builder);
+    }
+
+    private static void ConfigureTableAndKeys(EntityTypeBuilder<ApprovalDocument> builder)
+    {
         builder.ToTable("ApprovalDocuments");
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
@@ -23,7 +31,10 @@ public sealed class ApprovalDocumentConfiguration : IEntityTypeConfiguration<App
 
         // PostgreSQL xmin optimistic concurrency token.
         builder.Property<uint>("xmin").IsRowVersion();
+    }
 
+    private static void ConfigureScalarProperties(EntityTypeBuilder<ApprovalDocument> builder)
+    {
         builder.Property(x => x.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
         builder.Property(x => x.Source).HasMaxLength(ApprovalRules.MaxSourceLength).IsRequired();
         builder.Property(x => x.DocumentType).HasMaxLength(ApprovalRules.MaxDocTypeLength).IsRequired();
@@ -61,7 +72,10 @@ public sealed class ApprovalDocumentConfiguration : IEntityTypeConfiguration<App
         builder.Property(x => x.SubmittedAtUtc).IsRequired();
         builder.Property(x => x.CompletedAtUtc);
         builder.Property(x => x.NextLogSequenceNo).IsRequired();
+    }
 
+    private static void ConfigureIndexes(EntityTypeBuilder<ApprovalDocument> builder)
+    {
         builder.HasIndex("TenantId", nameof(ApprovalDocument.ReferenceId)).IsUnique();
 
         builder.HasIndex(
@@ -87,7 +101,10 @@ public sealed class ApprovalDocumentConfiguration : IEntityTypeConfiguration<App
         builder.HasIndex("TenantId", nameof(ApprovalDocument.AnchorUserId));
         builder.HasIndex("TenantId", nameof(ApprovalDocument.AnchorPersonRefId));
         builder.HasIndex("TenantId", nameof(ApprovalDocument.WorkflowInstanceId));
+    }
 
+    private static void ConfigureNavigations(EntityTypeBuilder<ApprovalDocument> builder)
+    {
         builder.Ignore(x => x.IsTerminal);
 
         builder.HasMany(x => x.Stages)

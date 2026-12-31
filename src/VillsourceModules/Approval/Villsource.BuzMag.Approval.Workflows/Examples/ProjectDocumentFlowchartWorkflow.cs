@@ -33,66 +33,29 @@ public sealed class ProjectDocumentFlowchartWorkflow : WorkflowBase
             builder.WithVariable<IReadOnlyList<ApproverTargetDto>>("reviewers", []);
         Variable<string> peerDecision = builder.WithVariable<string>("peerDecision", string.Empty);
 
+        builder.Root = BuildFlowchart(reviewers, peerDecision);
+    }
+
+    private static Flowchart BuildFlowchart(
+        Variable<IReadOnlyList<ApproverTargetDto>> reviewers,
+        Variable<string> peerDecision)
+    {
         SetStatus setPeerReviewStatus = new()
         {
             Status = new Input<string>("PeerReview"),
             StageName = new Input<string?>("Technical & Security Peer Review"),
         };
 
-        DirectApprover resolveLeadPositions = new()
-        {
-            Kind = new Input<DirectApproverKind>(DirectApproverKind.Position),
-            TargetIds = new Input<IReadOnlyList<string>>(["POS-TECH-LEAD", "POS-SEC-LEAD"]),
-            IncludeActing = new Input<bool>(true),
-            Result = new Output<IReadOnlyList<ApproverTargetDto>>(reviewers),
-        };
+        DirectApprover resolveLeadPositions = CreateResolveLeadPositions(reviewers);
+        OrgUnitApprover mergeOrgUnitLeader = CreateMergeOrgUnitLeader(reviewers);
+        ParallelReview parallelPeerReview = CreateParallelPeerReview(reviewers, peerDecision);
 
-        OrgUnitApprover mergeOrgUnitLeader = new()
-        {
-            Scope = new Input<OrgUnitApproverScope>(OrgUnitApproverScope.SubjectOrgUnit),
-            Subject = new Input<ApprovalSubjectKind>(ApprovalSubjectKind.Anchor),
-            IncludeDelegates = new Input<bool>(true),
-            MergeWith = new Input<IReadOnlyList<ApproverTargetDto>?>(ctx => reviewers.Get(ctx)),
-            Result = new Output<IReadOnlyList<ApproverTargetDto>>(reviewers),
-        };
+        CompleteApproval completeApproved = CreateCompleteApproval("Approved", "Project document approved by peer review quorum.");
+        CompleteApproval completeReturned = CreateCompleteApproval("Returned", "Project document returned for revisions.");
+        CompleteApproval completeRejected = CreateCompleteApproval("Rejected", "Project document rejected during peer review.");
+        CompleteApproval completeNoApprover = CreateCompleteApproval("Cancelled", "No peer reviewers were resolved for this document.");
 
-        ParallelReview parallelPeerReview = new()
-        {
-            StageName = new Input<string>("Technical & Security Peer Review"),
-            Instructions = new Input<string?>("All peer reviewers can review and comment concurrently; 2 approvals satisfy quorum."),
-            Approvers = new Input<IReadOnlyList<ApproverTargetDto>>(ctx => reviewers.Get(ctx) ?? []),
-            Rule = new Input<ApprovalStageMode>(ApprovalStageMode.ParallelQuorum),
-            Threshold = new Input<decimal>(2m),
-            ShortCircuitActions = new Input<IReadOnlyList<string>?>((IReadOnlyList<string>?)[]),
-            DueHours = new Input<int?>(72),
-            Result = new Output<string>(peerDecision),
-        };
-
-        CompleteApproval completeApproved = new()
-        {
-            Outcome = new Input<string>("Approved"),
-            Comment = new Input<string?>("Project document approved by peer review quorum."),
-        };
-
-        CompleteApproval completeReturned = new()
-        {
-            Outcome = new Input<string>("Returned"),
-            Comment = new Input<string?>("Project document returned for revisions."),
-        };
-
-        CompleteApproval completeRejected = new()
-        {
-            Outcome = new Input<string>("Rejected"),
-            Comment = new Input<string?>("Project document rejected during peer review."),
-        };
-
-        CompleteApproval completeNoApprover = new()
-        {
-            Outcome = new Input<string>("Cancelled"),
-            Comment = new Input<string?>("No peer reviewers were resolved for this document."),
-        };
-
-        builder.Root = new Flowchart
+        return new Flowchart
         {
             Start = setPeerReviewStatus,
             Activities =
@@ -116,6 +79,57 @@ public sealed class ProjectDocumentFlowchartWorkflow : WorkflowBase
                 new Connection(new Endpoint(parallelPeerReview, ApprovalBuiltInActions.Reject), new Endpoint(completeRejected)),
                 new Connection(new Endpoint(parallelPeerReview, "NoApprover"), new Endpoint(completeNoApprover)),
             },
+        };
+    }
+
+    private static DirectApprover CreateResolveLeadPositions(
+        Variable<IReadOnlyList<ApproverTargetDto>> reviewers)
+    {
+        return new DirectApprover
+        {
+            Kind = new Input<DirectApproverKind>(DirectApproverKind.Position),
+            TargetIds = new Input<IReadOnlyList<string>>(["POS-TECH-LEAD", "POS-SEC-LEAD"]),
+            IncludeActing = new Input<bool>(true),
+            Result = new Output<IReadOnlyList<ApproverTargetDto>>(reviewers),
+        };
+    }
+
+    private static OrgUnitApprover CreateMergeOrgUnitLeader(
+        Variable<IReadOnlyList<ApproverTargetDto>> reviewers)
+    {
+        return new OrgUnitApprover
+        {
+            Scope = new Input<OrgUnitApproverScope>(OrgUnitApproverScope.SubjectOrgUnit),
+            Subject = new Input<ApprovalSubjectKind>(ApprovalSubjectKind.Anchor),
+            IncludeDelegates = new Input<bool>(true),
+            MergeWith = new Input<IReadOnlyList<ApproverTargetDto>?>(ctx => reviewers.Get(ctx)),
+            Result = new Output<IReadOnlyList<ApproverTargetDto>>(reviewers),
+        };
+    }
+
+    private static ParallelReview CreateParallelPeerReview(
+        Variable<IReadOnlyList<ApproverTargetDto>> reviewers,
+        Variable<string> peerDecision)
+    {
+        return new ParallelReview
+        {
+            StageName = new Input<string>("Technical & Security Peer Review"),
+            Instructions = new Input<string?>("All peer reviewers can review and comment concurrently; 2 approvals satisfy quorum."),
+            Approvers = new Input<IReadOnlyList<ApproverTargetDto>>(ctx => reviewers.Get(ctx) ?? []),
+            Rule = new Input<ApprovalStageMode>(ApprovalStageMode.ParallelQuorum),
+            Threshold = new Input<decimal>(2m),
+            ShortCircuitActions = new Input<IReadOnlyList<string>?>((IReadOnlyList<string>?)[]),
+            DueHours = new Input<int?>(72),
+            Result = new Output<string>(peerDecision),
+        };
+    }
+
+    private static CompleteApproval CreateCompleteApproval(string outcome, string comment)
+    {
+        return new CompleteApproval
+        {
+            Outcome = new Input<string>(outcome),
+            Comment = new Input<string?>(comment),
         };
     }
 }

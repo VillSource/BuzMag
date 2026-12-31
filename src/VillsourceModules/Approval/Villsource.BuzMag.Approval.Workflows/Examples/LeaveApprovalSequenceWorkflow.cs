@@ -51,66 +51,9 @@ public sealed class LeaveApprovalSequenceWorkflow : WorkflowBase
                     Status = new Input<string>("PendingManagerApproval"),
                     StageName = new Input<string?>("Manager Approval"),
                 },
-                new ManagerApprover
-                {
-                    Kind = new Input<ManagerApproverKind>(ManagerApproverKind.EffectiveManager),
-                    Subject = new Input<ApprovalSubjectKind>(ApprovalSubjectKind.Anchor),
-                    FallbackToOrgUnit = new Input<bool>(true),
-                    IncludeDelegates = new Input<bool>(true),
-                    Result = new Output<IReadOnlyList<ApproverTargetDto>>(managerApprovers),
-                },
-                new AwaitReview
-                {
-                    StageName = new Input<string>("Manager Approval"),
-                    Instructions = new Input<string?>("Review the employee's leave request dates and team coverage."),
-                    Mode = new Input<ApprovalStageMode>(ApprovalStageMode.Single),
-                    Approvers = new Input<IReadOnlyList<ApproverTargetDto>?>(ctx => managerApprovers.Get(ctx)),
-                    DueHours = new Input<int?>(24),
-                    Result = new Output<string>(decision),
-                },
-                new If
-                {
-                    Condition = new Input<bool>(ctx =>
-                        string.Equals(decision.Get(ctx), ApprovalBuiltInActions.Approve, StringComparison.OrdinalIgnoreCase) &&
-                        ToDecimal(leaveDays.Get(ctx)) > 5m),
-                    Then = new Sequence
-                    {
-                        Activities =
-                        {
-                            new SetStatus
-                            {
-                                Status = new Input<string>("PendingExtendedLeaveApproval"),
-                                StageName = new Input<string?>("Extended Leave Review"),
-                            },
-                            new ReportingChainApprover
-                            {
-                                Mode = new Input<ReportingChainMode>(ReportingChainMode.MinJobGrade),
-                                Subject = new Input<ApprovalSubjectKind>(ApprovalSubjectKind.Anchor),
-                                MinRankOrder = new Input<int?>(5),
-                                MaxDepth = new Input<int>(5),
-                                IncludeDelegates = new Input<bool>(true),
-                                Result = new Output<IReadOnlyList<ApproverTargetDto>>(secondStepApprovers),
-                            },
-                            new OrgUnitApprover
-                            {
-                                Scope = new Input<OrgUnitApproverScope>(OrgUnitApproverScope.SpecificOrgUnit),
-                                OrgUnitRefId = new Input<string?>("OU-HR"),
-                                IncludeDelegates = new Input<bool>(true),
-                                MergeWith = new Input<IReadOnlyList<ApproverTargetDto>?>(ctx => secondStepApprovers.Get(ctx)),
-                                Result = new Output<IReadOnlyList<ApproverTargetDto>>(secondStepApprovers),
-                            },
-                            new AwaitReview
-                            {
-                                StageName = new Input<string>("Extended Leave Review"),
-                                Instructions = new Input<string?>("Second-level approval required because leave exceeds 5 days."),
-                                Mode = new Input<ApprovalStageMode>(ApprovalStageMode.FirstResponder),
-                                Approvers = new Input<IReadOnlyList<ApproverTargetDto>?>(ctx => secondStepApprovers.Get(ctx)),
-                                DueHours = new Input<int?>(48),
-                                Result = new Output<string>(decision),
-                            },
-                        },
-                    },
-                },
+                CreateManagerReviewResolver(managerApprovers),
+                CreateManagerReviewAwait(managerApprovers, decision),
+                CreateExtendedLeaveIf(leaveDays, secondStepApprovers, decision),
                 new SendNotice
                 {
                     To = new Input<NoticeRecipientKind>(NoticeRecipientKind.Both),
@@ -120,6 +63,84 @@ public sealed class LeaveApprovalSequenceWorkflow : WorkflowBase
                 new CompleteApproval
                 {
                     Outcome = new Input<string>(ctx => decision.Get(ctx) ?? "Approved"),
+                },
+            },
+        };
+    }
+
+    private static ManagerApprover CreateManagerReviewResolver(
+        Variable<IReadOnlyList<ApproverTargetDto>> managerApprovers)
+    {
+        return new ManagerApprover
+        {
+            Kind = new Input<ManagerApproverKind>(ManagerApproverKind.EffectiveManager),
+            Subject = new Input<ApprovalSubjectKind>(ApprovalSubjectKind.Anchor),
+            FallbackToOrgUnit = new Input<bool>(true),
+            IncludeDelegates = new Input<bool>(true),
+            Result = new Output<IReadOnlyList<ApproverTargetDto>>(managerApprovers),
+        };
+    }
+
+    private static AwaitReview CreateManagerReviewAwait(
+        Variable<IReadOnlyList<ApproverTargetDto>> managerApprovers,
+        Variable<string> decision)
+    {
+        return new AwaitReview
+        {
+            StageName = new Input<string>("Manager Approval"),
+            Instructions = new Input<string?>("Review the employee's leave request dates and team coverage."),
+            Mode = new Input<ApprovalStageMode>(ApprovalStageMode.Single),
+            Approvers = new Input<IReadOnlyList<ApproverTargetDto>?>(ctx => managerApprovers.Get(ctx)),
+            DueHours = new Input<int?>(24),
+            Result = new Output<string>(decision),
+        };
+    }
+
+    private static If CreateExtendedLeaveIf(
+        Variable<object?> leaveDays,
+        Variable<IReadOnlyList<ApproverTargetDto>> secondStepApprovers,
+        Variable<string> decision)
+    {
+        return new If
+        {
+            Condition = new Input<bool>(ctx =>
+                string.Equals(decision.Get(ctx), ApprovalBuiltInActions.Approve, StringComparison.OrdinalIgnoreCase) &&
+                ToDecimal(leaveDays.Get(ctx)) > 5m),
+            Then = new Sequence
+            {
+                Activities =
+                {
+                    new SetStatus
+                    {
+                        Status = new Input<string>("PendingExtendedLeaveApproval"),
+                        StageName = new Input<string?>("Extended Leave Review"),
+                    },
+                    new ReportingChainApprover
+                    {
+                        Mode = new Input<ReportingChainMode>(ReportingChainMode.MinJobGrade),
+                        Subject = new Input<ApprovalSubjectKind>(ApprovalSubjectKind.Anchor),
+                        MinRankOrder = new Input<int?>(5),
+                        MaxDepth = new Input<int>(5),
+                        IncludeDelegates = new Input<bool>(true),
+                        Result = new Output<IReadOnlyList<ApproverTargetDto>>(secondStepApprovers),
+                    },
+                    new OrgUnitApprover
+                    {
+                        Scope = new Input<OrgUnitApproverScope>(OrgUnitApproverScope.SpecificOrgUnit),
+                        OrgUnitRefId = new Input<string?>("OU-HR"),
+                        IncludeDelegates = new Input<bool>(true),
+                        MergeWith = new Input<IReadOnlyList<ApproverTargetDto>?>(ctx => secondStepApprovers.Get(ctx)),
+                        Result = new Output<IReadOnlyList<ApproverTargetDto>>(secondStepApprovers),
+                    },
+                    new AwaitReview
+                    {
+                        StageName = new Input<string>("Extended Leave Review"),
+                        Instructions = new Input<string?>("Second-level approval required because leave exceeds 5 days."),
+                        Mode = new Input<ApprovalStageMode>(ApprovalStageMode.FirstResponder),
+                        Approvers = new Input<IReadOnlyList<ApproverTargetDto>?>(ctx => secondStepApprovers.Get(ctx)),
+                        DueHours = new Input<int?>(48),
+                        Result = new Output<string>(decision),
+                    },
                 },
             },
         };

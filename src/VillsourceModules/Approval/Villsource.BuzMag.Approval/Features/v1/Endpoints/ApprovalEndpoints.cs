@@ -25,6 +25,18 @@ public static class ApprovalEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         // Literal /documents/* routes MUST be registered before parameterized /documents/{documentRefId}.
+        MapDocumentReadEndpoints(group);
+        // Literal /inbox/* routes MUST be registered before /inbox.
+        MapInboxEndpoints(group);
+        MapDocumentActionEndpoints(group);
+        // Parameterized /documents/{documentRefId} MUST be registered last among /documents/* GET routes.
+        MapDocumentDetailEndpoint(group);
+
+        return app;
+    }
+
+    private static void MapDocumentReadEndpoints(RouteGroupBuilder group)
+    {
         group.MapGet("/documents/my-submissions", async (
                 [AsParameters] ListMySubmittedApprovalsQuery query,
                 ISender mediator,
@@ -59,8 +71,10 @@ public static class ApprovalEndpoints
             .WithSummary("Get the latest approval document detail by source document identity")
             .Produces<ApprovalDocumentDetailDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
+    }
 
-        // Literal /inbox/* routes MUST be registered before /inbox.
+    private static void MapInboxEndpoints(RouteGroupBuilder group)
+    {
         group.MapGet("/inbox/count", async (
                 ISender mediator,
                 CancellationToken cancellationToken) =>
@@ -89,7 +103,10 @@ public static class ApprovalEndpoints
             .WithName("ListApprovalInbox")
             .WithSummary("List approval reviews awaiting action by the current user")
             .Produces<PagedResponse<ApprovalInboxItemDto>>(StatusCodes.Status200OK);
+    }
 
+    private static void MapDocumentActionEndpoints(RouteGroupBuilder group)
+    {
         group.MapGet("/documents/{documentRefId}/logs", async (
                 string documentRefId,
                 ISender mediator,
@@ -114,34 +131,7 @@ public static class ApprovalEndpoints
             .Produces<AvailableApprovalActionsDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        group.MapPost("/documents/{documentRefId}/actions", async (
-                string documentRefId,
-                [FromBody] SubmitApprovalActionRequest request,
-                ISender mediator,
-                CancellationToken cancellationToken) =>
-            {
-                string? actionInputJson = request.ActionInput is { ValueKind: not JsonValueKind.Undefined and not JsonValueKind.Null } input
-                    ? input.GetRawText()
-                    : null;
-
-                var command = new SubmitApprovalActionCommand(
-                    DocumentRefId: documentRefId,
-                    Action: request.Action,
-                    Comment: request.Comment,
-                    ActionInputJson: actionInputJson,
-                    ReviewRefId: request.ReviewRefId);
-
-                return Results.Ok(await mediator.Send(command, cancellationToken).ConfigureAwait(false));
-            })
-            .RequirePermission(ApprovalPermissions.Actions.Execute)
-            .WithIdempotency()
-            .WithName("SubmitApprovalAction")
-            .WithSummary("Submit an approval review decision or custom action")
-            .Produces<SubmitApprovalActionResponse>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict)
-            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+        MapSubmitApprovalActionEndpoint(group);
 
         group.MapPost("/documents/{documentRefId}/comments", async (
                 string documentRefId,
@@ -172,8 +162,42 @@ public static class ApprovalEndpoints
             .Produces<bool>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+    }
 
-        // Parameterized /documents/{documentRefId} MUST be registered last among /documents/* GET routes.
+    private static void MapSubmitApprovalActionEndpoint(RouteGroupBuilder group)
+    {
+        group.MapPost("/documents/{documentRefId}/actions", async (
+                string documentRefId,
+                [FromBody] SubmitApprovalActionRequest request,
+                ISender mediator,
+                CancellationToken cancellationToken) =>
+            {
+                string? actionInputJson = request.ActionInput is { ValueKind: not JsonValueKind.Undefined and not JsonValueKind.Null } input
+                    ? input.GetRawText()
+                    : null;
+
+                var command = new SubmitApprovalActionCommand(
+                    DocumentRefId: documentRefId,
+                    Action: request.Action,
+                    Comment: request.Comment,
+                    ActionInputJson: actionInputJson,
+                    ReviewRefId: request.ReviewRefId);
+
+                return Results.Ok(await mediator.Send(command, cancellationToken).ConfigureAwait(false));
+            })
+            .RequirePermission(ApprovalPermissions.Actions.Execute)
+            .WithIdempotency()
+            .WithName("SubmitApprovalAction")
+            .WithSummary("Submit an approval review decision or custom action")
+            .Produces<SubmitApprovalActionResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+    }
+
+    private static void MapDocumentDetailEndpoint(RouteGroupBuilder group)
+    {
         group.MapGet("/documents/{documentRefId}", async (
                 string documentRefId,
                 ISender mediator,
@@ -186,7 +210,5 @@ public static class ApprovalEndpoints
             .WithSummary("Get approval document details, stages, reviews, and attempt history")
             .Produces<ApprovalDocumentDetailDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
-
-        return app;
     }
 }

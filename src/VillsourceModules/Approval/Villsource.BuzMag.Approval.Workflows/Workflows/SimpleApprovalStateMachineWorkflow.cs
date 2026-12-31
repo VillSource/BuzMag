@@ -41,162 +41,184 @@ public sealed class SimpleApprovalStateMachineWorkflow : WorkflowBase
         builder.Root = new StateMachine
         {
             InitialState = EvaluateState,
-            States =
-            [
-                new StateMachineState
+            States = BuildStates(managerApprovers),
+            Transitions = BuildTransitions(managerApprovers),
+        };
+    }
+
+    private static List<StateMachineState> BuildStates(
+        Variable<IReadOnlyList<ApproverTargetDto>> managerApprovers)
+    {
+        return
+        [
+            BuildEvaluateState(managerApprovers),
+            BuildEffectiveManagerReviewState(managerApprovers),
+            BuildTerminalState(
+                ApproveState,
+                "Approval Request Approved",
+                "Your approval request has been approved by the effective manager.",
+                "Approved"),
+            BuildTerminalState(
+                RejectState,
+                "Approval Request Rejected",
+                "Your approval request has been rejected.",
+                "Rejected"),
+        ];
+    }
+
+    private static StateMachineState BuildEvaluateState(
+        Variable<IReadOnlyList<ApproverTargetDto>> managerApprovers)
+    {
+        return new StateMachineState
+        {
+            Name = EvaluateState,
+            Entry = new Sequence
+            {
+                Activities =
                 {
-                    Name = EvaluateState,
-                    Entry = new Sequence
+                    new SetStatus
                     {
-                        Activities =
+                        Status = new Input<string>("Evaluating"),
+                        StageName = new Input<string?>("Evaluate"),
+                    },
+                    new ManagerApprover
+                    {
+                        Kind = new Input<ManagerApproverKind>(ManagerApproverKind.EffectiveManager),
+                        Subject = new Input<ApprovalSubjectKind>(ApprovalSubjectKind.Anchor),
+                        FallbackToOrgUnit = new Input<bool>(false),
+                        IncludeDelegates = new Input<bool>(true),
+                        Result = new Output<IReadOnlyList<ApproverTargetDto>>(managerApprovers),
+                    },
+                    new If
+                    {
+                        Condition = new Input<bool>(ctx => managerApprovers.Get(ctx) is not { Count: > 0 }),
+                        Then = new Sequence
                         {
-                            new SetStatus
+                            Activities =
                             {
-                                Status = new Input<string>("Evaluating"),
-                                StageName = new Input<string?>("Evaluate"),
-                            },
-                            new ManagerApprover
-                            {
-                                Kind = new Input<ManagerApproverKind>(ManagerApproverKind.EffectiveManager),
-                                Subject = new Input<ApprovalSubjectKind>(ApprovalSubjectKind.Anchor),
-                                FallbackToOrgUnit = new Input<bool>(false),
-                                IncludeDelegates = new Input<bool>(true),
-                                Result = new Output<IReadOnlyList<ApproverTargetDto>>(managerApprovers),
-                            },
-                            new If
-                            {
-                                Condition = new Input<bool>(ctx => managerApprovers.Get(ctx) is not { Count: > 0 }),
-                                Then = new Sequence
+                                new RecordLog
                                 {
-                                    Activities =
-                                    {
-                                        new RecordLog
-                                        {
-                                            Action = new Input<string>("FallbackToOrgUnitManager"),
-                                            Note = new Input<string>("No effective manager resolved; falling back to Anchor's Organization Unit manager."),
-                                        },
-                                        new OrgUnitApprover
-                                        {
-                                            Scope = new Input<OrgUnitApproverScope>(OrgUnitApproverScope.SubjectOrgUnit),
-                                            Subject = new Input<ApprovalSubjectKind>(ApprovalSubjectKind.Anchor),
-                                            IncludeDelegates = new Input<bool>(true),
-                                            Result = new Output<IReadOnlyList<ApproverTargetDto>>(managerApprovers),
-                                        },
-                                    },
+                                    Action = new Input<string>("FallbackToOrgUnitManager"),
+                                    Note = new Input<string>("No effective manager resolved; falling back to Anchor's Organization Unit manager."),
+                                },
+                                new OrgUnitApprover
+                                {
+                                    Scope = new Input<OrgUnitApproverScope>(OrgUnitApproverScope.SubjectOrgUnit),
+                                    Subject = new Input<ApprovalSubjectKind>(ApprovalSubjectKind.Anchor),
+                                    IncludeDelegates = new Input<bool>(true),
+                                    Result = new Output<IReadOnlyList<ApproverTargetDto>>(managerApprovers),
                                 },
                             },
                         },
                     },
                 },
-                new StateMachineState
-                {
-                    Name = EffectiveManagerReviewState,
-                    Entry = new Sequence
-                    {
-                        Activities =
-                        {
-                            new SetStatus
-                            {
-                                Status = new Input<string>(EffectiveManagerReviewState),
-                                StageName = new Input<string?>("Effective Manager Review"),
-                            },
-                            new OpenReview
-                            {
-                                StageName = new Input<string>("Effective Manager Review"),
-                                Instructions = new Input<string?>("Please review and approve or reject this request."),
-                                Mode = new Input<ApprovalStageMode>(ApprovalStageMode.Single),
-                                Approvers = new Input<IReadOnlyList<ApproverTargetDto>?>(ctx => managerApprovers.Get(ctx)),
-                            },
-                        },
-                    },
-                },
-                new StateMachineState
-                {
-                    Name = ApproveState,
-                    Entry = new Sequence
-                    {
-                        Activities =
-                        {
-                            new SendNotice
-                            {
-                                To = new Input<NoticeRecipientKind>(NoticeRecipientKind.Both),
-                                Title = new Input<string>("Approval Request Approved"),
-                                Message = new Input<string>("Your approval request has been approved by the effective manager."),
-                            },
-                            new CompleteApproval
-                            {
-                                Outcome = new Input<string>("Approved"),
-                            },
-                        },
-                    },
-                },
-                new StateMachineState
-                {
-                    Name = RejectState,
-                    Entry = new Sequence
-                    {
-                        Activities =
-                        {
-                            new SendNotice
-                            {
-                                To = new Input<NoticeRecipientKind>(NoticeRecipientKind.Both),
-                                Title = new Input<string>("Approval Request Rejected"),
-                                Message = new Input<string>("Your approval request has been rejected."),
-                            },
-                            new CompleteApproval
-                            {
-                                Outcome = new Input<string>("Rejected"),
-                            },
-                        },
-                    },
-                },
-            ],
-            Transitions =
-            [
-                new Transition
-                {
-                    Name = "RouteToEffectiveManagerReview",
-                    DisplayName = "Route to Effective Manager Review",
-                    From = EvaluateState,
-                    To = EffectiveManagerReviewState,
-                    Condition = new Input<bool>(ctx => managerApprovers.Get(ctx) is { Count: > 0 }),
-                },
-                new Transition
-                {
-                    Name = "NoEffectiveManager",
-                    DisplayName = "No Manager Found",
-                    From = EvaluateState,
-                    To = RejectState,
-                    Condition = new Input<bool>(ctx => managerApprovers.Get(ctx) is not { Count: > 0 }),
-                    Action = new RecordLog
-                    {
-                        Action = new Input<string>("NoApprover"),
-                        Note = new Input<string>("No effective manager or OU manager was resolved; request rejected."),
-                    },
-                },
-                new Transition
-                {
-                    Name = "EffectiveManagerApproved",
-                    DisplayName = "Approve",
-                    From = EffectiveManagerReviewState,
-                    To = ApproveState,
-                    Trigger = new WaitAction
-                    {
-                        Action = new Input<string>(ApprovalBuiltInActions.Approve),
-                    },
-                },
-                new Transition
-                {
-                    Name = "EffectiveManagerRejected",
-                    DisplayName = "Reject",
-                    From = EffectiveManagerReviewState,
-                    To = RejectState,
-                    Trigger = new WaitAction
-                    {
-                        Action = new Input<string>(ApprovalBuiltInActions.Reject),
-                    },
-                },
-            ],
+            },
         };
+    }
+
+    private static StateMachineState BuildEffectiveManagerReviewState(
+        Variable<IReadOnlyList<ApproverTargetDto>> managerApprovers)
+    {
+        return new StateMachineState
+        {
+            Name = EffectiveManagerReviewState,
+            Entry = new Sequence
+            {
+                Activities =
+                {
+                    new SetStatus
+                    {
+                        Status = new Input<string>(EffectiveManagerReviewState),
+                        StageName = new Input<string?>("Effective Manager Review"),
+                    },
+                    new OpenReview
+                    {
+                        StageName = new Input<string>("Effective Manager Review"),
+                        Instructions = new Input<string?>("Please review and approve or reject this request."),
+                        Mode = new Input<ApprovalStageMode>(ApprovalStageMode.Single),
+                        Approvers = new Input<IReadOnlyList<ApproverTargetDto>?>(ctx => managerApprovers.Get(ctx)),
+                    },
+                },
+            },
+        };
+    }
+
+    private static StateMachineState BuildTerminalState(
+        string name,
+        string noticeTitle,
+        string noticeMessage,
+        string outcome)
+    {
+        return new StateMachineState
+        {
+            Name = name,
+            Entry = new Sequence
+            {
+                Activities =
+                {
+                    new SendNotice
+                    {
+                        To = new Input<NoticeRecipientKind>(NoticeRecipientKind.Both),
+                        Title = new Input<string>(noticeTitle),
+                        Message = new Input<string>(noticeMessage),
+                    },
+                    new CompleteApproval
+                    {
+                        Outcome = new Input<string>(outcome),
+                    },
+                },
+            },
+        };
+    }
+
+    private static List<Transition> BuildTransitions(
+        Variable<IReadOnlyList<ApproverTargetDto>> managerApprovers)
+    {
+        return
+        [
+            new Transition
+            {
+                Name = "RouteToEffectiveManagerReview",
+                DisplayName = "Route to Effective Manager Review",
+                From = EvaluateState,
+                To = EffectiveManagerReviewState,
+                Condition = new Input<bool>(ctx => managerApprovers.Get(ctx) is { Count: > 0 }),
+            },
+            new Transition
+            {
+                Name = "NoEffectiveManager",
+                DisplayName = "No Manager Found",
+                From = EvaluateState,
+                To = RejectState,
+                Condition = new Input<bool>(ctx => managerApprovers.Get(ctx) is not { Count: > 0 }),
+                Action = new RecordLog
+                {
+                    Action = new Input<string>("NoApprover"),
+                    Note = new Input<string>("No effective manager or OU manager was resolved; request rejected."),
+                },
+            },
+            new Transition
+            {
+                Name = "EffectiveManagerApproved",
+                DisplayName = "Approve",
+                From = EffectiveManagerReviewState,
+                To = ApproveState,
+                Trigger = new WaitAction
+                {
+                    Action = new Input<string>(ApprovalBuiltInActions.Approve),
+                },
+            },
+            new Transition
+            {
+                Name = "EffectiveManagerRejected",
+                DisplayName = "Reject",
+                From = EffectiveManagerReviewState,
+                To = RejectState,
+                Trigger = new WaitAction
+                {
+                    Action = new Input<string>(ApprovalBuiltInActions.Reject),
+                },
+            },
+        ];
     }
 }
