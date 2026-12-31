@@ -57,6 +57,39 @@ public sealed record ApprovalInboxItemDto(
 
 public sealed record ApprovalInboxCountDto(int TotalPending, int OverdueCount);
 
+public sealed record ApprovalInboxHistoryItemDto(
+    string ReviewRefId,
+    string DocumentRefId,
+    string StageRefId,
+    string Source,
+    string DocumentType,
+    string DocumentNo,
+    string? SourceDocumentRefId,
+    string? SourceUrl,
+    string? Title,
+    string StageName,
+    string? Instructions,
+    ApprovalStageMode StageMode,
+    string AnchorPersonRefId,
+    string? AnchorName,
+    string? InitiatorPersonRefId,
+    string? InitiatorName,
+    bool IsOnBehalf,
+    string ResolvedByRule,
+    string? DelegatedFromPersonRefId,
+    string? DelegatedFromName,
+    ApprovalDocumentStatus Status,
+    string? BusinessStatus,
+    ApprovalReviewStatus ReviewStatus,
+    string? Decision,
+    bool IsCustomAction,
+    string? Comment,
+    JsonElement Payload,
+    DateTimeOffset AssignedAtUtc,
+    DateTimeOffset? DueAtUtc,
+    DateTimeOffset? ReviewedAtUtc,
+    bool IsOverdue);
+
 public sealed record ApprovalReviewItemDto(
     string ReviewRefId,
     string ReviewerUserId,

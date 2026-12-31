@@ -60,7 +60,7 @@ public static class ApprovalEndpoints
             .Produces<ApprovalDocumentDetailDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        // Literal /inbox/count MUST be registered before /inbox.
+        // Literal /inbox/* routes MUST be registered before /inbox.
         group.MapGet("/inbox/count", async (
                 ISender mediator,
                 CancellationToken cancellationToken) =>
@@ -69,6 +69,16 @@ public static class ApprovalEndpoints
             .WithName("GetApprovalInboxCount")
             .WithSummary("Get pending and overdue approval inbox counts for the current user")
             .Produces<ApprovalInboxCountDto>(StatusCodes.Status200OK);
+
+        group.MapGet("/inbox/history", async (
+                [AsParameters] ListApprovalInboxHistoryQuery query,
+                ISender mediator,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await mediator.Send(query, cancellationToken).ConfigureAwait(false)))
+            .RequirePermission(ApprovalPermissions.Inbox.View)
+            .WithName("ListApprovalInboxHistory")
+            .WithSummary("List all approval reviews assigned to the current user including completed history")
+            .Produces<PagedResponse<ApprovalInboxHistoryItemDto>>(StatusCodes.Status200OK);
 
         group.MapGet("/inbox", async (
                 [AsParameters] ListApprovalInboxQuery query,

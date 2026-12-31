@@ -51,6 +51,22 @@ public sealed record ListApprovalInboxQuery(
 
 public sealed record GetApprovalInboxCountQuery : IQuery<ApprovalInboxCountDto>;
 
+public sealed record ListApprovalInboxHistoryQuery(
+    string? Source = null,
+    string? DocumentType = null,
+    ApprovalDocumentStatus? Status = null,
+    ApprovalReviewStatus? ReviewStatus = null,
+    string? Keyword = null,
+    bool? OverdueOnly = null,
+    int? PageNumber = 1,
+    int? PageSize = 20,
+    string? Sort = null) : IQuery<PagedResponse<ApprovalInboxHistoryItemDto>>, IPagedQuery
+{
+    public int? PageNumber { get; set; } = PageNumber;
+    public int? PageSize { get; set; } = PageSize;
+    public string? Sort { get; set; } = Sort;
+}
+
 public sealed record GetApprovalDocumentDetailQuery(string DocumentRefId) : IQuery<ApprovalDocumentDetailDto>;
 
 public sealed record GetApprovalBySourceQuery(
