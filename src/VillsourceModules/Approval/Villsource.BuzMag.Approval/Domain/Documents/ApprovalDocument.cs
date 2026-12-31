@@ -1,8 +1,10 @@
 using System.Text.Json;
 using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.Approval.Contracts.Constants;
-using Villsource.BuzMag.Approval.Contracts.Dtos;
+using Villsource.BuzMag.Approval.Domain.Evaluation;
 using Villsource.BuzMag.Approval.Domain.Events;
+using Villsource.BuzMag.Approval.Domain.Specs;
+using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Approval.Domain.Documents;
@@ -54,180 +56,342 @@ public sealed partial class ApprovalDocument : AggregateRoot<Guid>, IAuditableEn
     public IReadOnlyCollection<ApprovalReview> Reviews => _reviews.AsReadOnly();
     public IReadOnlyCollection<ApprovalLog> Logs => _logs.AsReadOnly();
 
-    public bool IsTerminal => Status is ApprovalDocumentStatus.Approved
-        or ApprovalDocumentStatus.Rejected
-        or ApprovalDocumentStatus.Returned
-        or ApprovalDocumentStatus.Withdrawn
-        or ApprovalDocumentStatus.Cancelled
-        or ApprovalDocumentStatus.Faulted;
+    public bool IsTerminal => IsTerminalStatus(Status);
 
-    public static ApprovalDocument Submit(
-        string source,
-        string documentType,
-        string documentNo,
-        string? sourceDocumentRefId,
-        string? sourceUrl,
-        int attemptNo,
-        string title,
-        string anchorPersonRefId,
-        string? anchorUserId,
-        string? anchorName,
-        string? initiatorPersonRefId,
-        string initiatorUserId,
-        string? initiatorName,
-        bool isOnBehalf,
-        JsonDocument payload,
-        string workflowDefinitionId,
-        string workflowInstanceId,
-        DateTimeOffset submittedAtUtc)
+    public static bool IsTerminalStatus(ApprovalDocumentStatus status) =>
+        status is ApprovalDocumentStatus.Approved
+            or ApprovalDocumentStatus.Rejected
+            or ApprovalDocumentStatus.Returned
+            or ApprovalDocumentStatus.Withdrawn
+            or ApprovalDocumentStatus.Cancelled
+            or ApprovalDocumentStatus.Faulted;
+
+    public static ApprovalDocument Submit(SubmitApprovalDocumentSpec spec)
     {
-        if (attemptNo <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(attemptNo), "AttemptNo must be greater than zero.");
-        }
+        ArgumentNullException.ThrowIfNull(spec);
 
         var document = new ApprovalDocument
         {
             Id = Guid.CreateVersion7(),
             ReferenceId = VillsourceId.Key,
-            Source = ApprovalRules.NormalizeRequired(source, ApprovalRules.MaxSourceLength, nameof(source)),
-            DocumentType = ApprovalRules.NormalizeRequired(documentType, ApprovalRules.MaxDocTypeLength, nameof(documentType)),
-            DocumentNo = ApprovalRules.NormalizeRequired(documentNo, ApprovalRules.MaxDocNoLength, nameof(documentNo)),
-            SourceDocumentRefId = ApprovalRules.NormalizeOptional(sourceDocumentRefId, ApprovalRules.MaxRefIdLength, nameof(sourceDocumentRefId)),
-            SourceUrl = ApprovalRules.NormalizeOptional(sourceUrl, ApprovalRules.MaxUrlLength, nameof(sourceUrl)),
-            AttemptNo = attemptNo,
-            Title = ApprovalRules.NormalizeRequired(title, ApprovalRules.MaxTitleLength, nameof(title)),
-            AnchorPersonRefId = ApprovalRules.NormalizeRequired(anchorPersonRefId, ApprovalRules.MaxRefIdLength, nameof(anchorPersonRefId)),
-            AnchorUserId = ApprovalRules.NormalizeOptional(anchorUserId, ApprovalRules.MaxActorIdLength, nameof(anchorUserId)),
-            AnchorName = ApprovalRules.NormalizeOptional(anchorName, ApprovalRules.MaxActorNameLength, nameof(anchorName)),
-            InitiatorPersonRefId = ApprovalRules.NormalizeOptional(initiatorPersonRefId, ApprovalRules.MaxRefIdLength, nameof(initiatorPersonRefId)),
-            InitiatorUserId = ApprovalRules.NormalizeRequired(initiatorUserId, ApprovalRules.MaxActorIdLength, nameof(initiatorUserId)),
-            InitiatorName = ApprovalRules.NormalizeOptional(initiatorName, ApprovalRules.MaxActorNameLength, nameof(initiatorName)),
-            IsOnBehalf = isOnBehalf,
-            Payload = ApprovalRules.CloneJsonDocument(payload, nameof(payload)),
+            Source = spec.Source.Source,
+            DocumentType = spec.Source.DocumentType,
+            DocumentNo = spec.Source.DocumentNo,
+            SourceDocumentRefId = spec.Source.SourceDocumentRefId,
+            SourceUrl = spec.Source.SourceUrl,
+            AttemptNo = spec.AttemptNo,
+            Title = spec.Title,
+            AnchorPersonRefId = spec.Anchor.PersonRefId,
+            AnchorUserId = spec.Anchor.UserId,
+            AnchorName = spec.Anchor.Name,
+            InitiatorPersonRefId = spec.Initiator.PersonRefId,
+            InitiatorUserId = spec.Initiator.UserId!,
+            InitiatorName = spec.Initiator.Name,
+            IsOnBehalf = spec.IsOnBehalf,
+            Payload = spec.ClonePayload(),
             Status = ApprovalDocumentStatus.Submitted,
-            WorkflowDefinitionId = ApprovalRules.NormalizeRequired(workflowDefinitionId, ApprovalRules.MaxWorkflowIdLength, nameof(workflowDefinitionId)),
-            WorkflowInstanceId = ApprovalRules.NormalizeRequired(workflowInstanceId, ApprovalRules.MaxWorkflowIdLength, nameof(workflowInstanceId)),
-            SubmittedAtUtc = submittedAtUtc,
+            WorkflowDefinitionId = spec.Workflow.DefinitionId,
+            WorkflowInstanceId = spec.Workflow.InstanceId,
+            SubmittedAtUtc = spec.SubmittedAtUtc,
             NextLogSequenceNo = 1,
         };
 
-        document.AppendLogInternal(
+        document.AppendLogInternal(ApprovalLogEntrySpec.CreateTrusted(
             eventType: ApprovalLogEventType.Submitted,
-            occurredAtUtc: submittedAtUtc,
-            actorUserId: document.InitiatorUserId,
-            actorPersonRefId: document.InitiatorPersonRefId,
-            actorName: document.InitiatorName,
+            occurredAtUtc: spec.SubmittedAtUtc,
+            actor: spec.Initiator,
             onBehalfOfPersonRefId: document.IsOnBehalf ? document.AnchorPersonRefId : null,
-            comment: $"Submitted attempt #{document.AttemptNo}.");
+            comment: $"Submitted attempt #{document.AttemptNo}."));
 
-        document.AddDomainEvent(DomainEvent.Create((eventId, occurredOnUtc) =>
-            new ApprovalDocumentSubmittedDomainEvent(
-                document.Id,
-                document.ReferenceId,
-                document.AttemptNo,
-                document.Source,
-                document.DocumentType,
-                document.DocumentNo,
-                document.SourceDocumentRefId,
-                document.SourceUrl,
-                document.Title,
-                document.AnchorPersonRefId,
-                document.AnchorUserId,
-                document.InitiatorPersonRefId,
-                document.InitiatorUserId,
-                document.IsOnBehalf,
-                document.WorkflowDefinitionId,
-                document.WorkflowInstanceId,
-                eventId,
-                occurredOnUtc,
-                CorrelationId: document.WorkflowInstanceId)));
-
+        document.RaiseSubmittedEvent();
         return document;
     }
 
-    public ApprovalStage OpenStage(
-        string stageName,
-        string? instructions,
-        ApprovalStageMode mode,
-        int requiredCount,
-        decimal? requiredPercent,
-        JsonDocument? shortCircuitActions,
-        JsonDocument? allowedActions,
-        bool allowWithdrawal,
-        string? bookmarkId,
-        DateTimeOffset nowUtc,
-        DateTimeOffset? dueAtUtc = null)
+    public ApprovalStage? GetActivePendingStage() =>
+        _stages
+            .Where(s => s.Status == ApprovalStageStatus.Pending)
+            .OrderByDescending(s => s.StageOrder)
+            .FirstOrDefault();
+
+    public bool IsSubmitterOrSubject(string userId) =>
+        EqualsIgnoreCase(InitiatorUserId, userId) ||
+        EqualsIgnoreCase(AnchorUserId, userId);
+
+    public bool IsParticipant(string userId) =>
+        IsSubmitterOrSubject(userId) ||
+        _reviews.Any(r =>
+            EqualsIgnoreCase(r.ReviewerUserId, userId) ||
+            EqualsIgnoreCase(r.ActionedByUserId, userId));
+
+    public bool CanWithdraw(string userId)
     {
+        if (IsTerminal || !IsSubmitterOrSubject(userId))
+        {
+            return false;
+        }
+
+        ApprovalStage? activeStage = GetActivePendingStage();
+        return activeStage is null || activeStage.AllowWithdrawal;
+    }
+
+    public ApprovalStage OpenStage(OpenApprovalStageSpec spec, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
         EnsureNotTerminal(nameof(OpenStage));
 
-        var stage = ApprovalStage.Create(
+        CancelOpenStagesAndReviews(nowUtc);
+
+        ApprovalStage stage = ApprovalStage.Create(
             approvalDocumentId: Id,
             stageOrder: _stages.Count + 1,
-            stageName: stageName,
-            instructions: instructions,
-            mode: mode,
-            requiredCount: requiredCount,
-            requiredPercent: requiredPercent,
-            shortCircuitActions: shortCircuitActions,
-            allowedActions: allowedActions,
-            allowWithdrawal: allowWithdrawal,
-            bookmarkId: bookmarkId,
-            openedAtUtc: nowUtc,
-            dueAtUtc: dueAtUtc);
+            spec: spec,
+            openedAtUtc: nowUtc);
 
         _stages.Add(stage);
         Status = ApprovalDocumentStatus.InReview;
         CurrentStageName = stage.StageName;
 
-        AppendLogInternal(
+        AppendLogInternal(ApprovalLogEntrySpec.CreateTrusted(
             eventType: ApprovalLogEventType.StageOpened,
             occurredAtUtc: nowUtc,
-            approvalStageId: stage.Id,
-            comment: $"Stage '{stage.StageName}' opened ({stage.Mode}).");
+            stageId: stage.Id,
+            comment: $"Stage '{stage.StageName}' opened ({stage.Mode})."));
 
         return stage;
     }
 
     public ApprovalReview AssignReviewer(
         ApprovalStage stage,
-        ApproverTargetDto target,
+        ReviewerAssignment assignment,
         DateTimeOffset? dueAtUtc,
         DateTimeOffset nowUtc)
     {
         ArgumentNullException.ThrowIfNull(stage);
-        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(assignment);
         EnsureNotTerminal(nameof(AssignReviewer));
+        EnsurePendingStageBelongsToDocument(stage, nameof(AssignReviewer));
 
-        if (stage.ApprovalDocumentId != Id)
-        {
-            throw new InvalidOperationException($"Stage '{stage.ReferenceId}' does not belong to document '{ReferenceId}'.");
-        }
-
-        if (stage.Status != ApprovalStageStatus.Pending)
-        {
-            throw new InvalidOperationException($"Cannot assign reviewer to stage '{stage.ReferenceId}' in status '{stage.Status}'.");
-        }
-
-        var review = ApprovalReview.Create(
+        ApprovalReview review = ApprovalReview.Create(
             approvalDocumentId: Id,
             approvalStageId: stage.Id,
-            target: target,
+            assignment: assignment,
             assignedAtUtc: nowUtc,
             dueAtUtc: dueAtUtc);
 
         _reviews.Add(review);
 
-        AppendLogInternal(
+        AppendLogInternal(ApprovalLogEntrySpec.CreateTrusted(
             eventType: ApprovalLogEventType.ReviewerAssigned,
             occurredAtUtc: nowUtc,
-            approvalStageId: stage.Id,
-            approvalReviewId: review.Id,
-            actorUserId: review.ReviewerUserId,
-            actorPersonRefId: review.ReviewerPersonRefId,
-            actorName: review.ReviewerName,
-            comment: $"Assigned to {review.ReviewerName} via rule '{review.ResolvedByRule}'.");
+            stageId: stage.Id,
+            reviewId: review.Id,
+            actor: assignment.Reviewer,
+            comment: $"Assigned to {review.ReviewerName} via rule '{review.ResolvedByRule}'."));
 
+        RaiseReviewerAssignedEvent(stage, review);
+        return review;
+    }
+
+    public ApprovalStage? BindActiveStageActionTrigger(JsonDocument mergedActions, string? bookmarkId = null)
+    {
+        if (IsTerminal)
+        {
+            return null;
+        }
+
+        ApprovalStage? activeStage = GetActivePendingStage();
+        if (activeStage is null)
+        {
+            return null;
+        }
+
+        activeStage.UpdateAllowedActionsAndBookmark(mergedActions, bookmarkId);
+        return activeStage;
+    }
+
+    public ApprovalStage? EscalateActiveStage(
+        IReadOnlyList<ReviewerAssignment> fallbacks,
+        string? reason,
+        DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(fallbacks);
+
+        if (IsTerminal || fallbacks.Count == 0)
+        {
+            return null;
+        }
+
+        ApprovalStage? activeStage = GetActivePendingStage();
+        if (activeStage is null)
+        {
+            return null;
+        }
+
+        foreach (ApprovalReview pendingReview in _reviews.Where(
+                     r => r.ApprovalStageId == activeStage.Id && r.Status == ApprovalReviewStatus.Pending))
+        {
+            pendingReview.MarkReassigned(nowUtc);
+        }
+
+        foreach (ReviewerAssignment fallback in fallbacks)
+        {
+            AssignReviewer(activeStage, fallback, activeStage.DueAtUtc, nowUtc);
+        }
+
+        string? normalizedReason = DomainText.Optional(reason, ApprovalRules.MaxCommentLength);
+        AppendLogInternal(ApprovalLogEntrySpec.CreateTrusted(
+            eventType: ApprovalLogEventType.Escalated,
+            occurredAtUtc: nowUtc,
+            stageId: activeStage.Id,
+            comment: normalizedReason ?? $"Escalated stage '{activeStage.StageName}' to {fallbacks.Count} fallback reviewer(s)."));
+
+        return activeStage;
+    }
+
+    public StageEvaluationOutcome RecordReviewDecision(
+        ApprovalStage stage,
+        ApprovalReview review,
+        ReviewDecisionSpec decision,
+        DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(stage);
+        ArgumentNullException.ThrowIfNull(review);
+        ArgumentNullException.ThrowIfNull(decision);
+        EnsureNotTerminal(nameof(RecordReviewDecision));
+        EnsurePendingStageBelongsToDocument(stage, nameof(RecordReviewDecision));
+
+        if (review.ApprovalDocumentId != Id || review.ApprovalStageId != stage.Id)
+        {
+            throw new InvalidOperationException(
+                $"Review '{review.ReferenceId}' does not belong to stage '{stage.ReferenceId}' of document '{ReferenceId}'.");
+        }
+
+        review.RecordDecision(decision, nowUtc);
+
+        AppendLogInternal(ApprovalLogEntrySpec.CreateTrusted(
+            eventType: ApprovalLogEventType.ActionTaken,
+            occurredAtUtc: nowUtc,
+            stageId: stage.Id,
+            reviewId: review.Id,
+            action: decision.Decision,
+            actor: decision.Actor,
+            onBehalfOfPersonRefId: decision.OnBehalfOfPersonRefId,
+            comment: decision.Comment,
+            data: review.ActionInput));
+
+        StageEvaluationOutcome outcome = StageCompletionEvaluator.Evaluate(
+            stage,
+            _reviews,
+            decision.Decision,
+            nowUtc);
+
+        if (outcome.HasWinningOutcome)
+        {
+            stage.CompleteStage(outcome.WinningOutcome!, nowUtc);
+        }
+
+        return outcome;
+    }
+
+    public ApprovalLog AddComment(
+        Guid? stageId,
+        Guid? reviewId,
+        ApprovalActor actor,
+        string comment,
+        DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        if (!actor.HasUser)
+        {
+            throw new ArgumentException("Comment actor must have a UserId.", nameof(actor));
+        }
+
+        string normalizedComment = DomainText.Required(comment, ApprovalRules.MaxCommentLength);
+
+        return AppendLogInternal(ApprovalLogEntrySpec.CreateTrusted(
+            eventType: ApprovalLogEventType.Commented,
+            occurredAtUtc: nowUtc,
+            stageId: stageId,
+            reviewId: reviewId,
+            actor: actor,
+            comment: normalizedComment));
+    }
+
+    public void SetBusinessStatus(
+        string businessStatus,
+        string? stageName,
+        ApprovalActor actor,
+        string? comment,
+        bool notifySource,
+        DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+
+        string normalizedStatus = DomainText.Required(businessStatus, ApprovalRules.MaxStatusLength);
+        string? normalizedStageName = DomainText.Optional(stageName, ApprovalRules.MaxStageNameLength);
+        string? normalizedComment = DomainText.Optional(comment, ApprovalRules.MaxCommentLength);
+
+        BusinessStatus = normalizedStatus;
+        if (normalizedStageName is not null)
+        {
+            CurrentStageName = normalizedStageName;
+        }
+
+        AppendLogInternal(ApprovalLogEntrySpec.CreateTrusted(
+            eventType: ApprovalLogEventType.StatusChanged,
+            occurredAtUtc: nowUtc,
+            action: normalizedStatus,
+            actor: actor,
+            comment: normalizedComment ?? $"Business status changed to '{normalizedStatus}'."));
+
+        if (notifySource)
+        {
+            RaiseStatusChangedEvent(normalizedStatus, actor, normalizedComment);
+        }
+    }
+
+    private void EnsurePendingStageBelongsToDocument(ApprovalStage stage, string operation)
+    {
+        if (stage.ApprovalDocumentId != Id)
+        {
+            throw new InvalidOperationException(
+                $"Stage '{stage.ReferenceId}' does not belong to document '{ReferenceId}'.");
+        }
+
+        if (stage.Status != ApprovalStageStatus.Pending)
+        {
+            throw new InvalidOperationException(
+                $"Cannot execute '{operation}' on stage '{stage.ReferenceId}' in status '{stage.Status}'.");
+        }
+    }
+
+    private void RaiseSubmittedEvent()
+    {
+        AddDomainEvent(DomainEvent.Create((eventId, occurredOnUtc) =>
+            new ApprovalDocumentSubmittedDomainEvent(
+                Id,
+                ReferenceId,
+                AttemptNo,
+                Source,
+                DocumentType,
+                DocumentNo,
+                SourceDocumentRefId,
+                SourceUrl,
+                Title,
+                AnchorPersonRefId,
+                AnchorUserId,
+                InitiatorPersonRefId,
+                InitiatorUserId,
+                IsOnBehalf,
+                WorkflowDefinitionId,
+                WorkflowInstanceId,
+                eventId,
+                occurredOnUtc,
+                CorrelationId: WorkflowInstanceId)));
+    }
+
+    private void RaiseReviewerAssignedEvent(ApprovalStage stage, ApprovalReview review)
+    {
         AddDomainEvent(DomainEvent.Create((eventId, occurredOnUtc) =>
             new ApprovalReviewerAssignedDomainEvent(
                 ReferenceId,
@@ -244,78 +408,30 @@ public sealed partial class ApprovalDocument : AggregateRoot<Guid>, IAuditableEn
                 eventId,
                 occurredOnUtc,
                 CorrelationId: WorkflowInstanceId)));
-
-        return review;
     }
 
-    public ApprovalLog AddComment(
-        Guid? stageId,
-        Guid? reviewId,
-        string actorUserId,
-        string? actorPersonRefId,
-        string? actorName,
-        string comment,
-        DateTimeOffset nowUtc)
+    private void RaiseStatusChangedEvent(string normalizedStatus, ApprovalActor actor, string? normalizedComment)
     {
-        string normalizedActorUserId = ApprovalRules.NormalizeRequired(actorUserId, ApprovalRules.MaxActorIdLength, nameof(actorUserId));
-        string normalizedComment = ApprovalRules.NormalizeRequired(comment, ApprovalRules.MaxCommentLength, nameof(comment));
-
-        return AppendLogInternal(
-            eventType: ApprovalLogEventType.Commented,
-            occurredAtUtc: nowUtc,
-            approvalStageId: stageId,
-            approvalReviewId: reviewId,
-            actorUserId: normalizedActorUserId,
-            actorPersonRefId: actorPersonRefId,
-            actorName: actorName,
-            comment: normalizedComment);
+        AddDomainEvent(DomainEvent.Create((eventId, occurredOnUtc) =>
+            new ApprovalStatusChangedDomainEvent(
+                ReferenceId,
+                AttemptNo,
+                WorkflowInstanceId,
+                Source,
+                DocumentType,
+                DocumentNo,
+                SourceDocumentRefId,
+                CurrentStageName,
+                normalizedStatus,
+                actor.UserId,
+                actor.PersonRefId,
+                normalizedComment,
+                eventId,
+                occurredOnUtc,
+                CorrelationId: WorkflowInstanceId)));
     }
 
-    public void SetBusinessStatus(
-        string businessStatus,
-        string? stageName,
-        string? actorUserId,
-        string? actorPersonRefId,
-        string? comment,
-        bool notifySource,
-        DateTimeOffset nowUtc)
-    {
-        string normalizedStatus = ApprovalRules.NormalizeRequired(businessStatus, ApprovalRules.MaxStatusLength, nameof(businessStatus));
-        string? normalizedStageName = ApprovalRules.NormalizeOptional(stageName, ApprovalRules.MaxStageNameLength, nameof(stageName));
-
-        BusinessStatus = normalizedStatus;
-        if (normalizedStageName is not null)
-        {
-            CurrentStageName = normalizedStageName;
-        }
-
-        AppendLogInternal(
-            eventType: ApprovalLogEventType.StatusChanged,
-            occurredAtUtc: nowUtc,
-            action: normalizedStatus,
-            actorUserId: actorUserId,
-            actorPersonRefId: actorPersonRefId,
-            comment: comment ?? $"Business status changed to '{normalizedStatus}'.");
-
-        if (notifySource)
-        {
-            AddDomainEvent(DomainEvent.Create((eventId, occurredOnUtc) =>
-                new ApprovalStatusChangedDomainEvent(
-                    ReferenceId,
-                    AttemptNo,
-                    WorkflowInstanceId,
-                    Source,
-                    DocumentType,
-                    DocumentNo,
-                    SourceDocumentRefId,
-                    CurrentStageName,
-                    normalizedStatus,
-                    actorUserId,
-                    actorPersonRefId,
-                    comment,
-                    eventId,
-                    occurredOnUtc,
-                    CorrelationId: WorkflowInstanceId)));
-        }
-    }
+    private static bool EqualsIgnoreCase(string? left, string right) =>
+        !string.IsNullOrWhiteSpace(left) &&
+        string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 }

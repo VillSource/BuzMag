@@ -1,6 +1,8 @@
 using System.Text.Json;
 using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.Approval.Contracts.Constants;
+using Villsource.BuzMag.Approval.Domain.Specs;
+using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Approval.Domain.Documents;
@@ -27,21 +29,16 @@ public sealed class ApprovalStage : BaseEntity<Guid>
     public DateTimeOffset? DueAtUtc { get; private set; }
     public DateTimeOffset? CompletedAtUtc { get; private set; }
 
+    public StageQuorum ToQuorum() => StageQuorum.Create(Mode, RequiredCount, RequiredPercent);
+
     internal static ApprovalStage Create(
         Guid approvalDocumentId,
         int stageOrder,
-        string stageName,
-        string? instructions,
-        ApprovalStageMode mode,
-        int requiredCount,
-        decimal? requiredPercent,
-        JsonDocument? shortCircuitActions,
-        JsonDocument? allowedActions,
-        bool allowWithdrawal,
-        string? bookmarkId,
-        DateTimeOffset openedAtUtc,
-        DateTimeOffset? dueAtUtc = null)
+        OpenApprovalStageSpec spec,
+        DateTimeOffset openedAtUtc)
     {
+        ArgumentNullException.ThrowIfNull(spec);
+
         if (approvalDocumentId == Guid.Empty)
         {
             throw new ArgumentException("ApprovalDocumentId is required.", nameof(approvalDocumentId));
@@ -52,34 +49,24 @@ public sealed class ApprovalStage : BaseEntity<Guid>
             throw new ArgumentOutOfRangeException(nameof(stageOrder), "StageOrder must be greater than zero.");
         }
 
-        if (requiredCount < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(requiredCount), "RequiredCount cannot be negative.");
-        }
-
-        if (requiredPercent is < 0m or > 100m)
-        {
-            throw new ArgumentOutOfRangeException(nameof(requiredPercent), "RequiredPercent must be between 0 and 100.");
-        }
-
         return new ApprovalStage
         {
             Id = Guid.CreateVersion7(),
             ReferenceId = VillsourceId.Key,
             ApprovalDocumentId = approvalDocumentId,
             StageOrder = stageOrder,
-            StageName = ApprovalRules.NormalizeRequired(stageName, ApprovalRules.MaxStageNameLength, nameof(stageName)),
-            Instructions = ApprovalRules.NormalizeOptional(instructions, ApprovalRules.MaxInstructionsLength, nameof(instructions)),
-            Mode = mode,
-            RequiredCount = requiredCount,
-            RequiredPercent = requiredPercent,
-            ShortCircuitActions = ApprovalRules.CloneJsonArrayOrEmpty(shortCircuitActions),
-            AllowedActions = ApprovalRules.CloneJsonArrayOrEmpty(allowedActions),
-            AllowWithdrawal = allowWithdrawal,
+            StageName = spec.StageName,
+            Instructions = spec.Instructions,
+            Mode = spec.Quorum.Mode,
+            RequiredCount = spec.Quorum.RequiredCount,
+            RequiredPercent = spec.Quorum.RequiredPercent,
+            ShortCircuitActions = spec.CloneShortCircuitActions(),
+            AllowedActions = spec.CloneAllowedActions(),
+            AllowWithdrawal = spec.AllowWithdrawal,
             Status = ApprovalStageStatus.Pending,
-            BookmarkId = ApprovalRules.NormalizeOptional(bookmarkId, ApprovalRules.MaxWorkflowIdLength, nameof(bookmarkId)),
+            BookmarkId = spec.BookmarkId,
             OpenedAtUtc = openedAtUtc,
-            DueAtUtc = dueAtUtc,
+            DueAtUtc = spec.DueAtUtc,
         };
     }
 
@@ -90,45 +77,43 @@ public sealed class ApprovalStage : BaseEntity<Guid>
             throw new InvalidOperationException($"Cannot update actions on stage '{ReferenceId}' in status '{Status}'.");
         }
 
-        AllowedActions = ApprovalRules.CloneJsonArrayOrEmpty(mergedActions);
+        AllowedActions = DomainJson.CloneArrayOrEmpty(mergedActions);
 
-        if (!string.IsNullOrWhiteSpace(bookmarkId))
+        string? normalizedBookmarkId = DomainText.Optional(bookmarkId, ApprovalRules.MaxWorkflowIdLength);
+        if (normalizedBookmarkId is not null)
         {
-            BookmarkId = ApprovalRules.NormalizeRequired(bookmarkId, ApprovalRules.MaxWorkflowIdLength, nameof(bookmarkId));
+            BookmarkId = normalizedBookmarkId;
         }
     }
 
     public void CompleteStage(string outcome, DateTimeOffset nowUtc)
     {
-        if (Status != ApprovalStageStatus.Pending)
-        {
-            return;
-        }
-
-        Status = ApprovalStageStatus.Completed;
-        Outcome = ApprovalRules.NormalizeRequired(outcome, ApprovalRules.MaxActionLength, nameof(outcome));
-        CompletedAtUtc = nowUtc;
+        string normalizedOutcome = DomainText.Required(outcome, ApprovalRules.MaxActionLength);
+        TransitionPendingTo(ApprovalStageStatus.Completed, nowUtc, normalizedOutcome);
     }
 
-    public void CancelStage(DateTimeOffset nowUtc)
+    public void CancelStage(DateTimeOffset nowUtc) =>
+        TransitionPendingTo(ApprovalStageStatus.Cancelled, nowUtc);
+
+    public void MarkExpired(DateTimeOffset nowUtc) =>
+        TransitionPendingTo(ApprovalStageStatus.Expired, nowUtc);
+
+    private void TransitionPendingTo(
+        ApprovalStageStatus targetStatus,
+        DateTimeOffset nowUtc,
+        string? outcome = null)
     {
         if (Status != ApprovalStageStatus.Pending)
         {
             return;
         }
 
-        Status = ApprovalStageStatus.Cancelled;
-        CompletedAtUtc = nowUtc;
-    }
-
-    public void MarkExpired(DateTimeOffset nowUtc)
-    {
-        if (Status != ApprovalStageStatus.Pending)
+        Status = targetStatus;
+        if (outcome is not null)
         {
-            return;
+            Outcome = outcome;
         }
 
-        Status = ApprovalStageStatus.Expired;
         CompletedAtUtc = nowUtc;
     }
 }

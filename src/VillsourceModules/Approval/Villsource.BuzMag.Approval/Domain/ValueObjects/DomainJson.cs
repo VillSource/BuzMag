@@ -36,4 +36,29 @@ internal static class DomainJson
 
         return JsonDocument.Parse(source.RootElement.GetRawText());
     }
+
+    public static HashSet<string> ParseStringSet(JsonDocument? source)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (source is null || source.RootElement.ValueKind != JsonValueKind.Array)
+        {
+            return set;
+        }
+
+        foreach (JsonElement item in source.RootElement.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String)
+            {
+                continue;
+            }
+
+            string? value = item.GetString();
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                set.Add(value.Trim());
+            }
+        }
+
+        return set;
+    }
 }

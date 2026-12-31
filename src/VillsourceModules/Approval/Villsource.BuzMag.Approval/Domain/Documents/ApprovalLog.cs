@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.Approval.Contracts.Constants;
+using Villsource.BuzMag.Approval.Domain.Specs;
 
 namespace Villsource.BuzMag.Approval.Domain.Documents;
 
@@ -22,21 +23,10 @@ public sealed class ApprovalLog : BaseEntity<Guid>
     public JsonDocument? Data { get; private set; }
     public DateTimeOffset OccurredAtUtc { get; private set; }
 
-    internal static ApprovalLog Create(
-        Guid approvalDocumentId,
-        int sequenceNo,
-        ApprovalLogEventType eventType,
-        DateTimeOffset occurredAtUtc,
-        Guid? approvalStageId = null,
-        Guid? approvalReviewId = null,
-        string? action = null,
-        string? actorUserId = null,
-        string? actorPersonRefId = null,
-        string? actorName = null,
-        string? onBehalfOfPersonRefId = null,
-        string? comment = null,
-        JsonDocument? data = null)
+    internal static ApprovalLog Create(Guid approvalDocumentId, int sequenceNo, ApprovalLogEntrySpec spec)
     {
+        ArgumentNullException.ThrowIfNull(spec);
+
         if (approvalDocumentId == Guid.Empty)
         {
             throw new ArgumentException("ApprovalDocumentId is required.", nameof(approvalDocumentId));
@@ -51,18 +41,18 @@ public sealed class ApprovalLog : BaseEntity<Guid>
         {
             Id = Guid.CreateVersion7(),
             ApprovalDocumentId = approvalDocumentId,
-            ApprovalStageId = approvalStageId,
-            ApprovalReviewId = approvalReviewId,
+            ApprovalStageId = spec.StageId,
+            ApprovalReviewId = spec.ReviewId,
             SequenceNo = sequenceNo,
-            EventType = eventType,
-            Action = ApprovalRules.NormalizeOptional(action, ApprovalRules.MaxActionLength, nameof(action)),
-            ActorUserId = ApprovalRules.NormalizeOptional(actorUserId, ApprovalRules.MaxActorIdLength, nameof(actorUserId)),
-            ActorPersonRefId = ApprovalRules.NormalizeOptional(actorPersonRefId, ApprovalRules.MaxRefIdLength, nameof(actorPersonRefId)),
-            ActorName = ApprovalRules.NormalizeOptional(actorName, ApprovalRules.MaxActorNameLength, nameof(actorName)),
-            OnBehalfOfPersonRefId = ApprovalRules.NormalizeOptional(onBehalfOfPersonRefId, ApprovalRules.MaxRefIdLength, nameof(onBehalfOfPersonRefId)),
-            Comment = ApprovalRules.NormalizeOptional(comment, ApprovalRules.MaxCommentLength, nameof(comment)),
-            Data = ApprovalRules.CloneOptionalJsonDocument(data),
-            OccurredAtUtc = occurredAtUtc,
+            EventType = spec.EventType,
+            Action = spec.Action,
+            ActorUserId = spec.Actor.UserId,
+            ActorPersonRefId = spec.Actor.PersonRefId,
+            ActorName = spec.Actor.Name,
+            OnBehalfOfPersonRefId = spec.OnBehalfOfPersonRefId,
+            Comment = spec.Comment,
+            Data = spec.CloneData(),
+            OccurredAtUtc = spec.OccurredAtUtc,
         };
     }
 }

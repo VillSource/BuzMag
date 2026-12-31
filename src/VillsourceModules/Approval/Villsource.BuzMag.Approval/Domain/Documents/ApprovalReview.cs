@@ -1,7 +1,8 @@
 using System.Text.Json;
 using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.Approval.Contracts.Constants;
-using Villsource.BuzMag.Approval.Contracts.Dtos;
+using Villsource.BuzMag.Approval.Domain.Specs;
+using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Approval.Domain.Documents;
@@ -34,11 +35,13 @@ public sealed class ApprovalReview : BaseEntity<Guid>
     internal static ApprovalReview Create(
         Guid approvalDocumentId,
         Guid approvalStageId,
-        ApproverTargetDto target,
+        ReviewerAssignment assignment,
         DateTimeOffset assignedAtUtc,
         DateTimeOffset? dueAtUtc = null,
         string? bookmarkIdOverride = null)
     {
+        ArgumentNullException.ThrowIfNull(assignment);
+
         if (approvalDocumentId == Guid.Empty)
         {
             throw new ArgumentException("ApprovalDocumentId is required.", nameof(approvalDocumentId));
@@ -49,27 +52,45 @@ public sealed class ApprovalReview : BaseEntity<Guid>
             throw new ArgumentException("ApprovalStageId is required.", nameof(approvalStageId));
         }
 
-        ArgumentNullException.ThrowIfNull(target);
-
         return new ApprovalReview
         {
             Id = Guid.CreateVersion7(),
             ReferenceId = VillsourceId.Key,
             ApprovalDocumentId = approvalDocumentId,
             ApprovalStageId = approvalStageId,
-            ReviewerUserId = ApprovalRules.NormalizeRequired(target.UserId, ApprovalRules.MaxActorIdLength, nameof(target.UserId)),
-            ReviewerPersonRefId = ApprovalRules.NormalizeOptional(target.PersonRefId, ApprovalRules.MaxRefIdLength, nameof(target.PersonRefId)),
-            ReviewerName = ApprovalRules.NormalizeRequired(target.DisplayName, ApprovalRules.MaxActorNameLength, nameof(target.DisplayName)),
-            ResolvedByRule = ApprovalRules.NormalizeRequired(target.ResolvedByRule, ApprovalRules.MaxResolvedByRuleLength, nameof(target.ResolvedByRule)),
-            DelegatedFromPersonRefId = ApprovalRules.NormalizeOptional(target.DelegatedFromPersonRefId, ApprovalRules.MaxRefIdLength, nameof(target.DelegatedFromPersonRefId)),
-            DelegatedFromName = ApprovalRules.NormalizeOptional(target.DelegatedFromName, ApprovalRules.MaxActorNameLength, nameof(target.DelegatedFromName)),
+            ReviewerUserId = assignment.Reviewer.UserId!,
+            ReviewerPersonRefId = assignment.Reviewer.PersonRefId,
+            ReviewerName = assignment.Reviewer.Name!,
+            ResolvedByRule = assignment.ResolvedByRule,
+            DelegatedFromPersonRefId = assignment.DelegatedFromPersonRefId,
+            DelegatedFromName = assignment.DelegatedFromName,
             Status = ApprovalReviewStatus.Pending,
-            BookmarkIdOverride = ApprovalRules.NormalizeOptional(bookmarkIdOverride, ApprovalRules.MaxWorkflowIdLength, nameof(bookmarkIdOverride)),
+            BookmarkIdOverride = DomainText.Optional(bookmarkIdOverride, ApprovalRules.MaxWorkflowIdLength),
             AssignedAtUtc = assignedAtUtc,
             DueAtUtc = dueAtUtc,
         };
     }
 
+    internal void RecordDecision(ReviewDecisionSpec spec, DateTimeOffset nowUtc)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+
+        if (Status != ApprovalReviewStatus.Pending)
+        {
+            throw new InvalidOperationException($"Cannot record decision on review '{ReferenceId}' in status '{Status}'.");
+        }
+
+        Decision = spec.Decision;
+        IsCustomAction = spec.IsCustomAction;
+        Comment = spec.Comment;
+        ActionInput = spec.CloneActionInput();
+        ActionedByUserId = spec.Actor.UserId!;
+        ActionedByPersonRefId = spec.Actor.PersonRefId;
+        Status = ApprovalReviewStatus.Reviewed;
+        ReviewedAtUtc = nowUtc;
+    }
+
+    // Legacy overload removed in Phase 4 once ApprovalDecisionService migrates to ApprovalDocument.RecordReviewDecision.
     public void RecordDecision(
         string decision,
         bool isCustom,
@@ -77,69 +98,41 @@ public sealed class ApprovalReview : BaseEntity<Guid>
         JsonDocument? actionInput,
         string actorUserId,
         string? actorPersonRefId,
-        DateTimeOffset nowUtc)
-    {
-        if (Status != ApprovalReviewStatus.Pending)
-        {
-            throw new InvalidOperationException($"Cannot record decision on review '{ReferenceId}' in status '{Status}'.");
-        }
-
-        Decision = ApprovalRules.NormalizeRequired(decision, ApprovalRules.MaxActionLength, nameof(decision));
-        IsCustomAction = isCustom;
-        Comment = ApprovalRules.NormalizeOptional(comment, ApprovalRules.MaxCommentLength, nameof(comment));
-        ActionInput = ApprovalRules.CloneOptionalJsonDocument(actionInput);
-        ActionedByUserId = ApprovalRules.NormalizeRequired(actorUserId, ApprovalRules.MaxActorIdLength, nameof(actorUserId));
-        ActionedByPersonRefId = ApprovalRules.NormalizeOptional(actorPersonRefId, ApprovalRules.MaxRefIdLength, nameof(actorPersonRefId));
-        Status = ApprovalReviewStatus.Reviewed;
-        ReviewedAtUtc = nowUtc;
-    }
+        DateTimeOffset nowUtc) =>
+        RecordDecision(
+            ReviewDecisionSpec.Create(
+                decision,
+                isCustom,
+                ApprovalActor.RequiredUser(actorUserId, actorPersonRefId),
+                comment,
+                actionInput),
+            nowUtc);
 
     public void SetBookmarkIdOverride(string? bookmarkIdOverride)
     {
-        BookmarkIdOverride = ApprovalRules.NormalizeOptional(bookmarkIdOverride, ApprovalRules.MaxWorkflowIdLength, nameof(bookmarkIdOverride));
+        BookmarkIdOverride = DomainText.Optional(bookmarkIdOverride, ApprovalRules.MaxWorkflowIdLength);
     }
 
-    public void MarkSuperseded(DateTimeOffset nowUtc)
+    public void MarkSuperseded(DateTimeOffset nowUtc) =>
+        TransitionPendingTo(ApprovalReviewStatus.Superseded, nowUtc);
+
+    public void MarkReassigned(DateTimeOffset nowUtc) =>
+        TransitionPendingTo(ApprovalReviewStatus.Reassigned, nowUtc);
+
+    public void MarkExpired(DateTimeOffset nowUtc) =>
+        TransitionPendingTo(ApprovalReviewStatus.Expired, nowUtc);
+
+    public void MarkCancelled(DateTimeOffset nowUtc) =>
+        TransitionPendingTo(ApprovalReviewStatus.Cancelled, nowUtc);
+
+    private void TransitionPendingTo(ApprovalReviewStatus targetStatus, DateTimeOffset nowUtc)
     {
         if (Status != ApprovalReviewStatus.Pending)
         {
             return;
         }
 
-        Status = ApprovalReviewStatus.Superseded;
-        ReviewedAtUtc = nowUtc;
-    }
-
-    public void MarkReassigned(DateTimeOffset nowUtc)
-    {
-        if (Status != ApprovalReviewStatus.Pending)
-        {
-            return;
-        }
-
-        Status = ApprovalReviewStatus.Reassigned;
-        ReviewedAtUtc = nowUtc;
-    }
-
-    public void MarkExpired(DateTimeOffset nowUtc)
-    {
-        if (Status != ApprovalReviewStatus.Pending)
-        {
-            return;
-        }
-
-        Status = ApprovalReviewStatus.Expired;
-        ReviewedAtUtc = nowUtc;
-    }
-
-    public void MarkCancelled(DateTimeOffset nowUtc)
-    {
-        if (Status != ApprovalReviewStatus.Pending)
-        {
-            return;
-        }
-
-        Status = ApprovalReviewStatus.Cancelled;
+        Status = targetStatus;
         ReviewedAtUtc = nowUtc;
     }
 }

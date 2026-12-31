@@ -2,6 +2,8 @@ using System.Text.Json;
 using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.Approval.Contracts.Constants;
 using Villsource.BuzMag.Approval.Domain.Events;
+using Villsource.BuzMag.Approval.Domain.Specs;
+using Villsource.BuzMag.Approval.Domain.ValueObjects;
 
 namespace Villsource.BuzMag.Approval.Domain.Documents;
 
@@ -10,175 +12,80 @@ public sealed partial class ApprovalDocument
     public void Complete(
         string outcome,
         ApprovalDocumentStatus terminalStatus,
-        string? actorUserId,
-        string? actorPersonRefId,
+        ApprovalActor actor,
         string? comment,
         JsonDocument? resultPayload,
         DateTimeOffset nowUtc)
     {
+        ArgumentNullException.ThrowIfNull(actor);
+
         if (IsTerminal)
         {
             return;
         }
 
-        if (terminalStatus is ApprovalDocumentStatus.Submitted or ApprovalDocumentStatus.InReview)
+        if (!IsTerminalStatus(terminalStatus))
         {
             throw new ArgumentException($"Status '{terminalStatus}' is not a terminal status.", nameof(terminalStatus));
         }
 
-        string normalizedOutcome = ApprovalRules.NormalizeRequired(outcome, ApprovalRules.MaxActionLength, nameof(outcome));
-        string? normalizedActorUserId = ApprovalRules.NormalizeOptional(actorUserId, ApprovalRules.MaxActorIdLength, nameof(actorUserId));
-        string? normalizedActorPersonRefId = ApprovalRules.NormalizeOptional(actorPersonRefId, ApprovalRules.MaxRefIdLength, nameof(actorPersonRefId));
-        string? normalizedComment = ApprovalRules.NormalizeOptional(comment, ApprovalRules.MaxCommentLength, nameof(comment));
-        JsonDocument? clonedResult = ApprovalRules.CloneOptionalJsonDocument(resultPayload);
+        string normalizedOutcome = DomainText.Required(outcome, ApprovalRules.MaxActionLength);
+        string? normalizedComment = DomainText.Optional(comment, ApprovalRules.MaxCommentLength);
 
-        CancelOpenStagesAndReviews(nowUtc);
-
-        Status = terminalStatus;
-        FinalOutcome = normalizedOutcome;
-        FinalActorUserId = normalizedActorUserId;
-        FinalActorPersonRefId = normalizedActorPersonRefId;
-        FinalComment = normalizedComment;
-        ResultPayload = clonedResult;
-        CompletedAtUtc = nowUtc;
-        CurrentStageName = null;
-
-        AppendLogInternal(
-            eventType: ApprovalLogEventType.Completed,
-            occurredAtUtc: nowUtc,
-            action: normalizedOutcome,
-            actorUserId: normalizedActorUserId,
-            actorPersonRefId: normalizedActorPersonRefId,
-            comment: normalizedComment ?? $"Completed with outcome '{normalizedOutcome}'.",
-            data: clonedResult);
-
-        AddDomainEvent(DomainEvent.Create((eventId, occurredOnUtc) =>
-            new ApprovalDocumentCompletedDomainEvent(
-                ReferenceId,
-                AttemptNo,
-                WorkflowInstanceId,
-                Source,
-                DocumentType,
-                DocumentNo,
-                SourceDocumentRefId,
-                normalizedOutcome,
-                terminalStatus,
-                normalizedActorUserId,
-                normalizedActorPersonRefId,
-                normalizedComment,
-                clonedResult?.RootElement.GetRawText(),
-                eventId,
-                occurredOnUtc,
-                CorrelationId: WorkflowInstanceId)));
+        FinalizeDocument(new FinalizationRequest(
+            TerminalStatus: terminalStatus,
+            LogEventType: ApprovalLogEventType.Completed,
+            Outcome: normalizedOutcome,
+            Actor: actor,
+            Comment: normalizedComment,
+            DefaultLogComment: $"Completed with outcome '{normalizedOutcome}'.",
+            ResultPayload: DomainJson.CloneOptional(resultPayload),
+            NowUtc: nowUtc));
     }
 
-    public void Withdraw(
-        string actorUserId,
-        string? actorPersonRefId,
-        string? actorName,
-        string? reason,
-        DateTimeOffset nowUtc)
+    public void Withdraw(ApprovalActor actor, string? reason, DateTimeOffset nowUtc)
     {
+        ArgumentNullException.ThrowIfNull(actor);
         EnsureNotTerminal(nameof(Withdraw));
 
-        string normalizedActorUserId = ApprovalRules.NormalizeRequired(actorUserId, ApprovalRules.MaxActorIdLength, nameof(actorUserId));
-        string? normalizedActorPersonRefId = ApprovalRules.NormalizeOptional(actorPersonRefId, ApprovalRules.MaxRefIdLength, nameof(actorPersonRefId));
-        string? normalizedActorName = ApprovalRules.NormalizeOptional(actorName, ApprovalRules.MaxActorNameLength, nameof(actorName));
-        string? normalizedReason = ApprovalRules.NormalizeOptional(reason, ApprovalRules.MaxCommentLength, nameof(reason));
+        if (!actor.HasUser)
+        {
+            throw new ArgumentException("Withdraw actor must have a UserId.", nameof(actor));
+        }
 
-        CancelOpenStagesAndReviews(nowUtc);
+        string? normalizedReason = DomainText.Optional(reason, ApprovalRules.MaxCommentLength);
 
-        Status = ApprovalDocumentStatus.Withdrawn;
-        FinalOutcome = ApprovalBuiltInActions.Withdraw;
-        FinalActorUserId = normalizedActorUserId;
-        FinalActorPersonRefId = normalizedActorPersonRefId;
-        FinalComment = normalizedReason;
-        CompletedAtUtc = nowUtc;
-        CurrentStageName = null;
-
-        AppendLogInternal(
-            eventType: ApprovalLogEventType.Withdrawn,
-            occurredAtUtc: nowUtc,
-            action: ApprovalBuiltInActions.Withdraw,
-            actorUserId: normalizedActorUserId,
-            actorPersonRefId: normalizedActorPersonRefId,
-            actorName: normalizedActorName,
-            comment: normalizedReason ?? "Document withdrawn by submitter.");
-
-        AddDomainEvent(DomainEvent.Create((eventId, occurredOnUtc) =>
-            new ApprovalDocumentCompletedDomainEvent(
-                ReferenceId,
-                AttemptNo,
-                WorkflowInstanceId,
-                Source,
-                DocumentType,
-                DocumentNo,
-                SourceDocumentRefId,
-                FinalOutcome,
-                ApprovalDocumentStatus.Withdrawn,
-                normalizedActorUserId,
-                normalizedActorPersonRefId,
-                normalizedReason,
-                ResultPayloadJson: null,
-                eventId,
-                occurredOnUtc,
-                CorrelationId: WorkflowInstanceId)));
+        FinalizeDocument(new FinalizationRequest(
+            TerminalStatus: ApprovalDocumentStatus.Withdrawn,
+            LogEventType: ApprovalLogEventType.Withdrawn,
+            Outcome: ApprovalBuiltInActions.Withdraw,
+            Actor: actor,
+            Comment: normalizedReason,
+            DefaultLogComment: "Document withdrawn by submitter.",
+            ResultPayload: null,
+            NowUtc: nowUtc));
     }
 
-    public void Cancel(
-        string? actorUserId,
-        string? actorPersonRefId,
-        string? actorName,
-        string? reason,
-        DateTimeOffset nowUtc)
+    public void Cancel(ApprovalActor actor, string? reason, DateTimeOffset nowUtc)
     {
+        ArgumentNullException.ThrowIfNull(actor);
+
         if (IsTerminal)
         {
             return;
         }
 
-        string? normalizedActorUserId = ApprovalRules.NormalizeOptional(actorUserId, ApprovalRules.MaxActorIdLength, nameof(actorUserId));
-        string? normalizedActorPersonRefId = ApprovalRules.NormalizeOptional(actorPersonRefId, ApprovalRules.MaxRefIdLength, nameof(actorPersonRefId));
-        string? normalizedActorName = ApprovalRules.NormalizeOptional(actorName, ApprovalRules.MaxActorNameLength, nameof(actorName));
-        string? normalizedReason = ApprovalRules.NormalizeOptional(reason, ApprovalRules.MaxCommentLength, nameof(reason));
+        string? normalizedReason = DomainText.Optional(reason, ApprovalRules.MaxCommentLength);
 
-        CancelOpenStagesAndReviews(nowUtc);
-
-        Status = ApprovalDocumentStatus.Cancelled;
-        FinalOutcome = "Cancelled";
-        FinalActorUserId = normalizedActorUserId;
-        FinalActorPersonRefId = normalizedActorPersonRefId;
-        FinalComment = normalizedReason;
-        CompletedAtUtc = nowUtc;
-        CurrentStageName = null;
-
-        AppendLogInternal(
-            eventType: ApprovalLogEventType.Cancelled,
-            occurredAtUtc: nowUtc,
-            action: "Cancelled",
-            actorUserId: normalizedActorUserId,
-            actorPersonRefId: normalizedActorPersonRefId,
-            actorName: normalizedActorName,
-            comment: normalizedReason ?? "Approval cancelled.");
-
-        AddDomainEvent(DomainEvent.Create((eventId, occurredOnUtc) =>
-            new ApprovalDocumentCompletedDomainEvent(
-                ReferenceId,
-                AttemptNo,
-                WorkflowInstanceId,
-                Source,
-                DocumentType,
-                DocumentNo,
-                SourceDocumentRefId,
-                FinalOutcome,
-                ApprovalDocumentStatus.Cancelled,
-                normalizedActorUserId,
-                normalizedActorPersonRefId,
-                normalizedReason,
-                ResultPayloadJson: null,
-                eventId,
-                occurredOnUtc,
-                CorrelationId: WorkflowInstanceId)));
+        FinalizeDocument(new FinalizationRequest(
+            TerminalStatus: ApprovalDocumentStatus.Cancelled,
+            LogEventType: ApprovalLogEventType.Cancelled,
+            Outcome: "Cancelled",
+            Actor: actor,
+            Comment: normalizedReason,
+            DefaultLogComment: "Approval cancelled.",
+            ResultPayload: null,
+            NowUtc: nowUtc));
     }
 
     public void MarkFaulted(string? reason, DateTimeOffset nowUtc)
@@ -188,72 +95,30 @@ public sealed partial class ApprovalDocument
             return;
         }
 
-        string? normalizedReason = ApprovalRules.NormalizeOptional(reason, ApprovalRules.MaxCommentLength, nameof(reason));
+        string? normalizedReason = DomainText.Optional(reason, ApprovalRules.MaxCommentLength);
 
-        CancelOpenStagesAndReviews(nowUtc);
-
-        Status = ApprovalDocumentStatus.Faulted;
-        FinalOutcome = "Faulted";
-        FinalComment = normalizedReason;
-        CompletedAtUtc = nowUtc;
-        CurrentStageName = null;
-
-        AppendLogInternal(
-            eventType: ApprovalLogEventType.Faulted,
-            occurredAtUtc: nowUtc,
-            action: "Faulted",
-            comment: normalizedReason ?? "Workflow instance faulted unexpectedly.");
-
-        AddDomainEvent(DomainEvent.Create((eventId, occurredOnUtc) =>
-            new ApprovalDocumentCompletedDomainEvent(
-                ReferenceId,
-                AttemptNo,
-                WorkflowInstanceId,
-                Source,
-                DocumentType,
-                DocumentNo,
-                SourceDocumentRefId,
-                FinalOutcome,
-                ApprovalDocumentStatus.Faulted,
-                FinalActorUserId: null,
-                FinalActorPersonRefId: null,
-                normalizedReason,
-                ResultPayloadJson: null,
-                eventId,
-                occurredOnUtc,
-                CorrelationId: WorkflowInstanceId)));
+        FinalizeDocument(new FinalizationRequest(
+            TerminalStatus: ApprovalDocumentStatus.Faulted,
+            LogEventType: ApprovalLogEventType.Faulted,
+            Outcome: "Faulted",
+            Actor: ApprovalActor.System,
+            Comment: normalizedReason,
+            DefaultLogComment: "Workflow instance faulted unexpectedly.",
+            ResultPayload: null,
+            NowUtc: nowUtc));
     }
 
-    public ApprovalLog AppendLog(
-        ApprovalLogEventType eventType,
-        DateTimeOffset nowUtc,
-        Guid? stageId = null,
-        Guid? reviewId = null,
-        string? action = null,
-        string? actorUserId = null,
-        string? actorPersonRefId = null,
-        string? actorName = null,
-        string? onBehalfOfPersonRefId = null,
-        string? comment = null,
-        JsonDocument? data = null) =>
-        AppendLogInternal(
-            eventType,
-            nowUtc,
-            stageId,
-            reviewId,
-            action,
-            actorUserId,
-            actorPersonRefId,
-            actorName,
-            onBehalfOfPersonRefId,
-            comment,
-            data);
+    public ApprovalLog AppendLog(ApprovalLogEntrySpec spec)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        return AppendLogInternal(spec);
+    }
 
     public void RequestNotice(string recipientUserId, string title, string message)
     {
-        string normalizedRecipient = ApprovalRules.NormalizeRequired(recipientUserId, ApprovalRules.MaxActorIdLength, nameof(recipientUserId));
-        string normalizedTitle = ApprovalRules.NormalizeRequired(title, ApprovalRules.MaxTitleLength, nameof(title));
-        string normalizedMessage = ApprovalRules.NormalizeRequired(message, ApprovalRules.MaxCommentLength, nameof(message));
+        string normalizedRecipient = DomainText.Required(recipientUserId, ApprovalRules.MaxActorIdLength);
+        string normalizedTitle = DomainText.Required(title, ApprovalRules.MaxTitleLength);
+        string normalizedMessage = DomainText.Required(message, ApprovalRules.MaxCommentLength);
 
         AddDomainEvent(DomainEvent.Create((eventId, occurredOnUtc) =>
             new ApprovalNoticeRequestedDomainEvent(
@@ -267,42 +132,58 @@ public sealed partial class ApprovalDocument
                 CorrelationId: WorkflowInstanceId)));
     }
 
-    private ApprovalLog AppendLogInternal(
-        ApprovalLogEventType eventType,
-        DateTimeOffset occurredAtUtc,
-        Guid? approvalStageId = null,
-        Guid? approvalReviewId = null,
-        string? action = null,
-        string? actorUserId = null,
-        string? actorPersonRefId = null,
-        string? actorName = null,
-        string? onBehalfOfPersonRefId = null,
-        string? comment = null,
-        JsonDocument? data = null)
+    private void FinalizeDocument(FinalizationRequest request)
+    {
+        CancelOpenStagesAndReviews(request.NowUtc);
+
+        Status = request.TerminalStatus;
+        FinalOutcome = request.Outcome;
+        FinalActorUserId = request.Actor.UserId;
+        FinalActorPersonRefId = request.Actor.PersonRefId;
+        FinalComment = request.Comment;
+        ResultPayload = request.ResultPayload;
+        CompletedAtUtc = request.NowUtc;
+        CurrentStageName = null;
+
+        AppendLogInternal(ApprovalLogEntrySpec.CreateTrusted(
+            eventType: request.LogEventType,
+            occurredAtUtc: request.NowUtc,
+            action: request.Outcome,
+            actor: request.Actor,
+            comment: request.Comment ?? request.DefaultLogComment,
+            data: request.ResultPayload));
+
+        AddDomainEvent(DomainEvent.Create((eventId, occurredOnUtc) =>
+            new ApprovalDocumentCompletedDomainEvent(
+                ReferenceId,
+                AttemptNo,
+                WorkflowInstanceId,
+                Source,
+                DocumentType,
+                DocumentNo,
+                SourceDocumentRefId,
+                request.Outcome,
+                request.TerminalStatus,
+                request.Actor.UserId,
+                request.Actor.PersonRefId,
+                request.Comment,
+                request.ResultPayload?.RootElement.GetRawText(),
+                eventId,
+                occurredOnUtc,
+                CorrelationId: WorkflowInstanceId)));
+    }
+
+    private ApprovalLog AppendLogInternal(ApprovalLogEntrySpec spec)
     {
         int sequenceNo = NextLogSequenceNo++;
-        var log = ApprovalLog.Create(
-            approvalDocumentId: Id,
-            sequenceNo: sequenceNo,
-            eventType: eventType,
-            occurredAtUtc: occurredAtUtc,
-            approvalStageId: approvalStageId,
-            approvalReviewId: approvalReviewId,
-            action: action,
-            actorUserId: actorUserId,
-            actorPersonRefId: actorPersonRefId,
-            actorName: actorName,
-            onBehalfOfPersonRefId: onBehalfOfPersonRefId,
-            comment: comment,
-            data: data);
-
+        ApprovalLog log = ApprovalLog.Create(Id, sequenceNo, spec);
         _logs.Add(log);
         return log;
     }
 
     private void CancelOpenStagesAndReviews(DateTimeOffset nowUtc)
     {
-        foreach (var stage in _stages)
+        foreach (ApprovalStage stage in _stages)
         {
             if (stage.Status == ApprovalStageStatus.Pending)
             {
@@ -310,7 +191,7 @@ public sealed partial class ApprovalDocument
             }
         }
 
-        foreach (var review in _reviews)
+        foreach (ApprovalReview review in _reviews)
         {
             if (review.Status == ApprovalReviewStatus.Pending)
             {
@@ -323,7 +204,18 @@ public sealed partial class ApprovalDocument
     {
         if (IsTerminal)
         {
-            throw new InvalidOperationException($"Cannot execute '{operation}' on approval document '{ReferenceId}' in terminal status '{Status}'.");
+            throw new InvalidOperationException(
+                $"Cannot execute '{operation}' on approval document '{ReferenceId}' in terminal status '{Status}'.");
         }
     }
+
+    private readonly record struct FinalizationRequest(
+        ApprovalDocumentStatus TerminalStatus,
+        ApprovalLogEventType LogEventType,
+        string Outcome,
+        ApprovalActor Actor,
+        string? Comment,
+        string DefaultLogComment,
+        JsonDocument? ResultPayload,
+        DateTimeOffset NowUtc);
 }
