@@ -18,6 +18,7 @@ using FSH.Framework.Shared.Multitenancy;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi;
+using Villsource.BuzMag.Approval.Workflows;
 using Villsource.BuzMag.Organization.Workflows;
 using Villsource.BuzMag.People.Workflows;
 using Villsource.BuzMag.Elsa.Core;
@@ -72,6 +73,7 @@ public static class ElsaConfigExtension
             elsa.AddCoreWorkflowsModule();
             elsa.AddOrganizationWorkflowsModule();
             elsa.AddPeopleWorkflowsModule();
+            elsa.AddApprovalWorkflowsModule();
             elsa.UseLabels(labels => 
                 labels.UseEntityFrameworkCore(ef => 
                 {
