@@ -1,6 +1,7 @@
 using FSH.Framework.Core.Exceptions;
 using Villsource.BuzMag.Approval.Contracts.Constants;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Organization.Contracts.Services.Dtos;
 using Villsource.BuzMag.People.Contracts.Services.Dtos;
 
@@ -141,8 +142,12 @@ public sealed partial class ApprovalDecisionService
 
         if (!string.IsNullOrWhiteSpace(requestedReviewRefId))
         {
-            string trimmedReviewRef = requestedReviewRefId.Trim();
-            query = query.Where(r => string.Equals(r.ReferenceId.Value, trimmedReviewRef, StringComparison.OrdinalIgnoreCase));
+            if (!ApprovalReviewRefId.TryFrom(requestedReviewRefId, out ApprovalReviewRefId requestedRefId))
+            {
+                return [];
+            }
+
+            query = query.Where(r => string.Equals(r.ReferenceId.Value, requestedRefId.Value, StringComparison.OrdinalIgnoreCase));
         }
 
         return query.OrderBy(r => r.AssignedAtUtc).ToList();

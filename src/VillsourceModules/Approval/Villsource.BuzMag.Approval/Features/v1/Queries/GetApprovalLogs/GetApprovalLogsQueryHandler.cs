@@ -52,8 +52,8 @@ public sealed class GetApprovalLogsQueryHandler(
             approvalDecisionService,
             cancellationToken).ConfigureAwait(false);
 
-        Dictionary<ApprovalStageId, string> stageRefIds = document.Stages.ToDictionary(s => s.Id, s => s.ReferenceId.Value);
-        Dictionary<ApprovalReviewId, string> reviewRefIds = document.Reviews.ToDictionary(r => r.Id, r => r.ReferenceId.Value);
+        Dictionary<ApprovalStageId, ApprovalStageRefId> stageRefIds = document.Stages.ToDictionary(s => s.Id, s => s.ReferenceId);
+        Dictionary<ApprovalReviewId, ApprovalReviewRefId> reviewRefIds = document.Reviews.ToDictionary(r => r.Id, r => r.ReferenceId);
 
         List<ApprovalLog> logs = await dbContext.ApprovalLogs
             .AsNoTracking()
@@ -65,8 +65,17 @@ public sealed class GetApprovalLogsQueryHandler(
         return logs
             .Select(log => ApprovalDocumentMapper.ToLogItemDto(
                 log,
-                log.ApprovalStageId.HasValue ? stageRefIds.GetValueOrDefault(log.ApprovalStageId.Value) : null,
-                log.ApprovalReviewId.HasValue ? reviewRefIds.GetValueOrDefault(log.ApprovalReviewId.Value) : null))
+                TryResolve(stageRefIds, log.ApprovalStageId),
+                TryResolve(reviewRefIds, log.ApprovalReviewId)))
             .ToList();
     }
+
+    private static TValue? TryResolve<TKey, TValue>(
+        Dictionary<TKey, TValue> lookup,
+        TKey? key)
+        where TKey : struct
+        where TValue : struct =>
+        key.HasValue && lookup.TryGetValue(key.Value, out TValue value)
+            ? value
+            : null;
 }

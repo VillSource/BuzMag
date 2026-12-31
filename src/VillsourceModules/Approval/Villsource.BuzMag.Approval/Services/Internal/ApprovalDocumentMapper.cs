@@ -95,16 +95,16 @@ internal static class ApprovalDocumentMapper
 
     public static ApprovalLogItemDto ToLogItemDto(
         ApprovalLog log,
-        string? stageRefId,
-        string? reviewRefId)
+        ApprovalStageRefId? stageRefId,
+        ApprovalReviewRefId? reviewRefId)
     {
         ArgumentNullException.ThrowIfNull(log);
 
         return new ApprovalLogItemDto(
             Id: log.SequenceNo,
             SequenceNo: log.SequenceNo,
-            StageRefId: stageRefId,
-            ReviewRefId: reviewRefId,
+            StageRefId: stageRefId?.Value,
+            ReviewRefId: reviewRefId?.Value,
             EventType: log.EventType,
             Action: log.Action,
             ActorUserId: log.ActorUserId,

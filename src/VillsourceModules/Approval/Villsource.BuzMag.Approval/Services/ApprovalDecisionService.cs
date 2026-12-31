@@ -37,8 +37,9 @@ public sealed partial class ApprovalDecisionService(
         ArgumentException.ThrowIfNullOrWhiteSpace(documentRefId);
 
         string currentUserId = RequireCurrentUserId();
+        ApprovalDocumentRefId docRefId = ParseDocumentRefIdOrThrowNotFound(documentRefId);
         ApprovalDocument document = await LoadDocumentOrThrowAsync(
-            documentRefId.Trim(),
+            docRefId,
             asNoTracking: true,
             cancellationToken).ConfigureAwait(false);
 
@@ -66,8 +67,9 @@ public sealed partial class ApprovalDecisionService(
         ArgumentException.ThrowIfNullOrWhiteSpace(command.Action);
 
         string currentUserId = RequireCurrentUserId();
+        ApprovalDocumentRefId docRefId = ParseDocumentRefIdOrThrowNotFound(command.DocumentRefId);
         (ApprovalDocument document, ApprovalStage activeStage) = await LoadActiveDocumentAndStageAsync(
-            command.DocumentRefId.Trim(),
+            docRefId,
             cancellationToken).ConfigureAwait(false);
 
         AuthorizedReviewContext reviewContext = await ResolveAuthorizedReviewAsync(
@@ -115,8 +117,9 @@ public sealed partial class ApprovalDecisionService(
         ArgumentException.ThrowIfNullOrWhiteSpace(comment);
 
         string currentUserId = RequireCurrentUserId();
+        ApprovalDocumentRefId docRefId = ParseDocumentRefIdOrThrowNotFound(documentRefId);
         ApprovalDocument document = await LoadDocumentOrThrowAsync(
-            documentRefId.Trim(),
+            docRefId,
             asNoTracking: false,
             cancellationToken).ConfigureAwait(false);
 
@@ -147,8 +150,8 @@ public sealed partial class ApprovalDecisionService(
 
         return ApprovalDocumentMapper.ToLogItemDto(
             log,
-            actorContext.ActiveStage?.ReferenceId.Value,
-            actorContext.MatchedReview?.ReferenceId.Value);
+            actorContext.ActiveStage?.ReferenceId,
+            actorContext.MatchedReview?.ReferenceId);
     }
 
     public async Task<bool> WithdrawAsync(
@@ -159,8 +162,9 @@ public sealed partial class ApprovalDecisionService(
         ArgumentException.ThrowIfNullOrWhiteSpace(documentRefId);
 
         string currentUserId = RequireCurrentUserId();
+        ApprovalDocumentRefId docRefId = ParseDocumentRefIdOrThrowNotFound(documentRefId);
         ApprovalDocument document = await LoadDocumentOrThrowAsync(
-            documentRefId.Trim(),
+            docRefId,
             asNoTracking: false,
             cancellationToken).ConfigureAwait(false);
 
@@ -190,16 +194,19 @@ public sealed partial class ApprovalDecisionService(
         return true;
     }
 
+    private static ApprovalDocumentRefId ParseDocumentRefIdOrThrowNotFound(string rawRefId)
+    {
+        string normalized = rawRefId.Trim();
+        return ApprovalDocumentRefId.TryFrom(normalized, out ApprovalDocumentRefId docRefId)
+            ? docRefId
+            : throw new NotFoundException($"Approval document '{normalized}' was not found.");
+    }
+
     private async Task<ApprovalDocument> LoadDocumentOrThrowAsync(
-        string normalizedRefId,
+        ApprovalDocumentRefId docRefId,
         bool asNoTracking,
         CancellationToken cancellationToken)
     {
-        if (!ApprovalDocumentRefId.TryFrom(normalizedRefId, out ApprovalDocumentRefId docRefId))
-        {
-            throw new NotFoundException($"Approval document '{normalizedRefId}' was not found.");
-        }
-
         IQueryable<ApprovalDocument> query = dbContext.ApprovalDocuments;
         if (asNoTracking)
         {
@@ -212,15 +219,15 @@ public sealed partial class ApprovalDecisionService(
             .FirstOrDefaultAsync(x => x.ReferenceId == docRefId, cancellationToken)
             .ConfigureAwait(false);
 
-        return document ?? throw new NotFoundException($"Approval document '{normalizedRefId}' was not found.");
+        return document ?? throw new NotFoundException($"Approval document '{docRefId}' was not found.");
     }
 
     private async Task<(ApprovalDocument Document, ApprovalStage ActiveStage)> LoadActiveDocumentAndStageAsync(
-        string normalizedRefId,
+        ApprovalDocumentRefId docRefId,
         CancellationToken cancellationToken)
     {
         ApprovalDocument document = await LoadDocumentOrThrowAsync(
-            normalizedRefId,
+            docRefId,
             asNoTracking: false,
             cancellationToken).ConfigureAwait(false);
 
