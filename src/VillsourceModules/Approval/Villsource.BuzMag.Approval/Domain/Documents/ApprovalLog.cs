@@ -27,7 +27,10 @@ public sealed class ApprovalLog : BaseEntity<ApprovalLogId>
     internal static ApprovalLog Create(ApprovalDocumentId approvalDocumentId, int sequenceNo, ApprovalLogEntrySpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        approvalDocumentId.ThrowIfEmpty(nameof(approvalDocumentId));
+        if (!approvalDocumentId.IsInitialized())
+        {
+            throw new ArgumentException("ApprovalDocumentId is required.", nameof(approvalDocumentId));
+        }
 
         if (sequenceNo <= 0)
         {

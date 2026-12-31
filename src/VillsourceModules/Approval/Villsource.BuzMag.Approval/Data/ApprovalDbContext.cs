@@ -30,23 +30,13 @@ public sealed class ApprovalDbContext(
         ArgumentNullException.ThrowIfNull(configurationBuilder);
         base.ConfigureConventions(configurationBuilder);
 
-        configurationBuilder.Properties<ApprovalDocumentId>()
-            .HaveConversion<ApprovalDocumentId.EfCoreValueConverter>();
-        configurationBuilder.Properties<ApprovalStageId>()
-            .HaveConversion<ApprovalStageId.EfCoreValueConverter>();
-        configurationBuilder.Properties<ApprovalReviewId>()
-            .HaveConversion<ApprovalReviewId.EfCoreValueConverter>();
-        configurationBuilder.Properties<ApprovalLogId>()
-            .HaveConversion<ApprovalLogId.EfCoreValueConverter>();
+        configurationBuilder.RegisterAllInApprovalVogenEfCoreConverters();
 
         configurationBuilder.Properties<ApprovalDocumentRefId>()
-            .HaveConversion<ApprovalDocumentRefId.EfCoreValueConverter>()
             .HaveMaxLength(VillsourceId.KeySizes);
         configurationBuilder.Properties<ApprovalStageRefId>()
-            .HaveConversion<ApprovalStageRefId.EfCoreValueConverter>()
             .HaveMaxLength(VillsourceId.KeySizes);
         configurationBuilder.Properties<ApprovalReviewRefId>()
-            .HaveConversion<ApprovalReviewRefId.EfCoreValueConverter>()
             .HaveMaxLength(VillsourceId.KeySizes);
     }
 

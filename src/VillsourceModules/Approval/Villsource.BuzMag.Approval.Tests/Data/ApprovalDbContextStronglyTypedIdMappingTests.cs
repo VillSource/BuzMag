@@ -4,6 +4,7 @@ using FSH.Framework.Shared.Multitenancy;
 using FSH.Framework.Shared.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -20,35 +21,35 @@ namespace Villsource.BuzMag.Approval.Tests.Data;
 public sealed class ApprovalDbContextStronglyTypedIdMappingTests
 {
     [Fact]
-    public void Model_Maps_All_StronglyTypedIds_To_Expected_PostgreSql_Columns_And_Converters()
+    public void Model_Maps_All_VogenIds_To_Expected_PostgreSql_Columns_And_Converters()
     {
         using ApprovalDbContext dbContext = CreateDbContext();
         IModel model = dbContext.Model;
 
         IEntityType documentEntity = model.FindEntityType(typeof(ApprovalDocument)).ShouldNotBeNull();
-        AssertUuidConverter<ApprovalDocumentId.EfCoreValueConverter>(documentEntity, nameof(ApprovalDocument.Id));
-        AssertRefIdConverter<ApprovalDocumentRefId.EfCoreValueConverter>(documentEntity, nameof(ApprovalDocument.ReferenceId));
+        AssertUuidConverter(documentEntity, nameof(ApprovalDocument.Id), ApprovalDocumentId.NewV7());
+        AssertRefIdConverter(documentEntity, nameof(ApprovalDocument.ReferenceId), ApprovalDocumentRefId.Next());
 
         IEntityType stageEntity = model.FindEntityType(typeof(ApprovalStage)).ShouldNotBeNull();
-        AssertUuidConverter<ApprovalStageId.EfCoreValueConverter>(stageEntity, nameof(ApprovalStage.Id));
-        AssertUuidConverter<ApprovalDocumentId.EfCoreValueConverter>(stageEntity, nameof(ApprovalStage.ApprovalDocumentId));
-        AssertRefIdConverter<ApprovalStageRefId.EfCoreValueConverter>(stageEntity, nameof(ApprovalStage.ReferenceId));
+        AssertUuidConverter(stageEntity, nameof(ApprovalStage.Id), ApprovalStageId.NewV7());
+        AssertUuidConverter(stageEntity, nameof(ApprovalStage.ApprovalDocumentId), ApprovalDocumentId.NewV7());
+        AssertRefIdConverter(stageEntity, nameof(ApprovalStage.ReferenceId), ApprovalStageRefId.Next());
 
         IEntityType reviewEntity = model.FindEntityType(typeof(ApprovalReview)).ShouldNotBeNull();
-        AssertUuidConverter<ApprovalReviewId.EfCoreValueConverter>(reviewEntity, nameof(ApprovalReview.Id));
-        AssertUuidConverter<ApprovalDocumentId.EfCoreValueConverter>(reviewEntity, nameof(ApprovalReview.ApprovalDocumentId));
-        AssertUuidConverter<ApprovalStageId.EfCoreValueConverter>(reviewEntity, nameof(ApprovalReview.ApprovalStageId));
-        AssertRefIdConverter<ApprovalReviewRefId.EfCoreValueConverter>(reviewEntity, nameof(ApprovalReview.ReferenceId));
+        AssertUuidConverter(reviewEntity, nameof(ApprovalReview.Id), ApprovalReviewId.NewV7());
+        AssertUuidConverter(reviewEntity, nameof(ApprovalReview.ApprovalDocumentId), ApprovalDocumentId.NewV7());
+        AssertUuidConverter(reviewEntity, nameof(ApprovalReview.ApprovalStageId), ApprovalStageId.NewV7());
+        AssertRefIdConverter(reviewEntity, nameof(ApprovalReview.ReferenceId), ApprovalReviewRefId.Next());
 
         IEntityType logEntity = model.FindEntityType(typeof(ApprovalLog)).ShouldNotBeNull();
-        AssertUuidConverter<ApprovalLogId.EfCoreValueConverter>(logEntity, nameof(ApprovalLog.Id));
-        AssertUuidConverter<ApprovalDocumentId.EfCoreValueConverter>(logEntity, nameof(ApprovalLog.ApprovalDocumentId));
-        AssertUuidConverter<ApprovalStageId.EfCoreValueConverter>(logEntity, nameof(ApprovalLog.ApprovalStageId));
-        AssertUuidConverter<ApprovalReviewId.EfCoreValueConverter>(logEntity, nameof(ApprovalLog.ApprovalReviewId));
+        AssertUuidConverter(logEntity, nameof(ApprovalLog.Id), ApprovalLogId.NewV7());
+        AssertUuidConverter(logEntity, nameof(ApprovalLog.ApprovalDocumentId), ApprovalDocumentId.NewV7());
+        AssertUuidConverter(logEntity, nameof(ApprovalLog.ApprovalStageId), ApprovalStageId.NewV7());
+        AssertUuidConverter(logEntity, nameof(ApprovalLog.ApprovalReviewId), ApprovalReviewId.NewV7());
     }
 
     [Fact]
-    public void Queries_Using_StronglyTypedIds_Translate_To_PostgreSql_Without_Client_Eval()
+    public void Queries_Using_VogenIds_Translate_To_PostgreSql_Without_Client_Eval()
     {
         using ApprovalDbContext dbContext = CreateDbContext();
 
@@ -79,19 +80,35 @@ public sealed class ApprovalDbContextStronglyTypedIdMappingTests
         joinSql.ShouldContain("\"ApprovalStageId\"");
     }
 
-    private static void AssertUuidConverter<TConverter>(IEntityType entityType, string propertyName)
+    private static void AssertUuidConverter<TId>(IEntityType entityType, string propertyName, TId sample)
+        where TId : struct
     {
         IProperty property = entityType.FindProperty(propertyName).ShouldNotBeNull();
         property.GetColumnType().ShouldBe("uuid");
-        property.GetValueConverter().ShouldBeOfType<TConverter>();
+
+        ValueConverter converter = property.GetValueConverter().ShouldNotBeNull();
+        converter.ModelClrType.ShouldBe(typeof(TId));
+        converter.ProviderClrType.ShouldBe(typeof(Guid));
+
+        object providerValue = converter.ConvertToProvider(sample).ShouldNotBeNull();
+        providerValue.ShouldBeOfType<Guid>();
+        converter.ConvertFromProvider(providerValue).ShouldBe(sample);
     }
 
-    private static void AssertRefIdConverter<TConverter>(IEntityType entityType, string propertyName)
+    private static void AssertRefIdConverter<TRefId>(IEntityType entityType, string propertyName, TRefId sample)
+        where TRefId : struct
     {
         IProperty property = entityType.FindProperty(propertyName).ShouldNotBeNull();
         property.GetMaxLength().ShouldBe(VillsourceId.KeySizes);
         property.GetColumnType().ShouldBe($"character varying({VillsourceId.KeySizes})");
-        property.GetValueConverter().ShouldBeOfType<TConverter>();
+
+        ValueConverter converter = property.GetValueConverter().ShouldNotBeNull();
+        converter.ModelClrType.ShouldBe(typeof(TRefId));
+        converter.ProviderClrType.ShouldBe(typeof(string));
+
+        object providerValue = converter.ConvertToProvider(sample).ShouldNotBeNull();
+        providerValue.ShouldBeOfType<string>();
+        converter.ConvertFromProvider(providerValue).ShouldBe(sample);
 
         bool hasUniqueTenantRefIndex = entityType.GetIndexes().Any(index =>
             index.IsUnique &&

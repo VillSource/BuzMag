@@ -38,7 +38,10 @@ public sealed class ApprovalStage : BaseEntity<ApprovalStageId>
         DateTimeOffset openedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        approvalDocumentId.ThrowIfEmpty(nameof(approvalDocumentId));
+        if (!approvalDocumentId.IsInitialized())
+        {
+            throw new ArgumentException("ApprovalDocumentId is required.", nameof(approvalDocumentId));
+        }
 
         if (stageOrder <= 0)
         {

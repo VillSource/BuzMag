@@ -41,8 +41,15 @@ public sealed class ApprovalReview : BaseEntity<ApprovalReviewId>
         string? bookmarkIdOverride = null)
     {
         ArgumentNullException.ThrowIfNull(assignment);
-        approvalDocumentId.ThrowIfEmpty(nameof(approvalDocumentId));
-        approvalStageId.ThrowIfEmpty(nameof(approvalStageId));
+        if (!approvalDocumentId.IsInitialized())
+        {
+            throw new ArgumentException("ApprovalDocumentId is required.", nameof(approvalDocumentId));
+        }
+
+        if (!approvalStageId.IsInitialized())
+        {
+            throw new ArgumentException("ApprovalStageId is required.", nameof(approvalStageId));
+        }
 
         return new ApprovalReview
         {

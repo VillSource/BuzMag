@@ -10,6 +10,7 @@ using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Approval.Domain.Specs;
 using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.Tool.UniqueKey;
+using Vogen;
 using Xunit;
 
 namespace Villsource.BuzMag.Approval.Tests.Domain;
@@ -17,36 +18,37 @@ namespace Villsource.BuzMag.Approval.Tests.Domain;
 public sealed class ApprovalStronglyTypedIdsTests
 {
     [Fact]
-    public void GuidIds_NewV7_Produces_NonEmpty_Version7_Uuids_And_Guards_Empty()
+    public void GuidIds_NewV7_Produces_Initialized_Version7_Uuids_And_Rejects_Empty()
     {
         ApprovalDocumentId docId = ApprovalDocumentId.NewV7();
         ApprovalStageId stageId = ApprovalStageId.NewV7();
         ApprovalReviewId reviewId = ApprovalReviewId.NewV7();
         ApprovalLogId logId = ApprovalLogId.NewV7();
 
-        docId.IsEmpty.ShouldBeFalse();
+        docId.IsInitialized().ShouldBeTrue();
         docId.Value.Version.ShouldBe(7);
         stageId.Value.Version.ShouldBe(7);
         reviewId.Value.Version.ShouldBe(7);
         logId.Value.Version.ShouldBe(7);
 
-        docId.ThrowIfEmpty().ShouldBe(docId);
+        Should.Throw<ValueObjectValidationException>(() => ApprovalDocumentId.From(Guid.Empty));
+        Should.Throw<ValueObjectValidationException>(() => ApprovalStageId.From(Guid.Empty));
+        Should.Throw<ValueObjectValidationException>(() => ApprovalReviewId.From(Guid.Empty));
+        Should.Throw<ValueObjectValidationException>(() => ApprovalLogId.From(Guid.Empty));
 
-        ApprovalDocumentId.Empty.IsEmpty.ShouldBeTrue();
-        default(ApprovalDocumentId).IsEmpty.ShouldBeTrue();
-        Should.Throw<ArgumentException>(() => ApprovalDocumentId.Empty.ThrowIfEmpty("docId"));
-        Should.Throw<ArgumentException>(() => default(ApprovalStageId).ThrowIfEmpty("stageId"));
-        Should.Throw<ArgumentException>(() => default(ApprovalReviewId).ThrowIfEmpty("reviewId"));
-        Should.Throw<ArgumentException>(() => default(ApprovalLogId).ThrowIfEmpty("logId"));
+        ApprovalDocumentId.TryFrom(Guid.Empty, out _).ShouldBeFalse();
+        ApprovalDocumentId.TryFrom(Guid.Empty).IsSuccess.ShouldBeFalse();
+        ApprovalDocumentId.TryFrom(docId.Value, out ApprovalDocumentId parsed).ShouldBeTrue();
+        parsed.ShouldBe(docId);
     }
 
     [Fact]
-    public void GuidId_Supports_Span_Parsing_Formatting_And_Utf8_Formatting()
+    public void GuidId_Supports_Span_And_Utf8_Parsing_And_Formatting()
     {
         ApprovalDocumentId original = ApprovalDocumentId.NewV7();
 
         Span<char> charBuffer = stackalloc char[36];
-        original.TryFormat(charBuffer, out int charsWritten, default, CultureInfo.InvariantCulture).ShouldBeTrue();
+        TryFormatSpan(original, charBuffer, out int charsWritten).ShouldBeTrue();
         charsWritten.ShouldBe(36);
 
         ApprovalDocumentId.TryParse(charBuffer, CultureInfo.InvariantCulture, out ApprovalDocumentId parsedFromSpan)
@@ -54,10 +56,22 @@ public sealed class ApprovalStronglyTypedIdsTests
         parsedFromSpan.ShouldBe(original);
 
         Span<byte> utf8Buffer = stackalloc byte[36];
-        original.TryFormat(utf8Buffer, out int bytesWritten, default, CultureInfo.InvariantCulture).ShouldBeTrue();
+        TryFormatUtf8(original, utf8Buffer, out int bytesWritten).ShouldBeTrue();
         bytesWritten.ShouldBe(36);
         Encoding.UTF8.GetString(utf8Buffer).ShouldBe(original.Value.ToString());
+
+        ApprovalDocumentId.TryParse(utf8Buffer, CultureInfo.InvariantCulture, out ApprovalDocumentId parsedFromUtf8)
+            .ShouldBeTrue();
+        parsedFromUtf8.ShouldBe(original);
     }
+
+    private static bool TryFormatSpan<T>(T value, Span<char> destination, out int charsWritten)
+        where T : ISpanFormattable =>
+        value.TryFormat(destination, out charsWritten, default, CultureInfo.InvariantCulture);
+
+    private static bool TryFormatUtf8<T>(T value, Span<byte> destination, out int bytesWritten)
+        where T : IUtf8SpanFormattable =>
+        value.TryFormat(destination, out bytesWritten, default, CultureInfo.InvariantCulture);
 
     [Fact]
     public void GuidId_Supports_SystemTextJson_TypeConverter_And_EfCoreValueConverter()
@@ -89,13 +103,13 @@ public sealed class ApprovalStronglyTypedIdsTests
     }
 
     [Fact]
-    public void RefIds_Next_From_TryFrom_And_Guards_Work_As_Expected()
+    public void RefIds_Next_From_NormalizeInput_And_TryFrom_Work_As_Expected()
     {
         ApprovalDocumentRefId docRef = ApprovalDocumentRefId.Next();
         ApprovalStageRefId stageRef = ApprovalStageRefId.Next();
         ApprovalReviewRefId reviewRef = ApprovalReviewRefId.Next();
 
-        docRef.IsEmpty.ShouldBeFalse();
+        docRef.IsInitialized().ShouldBeTrue();
         VillsourceId.IsKeyValidate(docRef.Value).ShouldBeTrue();
         VillsourceId.IsKeyValidate(stageRef.Value).ShouldBeTrue();
         VillsourceId.IsKeyValidate(reviewRef.Value).ShouldBeTrue();
@@ -105,14 +119,18 @@ public sealed class ApprovalStronglyTypedIdsTests
 
         ApprovalDocumentRefId.TryFrom($"  {docRef.Value} ", out ApprovalDocumentRefId parsed).ShouldBeTrue();
         parsed.ShouldBe(docRef);
+        ApprovalDocumentRefId.TryFrom($"  {docRef.Value} ").IsSuccess.ShouldBeTrue();
 
-        ApprovalDocumentRefId.TryFrom(null, out _).ShouldBeFalse();
         ApprovalDocumentRefId.TryFrom("   ", out _).ShouldBeFalse();
         ApprovalDocumentRefId.TryFrom(new string('A', VillsourceId.KeySizes + 1), out _).ShouldBeFalse();
+        ApprovalDocumentRefId.TryFrom(new string('A', VillsourceId.KeySizes + 1)).IsSuccess.ShouldBeFalse();
 
-        Should.Throw<ArgumentException>(() => ApprovalDocumentRefId.From("   "));
-        Should.Throw<ArgumentException>(() => ApprovalDocumentRefId.From(new string('A', VillsourceId.KeySizes + 1)));
-        Should.Throw<ArgumentException>(() => default(ApprovalDocumentRefId).ThrowIfEmpty("docRef"));
+        Should.Throw<ValueObjectValidationException>(() => ApprovalDocumentRefId.From("   "));
+        Should.Throw<ValueObjectValidationException>(() => ApprovalDocumentRefId.From(new string('A', VillsourceId.KeySizes + 1)));
+
+        ApprovalDocumentRefId.TryParse(docRef.Value, CultureInfo.InvariantCulture, out ApprovalDocumentRefId parsedViaInterface)
+            .ShouldBeTrue();
+        parsedViaInterface.ShouldBe(docRef);
     }
 
     [Fact]
@@ -141,8 +159,8 @@ public sealed class ApprovalStronglyTypedIdsTests
         DateTimeOffset nowUtc = new(2026, 6, 1, 10, 0, 0, TimeSpan.Zero);
         ApprovalDocument doc = ApprovalDocumentLifecycleTests.CreateSubmittedDocument();
 
-        doc.Id.IsEmpty.ShouldBeFalse();
-        doc.ReferenceId.IsEmpty.ShouldBeFalse();
+        doc.Id.IsInitialized().ShouldBeTrue();
+        doc.ReferenceId.IsInitialized().ShouldBeTrue();
 
         ApprovalDocumentSubmittedDomainEvent submittedEvent = doc.DomainEvents
             .OfType<ApprovalDocumentSubmittedDomainEvent>()
@@ -153,8 +171,8 @@ public sealed class ApprovalStronglyTypedIdsTests
         ApprovalStage stage = doc.OpenStage(
             OpenApprovalStageSpec.Create("Stage 1", StageQuorum.ForApprovers(ApprovalStageMode.Single, 1)),
             nowUtc.AddMinutes(1));
-        stage.Id.IsEmpty.ShouldBeFalse();
-        stage.ReferenceId.IsEmpty.ShouldBeFalse();
+        stage.Id.IsInitialized().ShouldBeTrue();
+        stage.ReferenceId.IsInitialized().ShouldBeTrue();
         stage.ApprovalDocumentId.ShouldBe(doc.Id);
 
         ApprovalReview review = doc.AssignReviewer(
@@ -162,8 +180,8 @@ public sealed class ApprovalStronglyTypedIdsTests
             ReviewerAssignment.Create("u-rev", "Reviewer", "Direct"),
             dueAtUtc: null,
             nowUtc.AddMinutes(2));
-        review.Id.IsEmpty.ShouldBeFalse();
-        review.ReferenceId.IsEmpty.ShouldBeFalse();
+        review.Id.IsInitialized().ShouldBeTrue();
+        review.ReferenceId.IsInitialized().ShouldBeTrue();
         review.ApprovalDocumentId.ShouldBe(doc.Id);
         review.ApprovalStageId.ShouldBe(stage.Id);
 
@@ -173,7 +191,7 @@ public sealed class ApprovalStronglyTypedIdsTests
             ApprovalActor.RequiredUser("u-rev", "P-REV", "Reviewer"),
             "Checking details",
             nowUtc.AddMinutes(3));
-        commentLog.Id.IsEmpty.ShouldBeFalse();
+        commentLog.Id.IsInitialized().ShouldBeTrue();
         commentLog.ApprovalDocumentId.ShouldBe(doc.Id);
         commentLog.ApprovalStageId.ShouldBe(stage.Id);
         commentLog.ApprovalReviewId.ShouldBe(review.Id);
