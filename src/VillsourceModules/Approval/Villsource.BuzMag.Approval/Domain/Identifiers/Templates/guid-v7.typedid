@@ -1,0 +1,16 @@
+    partial struct PLACEHOLDERID
+    {
+        public static PLACEHOLDERID NewV7() => new PLACEHOLDERID(global::System.Guid.CreateVersion7());
+
+        public bool IsEmpty => Value == global::System.Guid.Empty;
+
+        public PLACEHOLDERID ThrowIfEmpty(string? paramName = null)
+        {
+            if (IsEmpty)
+            {
+                throw new global::System.ArgumentException("PLACEHOLDERID cannot be empty.", paramName);
+            }
+
+            return this;
+        }
+    }

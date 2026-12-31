@@ -1,0 +1,53 @@
+    partial struct PLACEHOLDERID
+    {
+        public static PLACEHOLDERID Next() => new PLACEHOLDERID(global::Villsource.Tool.UniqueKey.VillsourceId.NextKey());
+
+        public bool IsEmpty => string.IsNullOrWhiteSpace(Value);
+
+        public static PLACEHOLDERID From(string value, string? paramName = null)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new global::System.ArgumentException("PLACEHOLDERID is required.", paramName ?? nameof(value));
+            }
+
+            string trimmed = value.Trim();
+            if (trimmed.Length > global::Villsource.Tool.UniqueKey.VillsourceId.KeySizes)
+            {
+                throw new global::System.ArgumentException(
+                    $"PLACEHOLDERID exceeds maximum length of {(global::Villsource.Tool.UniqueKey.VillsourceId.KeySizes)} characters.",
+                    paramName ?? nameof(value));
+            }
+
+            return new PLACEHOLDERID(trimmed);
+        }
+
+        public static bool TryFrom(string? value, out PLACEHOLDERID result)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                result = default;
+                return false;
+            }
+
+            string trimmed = value.Trim();
+            if (trimmed.Length > global::Villsource.Tool.UniqueKey.VillsourceId.KeySizes)
+            {
+                result = default;
+                return false;
+            }
+
+            result = new PLACEHOLDERID(trimmed);
+            return true;
+        }
+
+        public PLACEHOLDERID ThrowIfEmpty(string? paramName = null)
+        {
+            if (IsEmpty)
+            {
+                throw new global::System.ArgumentException("PLACEHOLDERID cannot be empty.", paramName);
+            }
+
+            return this;
+        }
+    }
