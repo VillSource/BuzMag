@@ -91,8 +91,6 @@ Microsoft.Extensions.DependencyInjection.MediatorDependencyInjectionExtensions.A
         // typeof(Villsource.Modules.HumanResource.HumanResourceModule),
         typeof(Villsource.BuzMag.Elsa.Contracts.ElsaContractsMarker),
         typeof(Villsource.BuzMag.Elsa.ElsaModule),
-        typeof(Villsource.BuzMag.Workflows.Contracts.WorkflowsContractsMarker),
-        typeof(Villsource.BuzMag.Workflows.WorkflowsModule),
         typeof(Villsource.BuzMag.Oidc.Contracts.OidcContractsMarker),
         typeof(Villsource.BuzMag.Oidc.OidcModule),
         typeof(Villsource.BuzMag.CoreAi.CoreAiModule),
@@ -122,7 +120,6 @@ var moduleAssemblies = new Assembly[]
     // typeof(Villsource.FSH.Modules.Employees.EmployeesModule).Assembly,
     // typeof(Villsource.Modules.HumanResource.HumanResourceModule).Assembly,
     typeof(Villsource.BuzMag.Elsa.ElsaModule).Assembly,
-    typeof(Villsource.BuzMag.Workflows.WorkflowsModule).Assembly,
     typeof(Villsource.BuzMag.Oidc.OidcModule).Assembly,
     typeof(Villsource.BuzMag.CoreAi.CoreAiModule).Assembly,
 };

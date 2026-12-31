@@ -3,7 +3,7 @@ using FSH.Framework.Core.Exceptions;
 using FSH.Framework.Eventing.Abstractions;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
-using Villsource.BuzMag.Workflows.Contracts.Services;
+using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Contracts.Events;
 using Villsource.BuzMag.Leave.Contracts.v1.Requests;
@@ -27,7 +27,7 @@ public sealed class CancelLeaveRequestCommandValidator : AbstractValidator<Cance
 public sealed class CancelLeaveRequestCommandHandler(
     LeaveDbContext dbContext,
     ILeaveBalanceLockProvider balanceLockProvider,
-    IWorkflowExecutionService? workflowExecutionService = null,
+    IApprovalService? approvalService = null,
     IEventBus? eventBus = null)
     : ICommandHandler<CancelLeaveRequestCommand, LeaveOutcomeResultDto>
 {
@@ -122,10 +122,20 @@ public sealed class CancelLeaveRequestCommandHandler(
             await eventBus.PublishAsync(cancelledEvent, cancellationToken).ConfigureAwait(false);
         }
 
-        if (!string.IsNullOrWhiteSpace(activeWorkflowInstanceId) && workflowExecutionService is not null)
+        if (approvalService is not null)
         {
-            await workflowExecutionService
-                .CancelWorkflowAsync(activeWorkflowInstanceId, cancellationToken)
+            string documentKey = !string.IsNullOrWhiteSpace(request.RequestNo)
+                ? request.RequestNo.Trim()
+                : request.ReferenceId;
+
+            await approvalService
+                .CancelBySourceAsync(
+                    LeaveModuleConstants.ModuleName,
+                    LeaveModuleConstants.LeaveRequestDocumentTypeCode,
+                    documentKey,
+                    command.ActorId,
+                    command.Reason,
+                    cancellationToken)
                 .ConfigureAwait(false);
         }
 

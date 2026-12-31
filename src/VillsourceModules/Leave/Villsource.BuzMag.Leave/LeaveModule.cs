@@ -25,7 +25,7 @@ using Villsource.BuzMag.Leave.Features.v1.WorkflowBindings;
 using Villsource.BuzMag.Leave.Services;
 using Villsource.BuzMag.MasterData.Contracts.Documents;
 using Villsource.BuzMag.TimeAttendance.Contracts.Events;
-using Villsource.BuzMag.Workflows.Contracts.Events;
+using Villsource.BuzMag.Approval.Contracts.Events;
 
 namespace Villsource.BuzMag.Leave;
 
@@ -42,9 +42,7 @@ public sealed class LeaveModule : IModule
         builder.Services.AddSingleton<ILeaveBalanceLockProvider, LeaveBalanceLockProvider>();
         builder.Services.AddScoped<ILeaveCalculationService, LeaveCalculationService>();
         builder.Services.AddScoped<IIntegrationEventHandler<HolidayWorkConfirmedIntegrationEvent>, HolidayWorkConfirmedIntegrationEventHandler>();
-        builder.Services.AddWorkflowStatusConsumer<LeaveRequestWorkflowStatusHandler>(
-            sourceName: LeaveModuleConstants.ModuleName,
-            objectType: LeaveModuleConstants.LeaveRequestDocumentTypeCode);
+        builder.Services.AddScoped<IIntegrationEventHandler<ApprovalCompletedIntegrationEvent>, LeaveRequestWorkflowStatusHandler>();
         builder.Services.AddValidatorsFromAssembly(typeof(LeaveModule).Assembly, ServiceLifetime.Singleton);
 
         builder.Services.AddDocumentTypes(
