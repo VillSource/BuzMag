@@ -147,6 +147,7 @@
   </Folder>
   <Folder Name="/VillsourceModules/Approval/">
     <Project Path="VillsourceModules/Approval/Villsource.BuzMag.Approval.Contracts/Villsource.BuzMag.Approval.Contracts.csproj" />
+    <Project Path="VillsourceModules/Approval/Villsource.BuzMag.Approval/Villsource.BuzMag.Approval.csproj" />
   </Folder>
   <Folder Name="/VillsourceModules/Templates/">
     <File Path="VillsourceModules/Templates/.template.config/template.json" />

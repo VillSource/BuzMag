@@ -58,6 +58,8 @@
     <ProjectReference Include="..\..\VillsourceModules\TimeAttendance\Villsource.BuzMag.TimeAttendance\Villsource.BuzMag.TimeAttendance.csproj" />
     <ProjectReference Include="..\..\VillsourceModules\Leave\Villsource.BuzMag.Leave.Contracts\Villsource.BuzMag.Leave.Contracts.csproj" />
     <ProjectReference Include="..\..\VillsourceModules\Leave\Villsource.BuzMag.Leave\Villsource.BuzMag.Leave.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\Approval\Villsource.BuzMag.Approval.Contracts\Villsource.BuzMag.Approval.Contracts.csproj" />
+    <ProjectReference Include="..\..\VillsourceModules\Approval\Villsource.BuzMag.Approval\Villsource.BuzMag.Approval.csproj" />
     <ProjectReference Include="..\Villsource.BuzMag.Migrations.PostgreSQL\Villsource.BuzMag.Migrations.PostgreSQL.csproj" />
   </ItemGroup>
 

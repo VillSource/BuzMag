@@ -1,0 +1,48 @@
+using Asp.Versioning;
+using FluentValidation;
+using FSH.Framework.Persistence;
+using FSH.Framework.Shared.Constants;
+using FSH.Framework.Web.Modules;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
+using Villsource.BuzMag.Approval.Constants;
+using Villsource.BuzMag.Approval.Contracts.Authorization;
+using Villsource.BuzMag.Approval.Data;
+
+namespace Villsource.BuzMag.Approval;
+
+public sealed class ApprovalModule : IModule
+{
+    public void ConfigureServices(IHostApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        PermissionConstants.Register(ApprovalPermissions.All);
+
+        builder.Services.AddHeroDbContext<ApprovalDbContext>();
+        builder.Services.AddScoped<IDbInitializer, ApprovalDbInitializer>();
+        builder.Services.AddValidatorsFromAssembly(typeof(ApprovalModule).Assembly, ServiceLifetime.Singleton);
+
+        builder.Services.AddHealthChecks().AddDbContextCheck<ApprovalDbContext>(
+            name: "db:approval",
+            failureStatus: HealthStatus.Unhealthy);
+    }
+
+    public void MapEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        ArgumentNullException.ThrowIfNull(endpoints);
+
+        var versionSet = endpoints.NewApiVersionSet()
+            .HasApiVersion(new ApiVersion(1))
+            .ReportApiVersions()
+            .Build();
+
+        _ = endpoints.MapGroup("api/v{version:apiVersion}/approvals")
+            .WithTags(ApiTags.Approvals)
+            .WithApiVersionSet(versionSet);
+    }
+}
