@@ -4,7 +4,6 @@ using Villsource.BuzMag.Approval.Contracts.Constants;
 using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Approval.Domain.Specs;
 using Villsource.BuzMag.Approval.Domain.ValueObjects;
-using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Approval.Domain.Documents;
 
@@ -12,7 +11,7 @@ public sealed class ApprovalStage : BaseEntity<ApprovalStageId>
 {
     private ApprovalStage() { }
 
-    public string ReferenceId { get; private set; } = VillsourceId.Key;
+    public ApprovalStageRefId ReferenceId { get; private set; }
     public ApprovalDocumentId ApprovalDocumentId { get; private set; }
     public int StageOrder { get; private set; }
     public string StageName { get; private set; } = default!;
@@ -49,7 +48,7 @@ public sealed class ApprovalStage : BaseEntity<ApprovalStageId>
         return new ApprovalStage
         {
             Id = ApprovalStageId.NewV7(),
-            ReferenceId = VillsourceId.Key,
+            ReferenceId = ApprovalStageRefId.Next(),
             ApprovalDocumentId = approvalDocumentId,
             StageOrder = stageOrder,
             StageName = spec.StageName,

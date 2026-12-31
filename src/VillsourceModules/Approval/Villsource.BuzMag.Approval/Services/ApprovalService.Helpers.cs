@@ -201,7 +201,7 @@ public sealed partial class ApprovalService
 
         string resolvedInstanceId = dispatchResult.WorkflowInstanceId ?? instanceId;
         LogApprovalSubmitted(
-            document.ReferenceId,
+            document.ReferenceId.Value,
             input.Source.Source,
             input.Source.DocumentType,
             input.Source.DocumentNo,
@@ -209,7 +209,7 @@ public sealed partial class ApprovalService
             resolvedInstanceId);
 
         return SubmitApprovalResult.Success(
-            documentRefId: document.ReferenceId,
+            documentRefId: document.ReferenceId.Value,
             attemptNo: attemptNo,
             workflowInstanceId: resolvedInstanceId,
             correlationId: correlationId);
@@ -240,7 +240,7 @@ public sealed partial class ApprovalService
     private static Dictionary<string, object?> BuildWorkflowInput(ApprovalDocument document, JsonDocument payload) =>
         new(StringComparer.OrdinalIgnoreCase)
         {
-            [ApprovalWorkflowInputKeys.DocumentRefId] = document.ReferenceId,
+            [ApprovalWorkflowInputKeys.DocumentRefId] = document.ReferenceId.Value,
             [ApprovalWorkflowInputKeys.Source] = document.Source,
             [ApprovalWorkflowInputKeys.DocumentType] = document.DocumentType,
             [ApprovalWorkflowInputKeys.DocumentNo] = document.DocumentNo,

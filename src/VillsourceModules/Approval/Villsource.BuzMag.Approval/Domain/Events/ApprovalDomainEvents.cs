@@ -6,7 +6,7 @@ namespace Villsource.BuzMag.Approval.Domain.Events;
 
 public sealed record ApprovalDocumentSubmittedDomainEvent(
     ApprovalDocumentId DocumentId,
-    string DocumentRefId,
+    ApprovalDocumentRefId DocumentRefId,
     int AttemptNo,
     string Source,
     string DocumentType,
@@ -27,9 +27,9 @@ public sealed record ApprovalDocumentSubmittedDomainEvent(
     string? TenantId = null) : DomainEvent(EventId, OccurredOnUtc, CorrelationId, TenantId);
 
 public sealed record ApprovalReviewerAssignedDomainEvent(
-    string DocumentRefId,
-    string StageRefId,
-    string ReviewRefId,
+    ApprovalDocumentRefId DocumentRefId,
+    ApprovalStageRefId StageRefId,
+    ApprovalReviewRefId ReviewRefId,
     string WorkflowInstanceId,
     string DocumentSource,
     string DocumentType,
@@ -44,7 +44,7 @@ public sealed record ApprovalReviewerAssignedDomainEvent(
     string? TenantId = null) : DomainEvent(EventId, OccurredOnUtc, CorrelationId, TenantId);
 
 public sealed record ApprovalStatusChangedDomainEvent(
-    string DocumentRefId,
+    ApprovalDocumentRefId DocumentRefId,
     int AttemptNo,
     string WorkflowInstanceId,
     string DocumentSource,
@@ -62,7 +62,7 @@ public sealed record ApprovalStatusChangedDomainEvent(
     string? TenantId = null) : DomainEvent(EventId, OccurredOnUtc, CorrelationId, TenantId);
 
 public sealed record ApprovalDocumentCompletedDomainEvent(
-    string DocumentRefId,
+    ApprovalDocumentRefId DocumentRefId,
     int AttemptNo,
     string WorkflowInstanceId,
     string DocumentSource,
@@ -81,7 +81,7 @@ public sealed record ApprovalDocumentCompletedDomainEvent(
     string? TenantId = null) : DomainEvent(EventId, OccurredOnUtc, CorrelationId, TenantId);
 
 public sealed record ApprovalNoticeRequestedDomainEvent(
-    string DocumentRefId,
+    ApprovalDocumentRefId DocumentRefId,
     string RecipientUserId,
     string Title,
     string Message,

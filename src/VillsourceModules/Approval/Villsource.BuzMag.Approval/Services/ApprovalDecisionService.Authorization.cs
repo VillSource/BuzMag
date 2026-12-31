@@ -142,7 +142,7 @@ public sealed partial class ApprovalDecisionService
         if (!string.IsNullOrWhiteSpace(requestedReviewRefId))
         {
             string trimmedReviewRef = requestedReviewRefId.Trim();
-            query = query.Where(r => string.Equals(r.ReferenceId, trimmedReviewRef, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(r => string.Equals(r.ReferenceId.Value, trimmedReviewRef, StringComparison.OrdinalIgnoreCase));
         }
 
         return query.OrderBy(r => r.AssignedAtUtc).ToList();

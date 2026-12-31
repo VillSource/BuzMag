@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Villsource.BuzMag.Approval.Domain.Documents;
 using Villsource.BuzMag.Approval.Domain.Identifiers;
+using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Approval.Data;
 
@@ -37,6 +38,16 @@ public sealed class ApprovalDbContext(
             .HaveConversion<ApprovalReviewId.EfCoreValueConverter>();
         configurationBuilder.Properties<ApprovalLogId>()
             .HaveConversion<ApprovalLogId.EfCoreValueConverter>();
+
+        configurationBuilder.Properties<ApprovalDocumentRefId>()
+            .HaveConversion<ApprovalDocumentRefId.EfCoreValueConverter>()
+            .HaveMaxLength(VillsourceId.KeySizes);
+        configurationBuilder.Properties<ApprovalStageRefId>()
+            .HaveConversion<ApprovalStageRefId.EfCoreValueConverter>()
+            .HaveMaxLength(VillsourceId.KeySizes);
+        configurationBuilder.Properties<ApprovalReviewRefId>()
+            .HaveConversion<ApprovalReviewRefId.EfCoreValueConverter>()
+            .HaveMaxLength(VillsourceId.KeySizes);
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

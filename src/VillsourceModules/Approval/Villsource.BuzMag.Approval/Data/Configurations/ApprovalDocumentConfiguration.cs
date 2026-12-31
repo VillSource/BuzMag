@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Villsource.BuzMag.Approval.Domain;
 using Villsource.BuzMag.Approval.Domain.Documents;
-using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Approval.Data.Configurations;
 
@@ -35,7 +34,7 @@ public sealed class ApprovalDocumentConfiguration : IEntityTypeConfiguration<App
 
     private static void ConfigureScalarProperties(EntityTypeBuilder<ApprovalDocument> builder)
     {
-        builder.Property(x => x.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
+        builder.Property(x => x.ReferenceId).IsRequired();
         builder.Property(x => x.Source).HasMaxLength(ApprovalRules.MaxSourceLength).IsRequired();
         builder.Property(x => x.DocumentType).HasMaxLength(ApprovalRules.MaxDocTypeLength).IsRequired();
         builder.Property(x => x.DocumentNo).HasMaxLength(ApprovalRules.MaxDocNoLength).IsRequired();

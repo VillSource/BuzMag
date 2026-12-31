@@ -28,12 +28,16 @@ public sealed class GetApprovalLogsQueryHandler(
 
         ApprovalQueryAuthorizationHelper.RequireCurrentUserId(currentUser);
         string normalizedRefId = query.DocumentRefId.Trim();
+        if (!ApprovalDocumentRefId.TryFrom(normalizedRefId, out ApprovalDocumentRefId docRefId))
+        {
+            throw new NotFoundException($"Approval document '{normalizedRefId}' was not found.");
+        }
 
         ApprovalDocument? document = await dbContext.ApprovalDocuments
             .AsNoTracking()
             .Include(x => x.Stages)
             .Include(x => x.Reviews)
-            .FirstOrDefaultAsync(x => x.ReferenceId == normalizedRefId, cancellationToken)
+            .FirstOrDefaultAsync(x => x.ReferenceId == docRefId, cancellationToken)
             .ConfigureAwait(false);
 
         if (document is null)
@@ -48,8 +52,8 @@ public sealed class GetApprovalLogsQueryHandler(
             approvalDecisionService,
             cancellationToken).ConfigureAwait(false);
 
-        Dictionary<ApprovalStageId, string> stageRefIds = document.Stages.ToDictionary(s => s.Id, s => s.ReferenceId);
-        Dictionary<ApprovalReviewId, string> reviewRefIds = document.Reviews.ToDictionary(r => r.Id, r => r.ReferenceId);
+        Dictionary<ApprovalStageId, string> stageRefIds = document.Stages.ToDictionary(s => s.Id, s => s.ReferenceId.Value);
+        Dictionary<ApprovalReviewId, string> reviewRefIds = document.Reviews.ToDictionary(r => r.Id, r => r.ReferenceId.Value);
 
         List<ApprovalLog> logs = await dbContext.ApprovalLogs
             .AsNoTracking()

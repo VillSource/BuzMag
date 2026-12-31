@@ -9,6 +9,7 @@ using Villsource.BuzMag.Approval.Contracts.Dtos;
 using Villsource.BuzMag.Approval.Contracts.v1;
 using Villsource.BuzMag.Approval.Data;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 
 namespace Villsource.BuzMag.Approval.Features.v1.Queries.ListApprovalInboxHistory;
 
@@ -176,9 +177,9 @@ public sealed class ListApprovalInboxHistoryQueryHandler(
         using JsonDocument payloadDoc = row.Payload;
 
         return new ApprovalInboxHistoryItemDto(
-            ReviewRefId: row.ReviewRefId,
-            DocumentRefId: row.DocumentRefId,
-            StageRefId: row.StageRefId,
+            ReviewRefId: row.ReviewRefId.Value,
+            DocumentRefId: row.DocumentRefId.Value,
+            StageRefId: row.StageRefId.Value,
             Source: row.Source,
             DocumentType: row.DocumentType,
             DocumentNo: row.DocumentNo,
@@ -230,9 +231,9 @@ public sealed class ListApprovalInboxHistoryQueryHandler(
         ApprovalStage Stage);
 
     private sealed record InboxHistoryRow(
-        string ReviewRefId,
-        string DocumentRefId,
-        string StageRefId,
+        ApprovalReviewRefId ReviewRefId,
+        ApprovalDocumentRefId DocumentRefId,
+        ApprovalStageRefId StageRefId,
         string Source,
         string DocumentType,
         string DocumentNo,

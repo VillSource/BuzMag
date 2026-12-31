@@ -9,6 +9,7 @@ using Villsource.BuzMag.Approval.Contracts.Dtos;
 using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Approval.Data;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Approval.Domain.Specs;
 using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.BuzMag.Approval.Services.Internal;
@@ -29,10 +30,10 @@ public sealed partial class ApprovalRuntimeBridge(
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(workflowInstanceId);
 
-        return await dbContext.ApprovalDocuments
+        ExecutionContextRow? row = await dbContext.ApprovalDocuments
             .AsNoTracking()
             .Where(x => x.WorkflowInstanceId == workflowInstanceId)
-            .Select(x => new ApprovalExecutionContextDto(
+            .Select(x => new ExecutionContextRow(
                 x.ReferenceId,
                 x.Source,
                 x.DocumentType,
@@ -44,6 +45,19 @@ public sealed partial class ApprovalRuntimeBridge(
                 x.IsOnBehalf))
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        return row is null
+            ? null
+            : new ApprovalExecutionContextDto(
+                row.ReferenceId.Value,
+                row.Source,
+                row.DocumentType,
+                row.DocumentNo,
+                row.AnchorPersonRefId,
+                row.AnchorUserId,
+                row.InitiatorPersonRefId,
+                row.InitiatorUserId,
+                row.IsOnBehalf);
     }
 
     public async Task<(bool Found, object? Value)> ReadPayloadFieldAsync(
@@ -89,7 +103,7 @@ public sealed partial class ApprovalRuntimeBridge(
 
         if (document.IsTerminal)
         {
-            LogCannotOpenStageOnTerminalDocument(document.ReferenceId, document.Status);
+            LogCannotOpenStageOnTerminalDocument(document.ReferenceId.Value, document.Status);
             return new OpenApprovalStageResult(string.Empty, HasApprovers: false, AssignedCount: 0);
         }
 
@@ -98,7 +112,7 @@ public sealed partial class ApprovalRuntimeBridge(
 
         if (approvers.Count == 0)
         {
-            LogStageOpenedWithNoApprovers(document.ReferenceId, request.StageName);
+            LogStageOpenedWithNoApprovers(document.ReferenceId.Value, request.StageName);
             return new OpenApprovalStageResult(string.Empty, HasApprovers: false, AssignedCount: 0);
         }
 
@@ -106,9 +120,9 @@ public sealed partial class ApprovalRuntimeBridge(
 
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        LogStageOpened(document.ReferenceId, stage.ReferenceId, stage.StageName, stage.Mode, approvers.Count);
+        LogStageOpened(document.ReferenceId.Value, stage.ReferenceId.Value, stage.StageName, stage.Mode, approvers.Count);
 
-        return new OpenApprovalStageResult(stage.ReferenceId, HasApprovers: true, AssignedCount: approvers.Count);
+        return new OpenApprovalStageResult(stage.ReferenceId.Value, HasApprovers: true, AssignedCount: approvers.Count);
     }
 
     public async Task BindStageActionTriggerAsync(
@@ -134,7 +148,7 @@ public sealed partial class ApprovalRuntimeBridge(
         ApprovalStage? activeStage = document.GetActivePendingStage();
         if (activeStage is null)
         {
-            LogBindTriggerNoPendingStage(document.ReferenceId, request.Action);
+            LogBindTriggerNoPendingStage(document.ReferenceId.Value, request.Action);
             return;
         }
 
@@ -148,7 +162,7 @@ public sealed partial class ApprovalRuntimeBridge(
 
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        LogActionTriggerBound(document.ReferenceId, activeStage.ReferenceId, request.Action, request.BookmarkId);
+        LogActionTriggerBound(document.ReferenceId.Value, activeStage.ReferenceId.Value, request.Action, request.BookmarkId);
     }
 
     public async Task SetDocumentStatusAsync(
@@ -216,7 +230,7 @@ public sealed partial class ApprovalRuntimeBridge(
 
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        LogStageEscalated(document.ReferenceId, escalatedStage.ReferenceId, fallbacks.Count);
+        LogStageEscalated(document.ReferenceId.Value, escalatedStage.ReferenceId.Value, fallbacks.Count);
         return true;
     }
 
@@ -337,7 +351,7 @@ public sealed partial class ApprovalRuntimeBridge(
 
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        LogDocumentCompleted(document.ReferenceId, outcome, terminalStatus);
+        LogDocumentCompleted(document.ReferenceId.Value, outcome, terminalStatus);
     }
 
     public async Task HandleEngineTerminationSafetyNetAsync(
@@ -381,6 +395,17 @@ public sealed partial class ApprovalRuntimeBridge(
 
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        LogSafetyNetApplied(document.ReferenceId, document.Status, isFaulted, isCancelled);
+        LogSafetyNetApplied(document.ReferenceId.Value, document.Status, isFaulted, isCancelled);
     }
+
+    private sealed record ExecutionContextRow(
+        ApprovalDocumentRefId ReferenceId,
+        string Source,
+        string DocumentType,
+        string DocumentNo,
+        string AnchorPersonRefId,
+        string? AnchorUserId,
+        string? InitiatorPersonRefId,
+        string InitiatorUserId,
+        bool IsOnBehalf);
 }

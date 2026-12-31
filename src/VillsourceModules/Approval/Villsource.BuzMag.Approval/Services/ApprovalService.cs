@@ -6,6 +6,7 @@ using Villsource.BuzMag.Approval.Contracts.Dtos;
 using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Approval.Data;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.BuzMag.Approval.Services.Internal;
 using Villsource.BuzMag.Elsa.Contracts.Services;
@@ -84,7 +85,7 @@ public sealed partial class ApprovalService(
         document.Cancel(cancelActor, reason, DateTimeOffset.UtcNow);
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        await TryCancelWorkflowInstanceAsync(document.WorkflowInstanceId, document.ReferenceId, cancellationToken)
+        await TryCancelWorkflowInstanceAsync(document.WorkflowInstanceId, document.ReferenceId.Value, cancellationToken)
             .ConfigureAwait(false);
 
         return true;
@@ -100,10 +101,10 @@ public sealed partial class ApprovalService(
         ArgumentException.ThrowIfNullOrWhiteSpace(documentType);
         ArgumentException.ThrowIfNullOrWhiteSpace(documentNo);
 
-        List<ApprovalAttemptBriefDto> attempts = await QueryBySource(source.Trim(), documentType.Trim(), documentNo.Trim())
+        List<AttemptRow> attemptRows = await QueryBySource(source.Trim(), documentType.Trim(), documentNo.Trim())
             .AsNoTracking()
             .OrderByDescending(x => x.AttemptNo)
-            .Select(x => new ApprovalAttemptBriefDto(
+            .Select(x => new AttemptRow(
                 x.ReferenceId,
                 x.AttemptNo,
                 x.Status,
@@ -113,12 +114,21 @@ public sealed partial class ApprovalService(
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        if (attempts.Count == 0)
+        if (attemptRows.Count == 0)
         {
             return null;
         }
 
-        string latestRefId = attempts[0].DocumentRefId;
+        ApprovalDocumentRefId latestRefId = attemptRows[0].ReferenceId;
+        List<ApprovalAttemptBriefDto> attempts = attemptRows
+            .Select(x => new ApprovalAttemptBriefDto(
+                x.ReferenceId.Value,
+                x.AttemptNo,
+                x.Status,
+                x.FinalOutcome,
+                x.SubmittedAtUtc,
+                x.CompletedAtUtc))
+            .ToList();
 
         ApprovalDocument? latestDocument = await dbContext.ApprovalDocuments
             .AsNoTracking()
@@ -131,4 +141,12 @@ public sealed partial class ApprovalService(
             ? null
             : ApprovalDocumentMapper.ToDetailDto(latestDocument, attempts);
     }
+
+    private sealed record AttemptRow(
+        ApprovalDocumentRefId ReferenceId,
+        int AttemptNo,
+        ApprovalDocumentStatus Status,
+        string? FinalOutcome,
+        DateTimeOffset SubmittedAtUtc,
+        DateTimeOffset? CompletedAtUtc);
 }

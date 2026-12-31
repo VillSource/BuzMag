@@ -43,7 +43,7 @@ internal static class ApprovalQueryAuthorizationHelper
 
         string userId = RequireCurrentUserId(currentUser);
         ViewAuthContext context = new(
-            DocumentRefId: document.ReferenceId,
+            DocumentRefId: document.ReferenceId.Value,
             InitiatorUserId: document.InitiatorUserId,
             AnchorUserId: document.AnchorUserId,
             AnchorPersonRefId: document.AnchorPersonRefId,

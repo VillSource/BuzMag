@@ -34,9 +34,9 @@ public sealed partial class ApprovalIntegrationEventPublisher(
             TenantId: tenantId,
             CorrelationId: correlationId,
             Source: EventSource,
-            DocumentRefId: notification.DocumentRefId,
-            StageRefId: notification.StageRefId,
-            ReviewRefId: notification.ReviewRefId,
+            DocumentRefId: notification.DocumentRefId.Value,
+            StageRefId: notification.StageRefId.Value,
+            ReviewRefId: notification.ReviewRefId.Value,
             WorkflowInstanceId: notification.WorkflowInstanceId,
             DocumentSource: notification.DocumentSource,
             DocumentType: notification.DocumentType,
@@ -46,7 +46,7 @@ public sealed partial class ApprovalIntegrationEventPublisher(
             Message: notification.Message,
             SourceUrl: notification.SourceUrl);
 
-        LogEnqueuingEvent(nameof(ApprovalReviewerAssignedIntegrationEvent), notification.DocumentRefId, tenantId);
+        LogEnqueuingEvent(nameof(ApprovalReviewerAssignedIntegrationEvent), notification.DocumentRefId.Value, tenantId);
         await outboxStore.AddAsync(integrationEvent, cancellationToken).ConfigureAwait(false);
     }
 
@@ -65,7 +65,7 @@ public sealed partial class ApprovalIntegrationEventPublisher(
             TenantId: tenantId,
             CorrelationId: correlationId,
             Source: EventSource,
-            DocumentRefId: notification.DocumentRefId,
+            DocumentRefId: notification.DocumentRefId.Value,
             AttemptNo: notification.AttemptNo,
             WorkflowInstanceId: notification.WorkflowInstanceId,
             DocumentSource: notification.DocumentSource,
@@ -78,7 +78,7 @@ public sealed partial class ApprovalIntegrationEventPublisher(
             ActorPersonRefId: notification.ActorPersonRefId,
             Comment: notification.Comment);
 
-        LogEnqueuingEvent(nameof(ApprovalStatusChangedIntegrationEvent), notification.DocumentRefId, tenantId);
+        LogEnqueuingEvent(nameof(ApprovalStatusChangedIntegrationEvent), notification.DocumentRefId.Value, tenantId);
         await outboxStore.AddAsync(integrationEvent, cancellationToken).ConfigureAwait(false);
     }
 
@@ -97,7 +97,7 @@ public sealed partial class ApprovalIntegrationEventPublisher(
             TenantId: tenantId,
             CorrelationId: correlationId,
             Source: EventSource,
-            DocumentRefId: notification.DocumentRefId,
+            DocumentRefId: notification.DocumentRefId.Value,
             AttemptNo: notification.AttemptNo,
             WorkflowInstanceId: notification.WorkflowInstanceId,
             DocumentSource: notification.DocumentSource,
@@ -111,7 +111,7 @@ public sealed partial class ApprovalIntegrationEventPublisher(
             FinalComment: notification.FinalComment,
             ResultPayloadJson: notification.ResultPayloadJson);
 
-        LogEnqueuingEvent(nameof(ApprovalCompletedIntegrationEvent), notification.DocumentRefId, tenantId);
+        LogEnqueuingEvent(nameof(ApprovalCompletedIntegrationEvent), notification.DocumentRefId.Value, tenantId);
         await outboxStore.AddAsync(integrationEvent, cancellationToken).ConfigureAwait(false);
     }
 
@@ -130,13 +130,13 @@ public sealed partial class ApprovalIntegrationEventPublisher(
             TenantId: tenantId,
             CorrelationId: correlationId,
             Source: EventSource,
-            DocumentRefId: notification.DocumentRefId,
+            DocumentRefId: notification.DocumentRefId.Value,
             RecipientUserId: notification.RecipientUserId,
             Title: notification.Title,
             Message: notification.Message,
             SourceUrl: notification.SourceUrl);
 
-        LogEnqueuingEvent(nameof(ApprovalNoticeRequestedIntegrationEvent), notification.DocumentRefId, tenantId);
+        LogEnqueuingEvent(nameof(ApprovalNoticeRequestedIntegrationEvent), notification.DocumentRefId.Value, tenantId);
         await outboxStore.AddAsync(integrationEvent, cancellationToken).ConfigureAwait(false);
     }
 

@@ -132,7 +132,7 @@ internal static class ApprovalDocumentSummaryQueryHelper
             : [];
 
         return new ApprovalDocumentSummaryDto(
-            DocumentRefId: row.ReferenceId,
+            DocumentRefId: row.ReferenceId.Value,
             Source: row.Source,
             DocumentType: row.DocumentType,
             DocumentNo: row.DocumentNo,
@@ -158,7 +158,7 @@ internal static class ApprovalDocumentSummaryQueryHelper
 
     internal sealed record DocumentSummaryRow(
         ApprovalDocumentId Id,
-        string ReferenceId,
+        ApprovalDocumentRefId ReferenceId,
         string Source,
         string DocumentType,
         string DocumentNo,

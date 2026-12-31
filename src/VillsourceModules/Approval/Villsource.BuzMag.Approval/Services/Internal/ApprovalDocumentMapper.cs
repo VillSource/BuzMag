@@ -28,7 +28,7 @@ internal static class ApprovalDocumentMapper
                     : [];
 
                 return new ApprovalStageDetailDto(
-                    StageRefId: stage.ReferenceId,
+                    StageRefId: stage.ReferenceId.Value,
                     StageOrder: stage.StageOrder,
                     StageName: stage.StageName,
                     Instructions: stage.Instructions,
@@ -45,7 +45,7 @@ internal static class ApprovalDocumentMapper
             .ToList();
 
         return new ApprovalDocumentDetailDto(
-            DocumentRefId: document.ReferenceId,
+            DocumentRefId: document.ReferenceId.Value,
             Source: document.Source,
             DocumentType: document.DocumentType,
             DocumentNo: document.DocumentNo,
@@ -77,7 +77,7 @@ internal static class ApprovalDocumentMapper
         ArgumentNullException.ThrowIfNull(review);
 
         return new ApprovalReviewItemDto(
-            ReviewRefId: review.ReferenceId,
+            ReviewRefId: review.ReferenceId.Value,
             ReviewerUserId: review.ReviewerUserId,
             ReviewerPersonRefId: review.ReviewerPersonRefId,
             ReviewerName: review.ReviewerName,

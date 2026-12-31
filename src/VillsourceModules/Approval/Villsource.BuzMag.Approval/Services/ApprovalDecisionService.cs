@@ -11,6 +11,7 @@ using Villsource.BuzMag.Approval.Contracts.v1;
 using Villsource.BuzMag.Approval.Data;
 using Villsource.BuzMag.Approval.Domain.Documents;
 using Villsource.BuzMag.Approval.Domain.Evaluation;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Approval.Domain.Specs;
 using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.BuzMag.Approval.Services.Internal;
@@ -146,8 +147,8 @@ public sealed partial class ApprovalDecisionService(
 
         return ApprovalDocumentMapper.ToLogItemDto(
             log,
-            actorContext.ActiveStage?.ReferenceId,
-            actorContext.MatchedReview?.ReferenceId);
+            actorContext.ActiveStage?.ReferenceId.Value,
+            actorContext.MatchedReview?.ReferenceId.Value);
     }
 
     public async Task<bool> WithdrawAsync(
@@ -183,7 +184,7 @@ public sealed partial class ApprovalDecisionService(
 
         await TryCancelWorkflowBestEffortAsync(
             document.WorkflowInstanceId,
-            document.ReferenceId,
+            document.ReferenceId.Value,
             cancellationToken).ConfigureAwait(false);
 
         return true;
@@ -194,6 +195,11 @@ public sealed partial class ApprovalDecisionService(
         bool asNoTracking,
         CancellationToken cancellationToken)
     {
+        if (!ApprovalDocumentRefId.TryFrom(normalizedRefId, out ApprovalDocumentRefId docRefId))
+        {
+            throw new NotFoundException($"Approval document '{normalizedRefId}' was not found.");
+        }
+
         IQueryable<ApprovalDocument> query = dbContext.ApprovalDocuments;
         if (asNoTracking)
         {
@@ -203,7 +209,7 @@ public sealed partial class ApprovalDecisionService(
         ApprovalDocument? document = await query
             .Include(x => x.Stages)
             .Include(x => x.Reviews)
-            .FirstOrDefaultAsync(x => x.ReferenceId == normalizedRefId, cancellationToken)
+            .FirstOrDefaultAsync(x => x.ReferenceId == docRefId, cancellationToken)
             .ConfigureAwait(false);
 
         return document ?? throw new NotFoundException($"Approval document '{normalizedRefId}' was not found.");
@@ -336,7 +342,7 @@ public sealed partial class ApprovalDecisionService(
         string? bookmarkId = ResolveStageBookmarkId(activeStage, reviewContext.Review, winningOutcome);
         if (string.IsNullOrWhiteSpace(bookmarkId))
         {
-            LogMissingBookmarkOnStageCompletion(document.ReferenceId, activeStage.ReferenceId, winningOutcome);
+            LogMissingBookmarkOnStageCompletion(document.ReferenceId.Value, activeStage.ReferenceId.Value, winningOutcome);
             return;
         }
 
@@ -369,7 +375,7 @@ public sealed partial class ApprovalDecisionService(
         if (!resumeResult.Succeeded)
         {
             LogBookmarkResumeFailed(
-                document.ReferenceId,
+                document.ReferenceId.Value,
                 document.WorkflowInstanceId,
                 bookmarkId,
                 resumeResult.BookmarkFound,
@@ -400,8 +406,8 @@ public sealed partial class ApprovalDecisionService(
 
         return new SubmitApprovalActionResponse(
             Applied: true,
-            DocumentRefId: document.ReferenceId,
-            ReviewRefId: matchedReview.ReferenceId,
+            DocumentRefId: document.ReferenceId.Value,
+            ReviewRefId: matchedReview.ReferenceId.Value,
             ActionTaken: storedAction.Action,
             IsCustomAction: storedAction.IsCustom,
             StageCompleted: evaluation.StageCompleted,
@@ -448,9 +454,9 @@ public sealed partial class ApprovalDecisionService(
         IReadOnlyList<ApprovalActionDefinitionDto> actions = ResolveAvailableActionDefinitions(canAct, activeStage);
 
         return new AvailableApprovalActionsDto(
-            DocumentRefId: document.ReferenceId,
-            ReviewRefId: matchedReview?.ReferenceId,
-            StageRefId: activeStage?.ReferenceId,
+            DocumentRefId: document.ReferenceId.Value,
+            ReviewRefId: matchedReview?.ReferenceId.Value,
+            StageRefId: activeStage?.ReferenceId.Value,
             StageName: activeStage?.StageName,
             Instructions: activeStage?.Instructions,
             CanAct: canAct,

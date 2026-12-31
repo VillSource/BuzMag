@@ -6,7 +6,6 @@ using Villsource.BuzMag.Approval.Domain.Events;
 using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Approval.Domain.Specs;
 using Villsource.BuzMag.Approval.Domain.ValueObjects;
-using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Approval.Domain.Documents;
 
@@ -18,7 +17,7 @@ public sealed partial class ApprovalDocument : AggregateRoot<ApprovalDocumentId>
 
     private ApprovalDocument() { }
 
-    public string ReferenceId { get; private set; } = VillsourceId.Key;
+    public ApprovalDocumentRefId ReferenceId { get; private set; }
     public string Source { get; private set; } = default!;
     public string DocumentType { get; private set; } = default!;
     public string DocumentNo { get; private set; } = default!;
@@ -74,7 +73,7 @@ public sealed partial class ApprovalDocument : AggregateRoot<ApprovalDocumentId>
         var document = new ApprovalDocument
         {
             Id = ApprovalDocumentId.NewV7(),
-            ReferenceId = VillsourceId.Key,
+            ReferenceId = ApprovalDocumentRefId.Next(),
             Source = spec.Source.Source,
             DocumentType = spec.Source.DocumentType,
             DocumentNo = spec.Source.DocumentNo,

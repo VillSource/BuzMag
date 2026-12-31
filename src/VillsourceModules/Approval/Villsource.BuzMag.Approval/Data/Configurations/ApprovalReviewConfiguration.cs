@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Villsource.BuzMag.Approval.Domain;
 using Villsource.BuzMag.Approval.Domain.Documents;
-using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Approval.Data.Configurations;
 
@@ -23,7 +22,7 @@ public sealed class ApprovalReviewConfiguration : IEntityTypeConfiguration<Appro
         // PostgreSQL xmin optimistic concurrency token.
         builder.Property<uint>("xmin").IsRowVersion();
 
-        builder.Property(x => x.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
+        builder.Property(x => x.ReferenceId).IsRequired();
         builder.Property(x => x.ApprovalDocumentId).IsRequired();
         builder.Property(x => x.ApprovalStageId).IsRequired();
         builder.Property(x => x.ReviewerUserId).HasMaxLength(ApprovalRules.MaxActorIdLength).IsRequired();
