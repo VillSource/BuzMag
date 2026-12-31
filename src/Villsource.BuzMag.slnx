@@ -143,6 +143,7 @@
   </Folder>
   <Folder Name="/VillsourceModules/Approval/">
     <Project Path="VillsourceModules/Approval/Villsource.BuzMag.Approval.Contracts/Villsource.BuzMag.Approval.Contracts.csproj" />
+    <Project Path="VillsourceModules/Approval/Villsource.BuzMag.Approval.Tests/Villsource.BuzMag.Approval.Tests.csproj" />
     <Project Path="VillsourceModules/Approval/Villsource.BuzMag.Approval.Workflows/Villsource.BuzMag.Approval.Workflows.csproj" />
     <Project Path="VillsourceModules/Approval/Villsource.BuzMag.Approval/Villsource.BuzMag.Approval.csproj" />
   </Folder>
