@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Villsource.BuzMag.Approval.Workflows</RootNamespace>
+    <AssemblyName>Villsource.BuzMag.Approval.Workflows</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Elsa.Scheduling" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Elsa\Villsource.BuzMag.Elsa.Core\Villsource.BuzMag.Elsa.Core.csproj" />
+    <ProjectReference Include="..\Villsource.BuzMag.Approval.Contracts\Villsource.BuzMag.Approval.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

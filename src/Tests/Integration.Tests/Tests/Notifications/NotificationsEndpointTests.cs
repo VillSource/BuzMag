@@ -10,7 +10,7 @@ using FSH.Modules.Notifications.Domain;
 using Integration.Tests.Infrastructure;
 using Integration.Tests.Infrastructure.Extensions;
 using Microsoft.AspNetCore.Identity;
-using Villsource.BuzMag.Workflows.Contracts.Events;
+using Villsource.BuzMag.Approval.Contracts.Events;
 
 namespace Integration.Tests.Tests.Notifications;
 
@@ -37,8 +37,23 @@ public sealed class NotificationsEndpointTests
     [Fact]
     public async Task Concurrent_workflow_redelivery_creates_one_inbox_item_with_public_references()
     {
-        var message = new UserActionWorkflowWaited(Guid.NewGuid(), DateTime.UtcNow, TestConstants.RootTenantId,
-            "doc", "Workflows", "instance", Guid.NewGuid(), "Review", null, null, "A7b2CE8mZ90", "B7b2CE8mZ91");
+        var message = new ApprovalReviewerAssignedIntegrationEvent(
+            Id: Guid.NewGuid(),
+            OccurredOnUtc: DateTime.UtcNow,
+            TenantId: TestConstants.RootTenantId,
+            CorrelationId: "leave:lv:LV-2026-0001",
+            Source: "Approval",
+            DocumentRefId: "D7b2CE8mZ90",
+            StageRefId: "S7b2CE8mZ91",
+            ReviewRefId: "R7b2CE8mZ92",
+            WorkflowInstanceId: "instance",
+            DocumentSource: "Leave",
+            DocumentType: "LV",
+            DocumentNo: "LV-2026-0001",
+            ReviewerUserId: Guid.NewGuid().ToString(),
+            Title: "Review",
+            Message: "Please review leave request LV-2026-0001",
+            SourceUrl: "/leave/requests/D7b2CE8mZ90");
         using var scope = _factory.Services.CreateScope();
         var sp = scope.ServiceProvider;
         var tenant = await sp.GetRequiredService<IMultiTenantStore<AppTenantInfo>>().GetAsync(TestConstants.RootTenantId);
@@ -52,11 +67,13 @@ public sealed class NotificationsEndpointTests
 
         await Task.WhenAll(DeliverAsync(), DeliverAsync());
         var inbox = sp.GetRequiredService<NotificationsDbContext>();
-        var item = await inbox.Notifications.SingleAsync(n => n.UserId == message.AssigneeUserId.ToString());
+        var item = await inbox.Notifications.SingleAsync(n => n.UserId == message.ReviewerUserId);
         item.Id.ShouldNotBe(message.Id);
         using var json = JsonDocument.Parse(item.MetadataJson);
-        json.RootElement.GetProperty("taskRefId").GetString().ShouldBe(message.TaskRefId);
-        json.RootElement.GetProperty("assignmentRefId").GetString().ShouldBe(message.AssignmentRefId);
+        json.RootElement.GetProperty("documentRefId").GetString().ShouldBe(message.DocumentRefId);
+        json.RootElement.GetProperty("stageRefId").GetString().ShouldBe(message.StageRefId);
+        json.RootElement.GetProperty("reviewRefId").GetString().ShouldBe(message.ReviewRefId);
+        json.RootElement.GetProperty("workflowInstanceId").GetString().ShouldBe(message.WorkflowInstanceId);
         json.RootElement.TryGetProperty("assignmentId", out _).ShouldBeFalse();
         json.RootElement.TryGetProperty("taskId", out _).ShouldBeFalse();
     }

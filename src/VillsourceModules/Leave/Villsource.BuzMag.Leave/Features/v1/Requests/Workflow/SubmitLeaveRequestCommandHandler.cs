@@ -4,10 +4,9 @@ using FluentValidation;
 using FSH.Framework.Core.Context;
 using FSH.Framework.Core.Domain;
 using FSH.Framework.Core.Exceptions;
-using Villsource.BuzMag.Workflows.Contracts.Constants;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
-using Villsource.BuzMag.Workflows.Contracts.Services;
+using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Contracts.v1.Requests;
 using Villsource.BuzMag.Leave.Data;
@@ -33,7 +32,7 @@ public sealed class SubmitLeaveRequestCommandHandler(
     LeaveDbContext dbContext,
     ILeaveCalculationService calculationService,
     ILeaveBalanceLockProvider balanceLockProvider,
-    IWorkflowExecutionService workflowExecutionService,
+    IApprovalService approvalService,
     IPeopleDirectoryService peopleDirectoryService,
     ICurrentUser? currentUser = null)
     : ICommandHandler<SubmitLeaveRequestCommand, LeaveSubmissionResultDto>
@@ -227,9 +226,6 @@ public sealed class SubmitLeaveRequestCommandHandler(
             calc);
 
         string inputPayloadJson = JsonSerializer.Serialize(payload, PayloadSerializerOptions);
-        var inputMap = BuildWorkflowInputMap(payload);
-        if (Guid.TryParse(((IAuditableEntity)request).CreatedBy, out Guid owner))
-            inputMap[WorkflowTaskContextKeys.OwnerUserId] = owner;
 
         var execution = LeaveWorkflowExecution.Create(
             request.Id,
@@ -240,7 +236,7 @@ public sealed class SubmitLeaveRequestCommandHandler(
             command.ActorId,
             submittedAt);
 
-        StartWorkflowResult? dispatchResult = null;
+        SubmitApprovalResult? dispatchResult = null;
         string? dispatchError = null;
 
         try
@@ -254,22 +250,29 @@ public sealed class SubmitLeaveRequestCommandHandler(
                 ? employeeContext.PersonRefId
                 : request.EmployeeRefId;
 
-            dispatchResult = await workflowExecutionService.StartWorkflowAsync(
-                new StartWorkflowRequest(
-                    WorkflowId: binding.WorkflowDefinitionId,
-                    CorrelationId: correlationId,
-                    ObjectType: LeaveModuleConstants.LeaveRequestDocumentTypeCode,
-                    SourceName: LeaveModuleConstants.ModuleName,
-                    Author: new WorkflowAuthor(
-                        Anchor: anchor,
-                        Initiator: initiator),
-                    Context: inputMap),
+            using JsonDocument payloadDoc = JsonSerializer.SerializeToDocument(payload, PayloadSerializerOptions);
+
+            dispatchResult = await approvalService.SubmitAsync(
+                new SubmitApprovalRequest(
+                    WorkflowDefinitionId: binding.WorkflowDefinitionId,
+                    SourceRef: new ApprovalSourceRef(
+                        Source: LeaveModuleConstants.ModuleName,
+                        DocumentType: LeaveModuleConstants.LeaveRequestDocumentTypeCode,
+                        DocumentNo: documentKey,
+                        SourceDocumentRefId: request.ReferenceId,
+                        SourceUrl: $"/leave/requests/{request.ReferenceId}"),
+                    Actors: new ApprovalActors(
+                        AnchorPersonRefId: anchor,
+                        InitiatorPersonRefId: initiator,
+                        InitiatorUserId: command.ActorId ?? ((IAuditableEntity)request).CreatedBy),
+                    Payload: payloadDoc,
+                    Title: $"{leaveType.Name} · {documentKey}"),
                 cancellationToken).ConfigureAwait(false);
 
             if (!dispatchResult.Succeeded || string.IsNullOrWhiteSpace(dispatchResult.WorkflowInstanceId))
             {
                 dispatchError = string.IsNullOrWhiteSpace(dispatchResult.ErrorMessage)
-                    ? "Workflow dispatch returned an unsuccessful result without an instance ID."
+                    ? "Approval submission returned an unsuccessful result without a workflow instance ID."
                     : dispatchResult.ErrorMessage;
             }
         }
@@ -303,7 +306,7 @@ public sealed class SubmitLeaveRequestCommandHandler(
                 HttpStatusCode.BadGateway);
         }
 
-        execution.MarkDispatched(dispatchResult.WorkflowInstanceId, dispatchResult.WorkflowVersion ?? 1);
+        execution.MarkDispatched(dispatchResult.WorkflowInstanceId, 1);
         await dbContext.LeaveWorkflowExecutions.AddAsync(execution, cancellationToken).ConfigureAwait(false);
 
         ReplaceRequestDays(request, calc.Days, calc.TotalUnits);
@@ -318,11 +321,17 @@ public sealed class SubmitLeaveRequestCommandHandler(
         {
             try
             {
-                await workflowExecutionService
-                    .CancelWorkflowAsync(dispatchResult.WorkflowInstanceId, CancellationToken.None)
+                await approvalService
+                    .CancelBySourceAsync(
+                        LeaveModuleConstants.ModuleName,
+                        LeaveModuleConstants.LeaveRequestDocumentTypeCode,
+                        documentKey,
+                        command.ActorId,
+                        "Persistence rollback",
+                        CancellationToken.None)
                     .ConfigureAwait(false);
             }
-#pragma warning disable CA1031 // Best-effort cleanup of orphaned workflow instance on persistence failure must not mask the original error.
+#pragma warning disable CA1031 // Best-effort cleanup of orphaned approval document on persistence failure must not mask the original error.
             catch
             {
                 // Ignore secondary cancellation errors so the original persistence exception propagates.
@@ -337,9 +346,9 @@ public sealed class SubmitLeaveRequestCommandHandler(
             request.RequestNo,
             attemptNumber,
             binding.WorkflowDefinitionId,
-            dispatchResult.WorkflowVersion,
+            1,
             dispatchResult.WorkflowInstanceId,
-            correlationId,
+            dispatchResult.CorrelationId ?? correlationId,
             calc.TotalUnits,
             balance.Available);
     }
@@ -633,23 +642,6 @@ public sealed class SubmitLeaveRequestCommandHandler(
             leavePayload,
             daysPayload);
     }
-
-    private static Dictionary<string, object?> BuildWorkflowInputMap(LeaveWorkflowInputPayload payload) =>
-        new(StringComparer.Ordinal)
-        {
-            [WorkflowTaskContextKeys.DocumentId] = payload.LeaveRequestRefId,
-            [WorkflowTaskContextKeys.DocumentNumber] = payload.RequestNo,
-            [WorkflowTaskContextKeys.Title] = payload.RequestNo,
-            ["payload"] = payload,
-            ["leaveRequestRefId"] = payload.LeaveRequestRefId,
-            ["requestNo"] = payload.RequestNo,
-            ["tenantId"] = payload.TenantId,
-            ["attemptNumber"] = payload.AttemptNumber,
-            ["correlationId"] = payload.CorrelationId,
-            ["employee"] = payload.Employee,
-            ["leave"] = payload.Leave,
-            ["days"] = payload.Days
-        };
 
     private sealed record EmployeeWorkflowContext(
         string EmployeeRefId,
