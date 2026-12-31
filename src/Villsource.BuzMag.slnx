@@ -145,6 +145,9 @@
     <Project Path="VillsourceModules/Leave/Villsource.BuzMag.Leave.Contracts/Villsource.BuzMag.Leave.Contracts.csproj" />
     <Project Path="VillsourceModules/Leave/Villsource.BuzMag.Leave/Villsource.BuzMag.Leave.csproj" />
   </Folder>
+  <Folder Name="/VillsourceModules/Approval/">
+    <Project Path="VillsourceModules/Approval/Villsource.BuzMag.Approval.Contracts/Villsource.BuzMag.Approval.Contracts.csproj" />
+  </Folder>
   <Folder Name="/VillsourceModules/Templates/">
     <File Path="VillsourceModules/Templates/.template.config/template.json" />
     <Project Path="VillsourceModules/Templates/Villsource.BuzMag.Template.Contracts/Villsource.BuzMag.Template.Contracts.csproj" />
