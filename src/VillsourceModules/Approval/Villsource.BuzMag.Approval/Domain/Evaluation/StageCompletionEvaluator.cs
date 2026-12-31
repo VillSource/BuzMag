@@ -1,5 +1,6 @@
 using Villsource.BuzMag.Approval.Contracts.Constants;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Approval.Domain.ValueObjects;
 
 namespace Villsource.BuzMag.Approval.Domain.Evaluation;
@@ -30,7 +31,7 @@ internal static class StageCompletionEvaluator
         };
     }
 
-    private static StageTally TallyStageReviews(Guid stageId, IReadOnlyCollection<ApprovalReview> documentReviews)
+    private static StageTally TallyStageReviews(ApprovalStageId stageId, IReadOnlyCollection<ApprovalReview> documentReviews)
     {
         // Exclude Reassigned/Expired/Cancelled reviews from earlier escalations on the same stage.
         List<ApprovalReview> activeReviews = documentReviews

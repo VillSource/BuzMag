@@ -3,13 +3,14 @@ using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.Approval.Contracts.Constants;
 using Villsource.BuzMag.Approval.Domain.Evaluation;
 using Villsource.BuzMag.Approval.Domain.Events;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Approval.Domain.Specs;
 using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Approval.Domain.Documents;
 
-public sealed partial class ApprovalDocument : AggregateRoot<Guid>, IAuditableEntity, ISoftDeletable
+public sealed partial class ApprovalDocument : AggregateRoot<ApprovalDocumentId>, IAuditableEntity, ISoftDeletable
 {
     private readonly List<ApprovalStage> _stages = [];
     private readonly List<ApprovalReview> _reviews = [];
@@ -72,7 +73,7 @@ public sealed partial class ApprovalDocument : AggregateRoot<Guid>, IAuditableEn
 
         var document = new ApprovalDocument
         {
-            Id = Guid.CreateVersion7(),
+            Id = ApprovalDocumentId.NewV7(),
             ReferenceId = VillsourceId.Key,
             Source = spec.Source.Source,
             DocumentType = spec.Source.DocumentType,
@@ -294,8 +295,8 @@ public sealed partial class ApprovalDocument : AggregateRoot<Guid>, IAuditableEn
     }
 
     public ApprovalLog AddComment(
-        Guid? stageId,
-        Guid? reviewId,
+        ApprovalStageId? stageId,
+        ApprovalReviewId? reviewId,
         ApprovalActor actor,
         string comment,
         DateTimeOffset nowUtc)

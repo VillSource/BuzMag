@@ -1,19 +1,20 @@
 using System.Text.Json;
 using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.Approval.Contracts.Constants;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Approval.Domain.Specs;
 using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Approval.Domain.Documents;
 
-public sealed class ApprovalReview : BaseEntity<Guid>
+public sealed class ApprovalReview : BaseEntity<ApprovalReviewId>
 {
     private ApprovalReview() { }
 
     public string ReferenceId { get; private set; } = VillsourceId.Key;
-    public Guid ApprovalDocumentId { get; private set; }
-    public Guid ApprovalStageId { get; private set; }
+    public ApprovalDocumentId ApprovalDocumentId { get; private set; }
+    public ApprovalStageId ApprovalStageId { get; private set; }
     public string ReviewerUserId { get; private set; } = default!;
     public string? ReviewerPersonRefId { get; private set; }
     public string ReviewerName { get; private set; } = default!;
@@ -33,28 +34,20 @@ public sealed class ApprovalReview : BaseEntity<Guid>
     public DateTimeOffset? ReviewedAtUtc { get; private set; }
 
     internal static ApprovalReview Create(
-        Guid approvalDocumentId,
-        Guid approvalStageId,
+        ApprovalDocumentId approvalDocumentId,
+        ApprovalStageId approvalStageId,
         ReviewerAssignment assignment,
         DateTimeOffset assignedAtUtc,
         DateTimeOffset? dueAtUtc = null,
         string? bookmarkIdOverride = null)
     {
         ArgumentNullException.ThrowIfNull(assignment);
-
-        if (approvalDocumentId == Guid.Empty)
-        {
-            throw new ArgumentException("ApprovalDocumentId is required.", nameof(approvalDocumentId));
-        }
-
-        if (approvalStageId == Guid.Empty)
-        {
-            throw new ArgumentException("ApprovalStageId is required.", nameof(approvalStageId));
-        }
+        approvalDocumentId.ThrowIfEmpty(nameof(approvalDocumentId));
+        approvalStageId.ThrowIfEmpty(nameof(approvalStageId));
 
         return new ApprovalReview
         {
-            Id = Guid.CreateVersion7(),
+            Id = ApprovalReviewId.NewV7(),
             ReferenceId = VillsourceId.Key,
             ApprovalDocumentId = approvalDocumentId,
             ApprovalStageId = approvalStageId,

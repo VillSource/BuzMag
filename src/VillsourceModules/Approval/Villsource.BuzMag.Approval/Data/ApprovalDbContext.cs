@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 
 namespace Villsource.BuzMag.Approval.Data;
 
@@ -22,6 +23,21 @@ public sealed class ApprovalDbContext(
     public DbSet<ApprovalStage> ApprovalStages => Set<ApprovalStage>();
     public DbSet<ApprovalReview> ApprovalReviews => Set<ApprovalReview>();
     public DbSet<ApprovalLog> ApprovalLogs => Set<ApprovalLog>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(configurationBuilder);
+        base.ConfigureConventions(configurationBuilder);
+
+        configurationBuilder.Properties<ApprovalDocumentId>()
+            .HaveConversion<ApprovalDocumentId.EfCoreValueConverter>();
+        configurationBuilder.Properties<ApprovalStageId>()
+            .HaveConversion<ApprovalStageId.EfCoreValueConverter>();
+        configurationBuilder.Properties<ApprovalReviewId>()
+            .HaveConversion<ApprovalReviewId.EfCoreValueConverter>();
+        configurationBuilder.Properties<ApprovalLogId>()
+            .HaveConversion<ApprovalLogId.EfCoreValueConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

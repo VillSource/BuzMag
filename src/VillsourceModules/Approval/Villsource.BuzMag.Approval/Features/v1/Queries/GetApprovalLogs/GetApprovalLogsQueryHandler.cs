@@ -6,6 +6,7 @@ using Villsource.BuzMag.Approval.Contracts.Dtos;
 using Villsource.BuzMag.Approval.Contracts.v1;
 using Villsource.BuzMag.Approval.Data;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Approval.Services;
 using Villsource.BuzMag.Approval.Services.Internal;
 using Villsource.BuzMag.People.Contracts.Services;
@@ -47,8 +48,8 @@ public sealed class GetApprovalLogsQueryHandler(
             approvalDecisionService,
             cancellationToken).ConfigureAwait(false);
 
-        Dictionary<Guid, string> stageRefIds = document.Stages.ToDictionary(s => s.Id, s => s.ReferenceId);
-        Dictionary<Guid, string> reviewRefIds = document.Reviews.ToDictionary(r => r.Id, r => r.ReferenceId);
+        Dictionary<ApprovalStageId, string> stageRefIds = document.Stages.ToDictionary(s => s.Id, s => s.ReferenceId);
+        Dictionary<ApprovalReviewId, string> reviewRefIds = document.Reviews.ToDictionary(r => r.Id, r => r.ReferenceId);
 
         List<ApprovalLog> logs = await dbContext.ApprovalLogs
             .AsNoTracking()

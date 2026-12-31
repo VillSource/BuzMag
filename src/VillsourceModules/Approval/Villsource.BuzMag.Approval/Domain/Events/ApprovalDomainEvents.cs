@@ -1,10 +1,11 @@
 using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.Approval.Contracts.Constants;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 
 namespace Villsource.BuzMag.Approval.Domain.Events;
 
 public sealed record ApprovalDocumentSubmittedDomainEvent(
-    Guid DocumentId,
+    ApprovalDocumentId DocumentId,
     string DocumentRefId,
     int AttemptNo,
     string Source,

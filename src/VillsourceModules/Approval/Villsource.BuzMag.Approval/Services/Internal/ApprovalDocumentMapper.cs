@@ -1,5 +1,6 @@
 using Villsource.BuzMag.Approval.Contracts.Dtos;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 
 namespace Villsource.BuzMag.Approval.Services.Internal;
 
@@ -12,7 +13,7 @@ internal static class ApprovalDocumentMapper
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(attempts);
 
-        Dictionary<Guid, List<ApprovalReview>> reviewsByStage = document.Reviews
+        Dictionary<ApprovalStageId, List<ApprovalReview>> reviewsByStage = document.Reviews
             .GroupBy(r => r.ApprovalStageId)
             .ToDictionary(
                 g => g.Key,

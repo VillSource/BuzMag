@@ -5,6 +5,7 @@ using Npgsql;
 using Villsource.BuzMag.Approval.Contracts.Constants;
 using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Approval.Domain.Specs;
 using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.BuzMag.Approval.Services.Internal;
@@ -335,7 +336,7 @@ public sealed partial class ApprovalService
     }
 
     private async Task MarkDispatchedDocumentFaultedAsync(
-        Guid documentId,
+        ApprovalDocumentId documentId,
         string failureMessage,
         CancellationToken cancellationToken)
     {

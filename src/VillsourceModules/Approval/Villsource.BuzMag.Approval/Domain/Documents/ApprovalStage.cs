@@ -1,18 +1,19 @@
 using System.Text.Json;
 using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.Approval.Contracts.Constants;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Approval.Domain.Specs;
 using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Approval.Domain.Documents;
 
-public sealed class ApprovalStage : BaseEntity<Guid>
+public sealed class ApprovalStage : BaseEntity<ApprovalStageId>
 {
     private ApprovalStage() { }
 
     public string ReferenceId { get; private set; } = VillsourceId.Key;
-    public Guid ApprovalDocumentId { get; private set; }
+    public ApprovalDocumentId ApprovalDocumentId { get; private set; }
     public int StageOrder { get; private set; }
     public string StageName { get; private set; } = default!;
     public string? Instructions { get; private set; }
@@ -32,17 +33,13 @@ public sealed class ApprovalStage : BaseEntity<Guid>
     public StageQuorum ToQuorum() => StageQuorum.Create(Mode, RequiredCount, RequiredPercent);
 
     internal static ApprovalStage Create(
-        Guid approvalDocumentId,
+        ApprovalDocumentId approvalDocumentId,
         int stageOrder,
         OpenApprovalStageSpec spec,
         DateTimeOffset openedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(spec);
-
-        if (approvalDocumentId == Guid.Empty)
-        {
-            throw new ArgumentException("ApprovalDocumentId is required.", nameof(approvalDocumentId));
-        }
+        approvalDocumentId.ThrowIfEmpty(nameof(approvalDocumentId));
 
         if (stageOrder <= 0)
         {
@@ -51,7 +48,7 @@ public sealed class ApprovalStage : BaseEntity<Guid>
 
         return new ApprovalStage
         {
-            Id = Guid.CreateVersion7(),
+            Id = ApprovalStageId.NewV7(),
             ReferenceId = VillsourceId.Key,
             ApprovalDocumentId = approvalDocumentId,
             StageOrder = stageOrder,

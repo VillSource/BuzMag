@@ -4,6 +4,7 @@ using Villsource.BuzMag.Approval.Contracts.Constants;
 using Villsource.BuzMag.Approval.Contracts.Dtos;
 using Villsource.BuzMag.Approval.Data;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 
 namespace Villsource.BuzMag.Approval.Features.v1.Queries;
 
@@ -80,7 +81,7 @@ internal static class ApprovalDocumentSummaryQueryHelper
             .CreateAsync(projected, pageNumber, pageSize, cancellationToken)
             .ConfigureAwait(false);
 
-        Dictionary<Guid, List<string>> pendingReviewersByDoc = await LoadPendingReviewerNamesAsync(
+        Dictionary<ApprovalDocumentId, List<string>> pendingReviewersByDoc = await LoadPendingReviewerNamesAsync(
             dbContext,
             page.Items.Select(x => x.Id).ToList(),
             cancellationToken).ConfigureAwait(false);
@@ -99,9 +100,9 @@ internal static class ApprovalDocumentSummaryQueryHelper
         };
     }
 
-    public static async Task<Dictionary<Guid, List<string>>> LoadPendingReviewerNamesAsync(
+    public static async Task<Dictionary<ApprovalDocumentId, List<string>>> LoadPendingReviewerNamesAsync(
         ApprovalDbContext dbContext,
-        IReadOnlyCollection<Guid> documentIds,
+        IReadOnlyCollection<ApprovalDocumentId> documentIds,
         CancellationToken cancellationToken)
     {
         if (documentIds.Count == 0)
@@ -124,7 +125,7 @@ internal static class ApprovalDocumentSummaryQueryHelper
 
     private static ApprovalDocumentSummaryDto MapToDto(
         DocumentSummaryRow row,
-        Dictionary<Guid, List<string>> pendingReviewersByDoc)
+        Dictionary<ApprovalDocumentId, List<string>> pendingReviewersByDoc)
     {
         List<string> pendingNames = pendingReviewersByDoc.TryGetValue(row.Id, out List<string>? names)
             ? names
@@ -156,7 +157,7 @@ internal static class ApprovalDocumentSummaryQueryHelper
     }
 
     internal sealed record DocumentSummaryRow(
-        Guid Id,
+        ApprovalDocumentId Id,
         string ReferenceId,
         string Source,
         string DocumentType,

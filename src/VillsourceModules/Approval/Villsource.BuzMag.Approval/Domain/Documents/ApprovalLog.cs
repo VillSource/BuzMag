@@ -1,17 +1,18 @@
 using System.Text.Json;
 using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.Approval.Contracts.Constants;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 using Villsource.BuzMag.Approval.Domain.Specs;
 
 namespace Villsource.BuzMag.Approval.Domain.Documents;
 
-public sealed class ApprovalLog : BaseEntity<Guid>
+public sealed class ApprovalLog : BaseEntity<ApprovalLogId>
 {
     private ApprovalLog() { }
 
-    public Guid ApprovalDocumentId { get; private set; }
-    public Guid? ApprovalStageId { get; private set; }
-    public Guid? ApprovalReviewId { get; private set; }
+    public ApprovalDocumentId ApprovalDocumentId { get; private set; }
+    public ApprovalStageId? ApprovalStageId { get; private set; }
+    public ApprovalReviewId? ApprovalReviewId { get; private set; }
     public int SequenceNo { get; private set; }
     public ApprovalLogEventType EventType { get; private set; }
     public string? Action { get; private set; }
@@ -23,14 +24,10 @@ public sealed class ApprovalLog : BaseEntity<Guid>
     public JsonDocument? Data { get; private set; }
     public DateTimeOffset OccurredAtUtc { get; private set; }
 
-    internal static ApprovalLog Create(Guid approvalDocumentId, int sequenceNo, ApprovalLogEntrySpec spec)
+    internal static ApprovalLog Create(ApprovalDocumentId approvalDocumentId, int sequenceNo, ApprovalLogEntrySpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
-
-        if (approvalDocumentId == Guid.Empty)
-        {
-            throw new ArgumentException("ApprovalDocumentId is required.", nameof(approvalDocumentId));
-        }
+        approvalDocumentId.ThrowIfEmpty(nameof(approvalDocumentId));
 
         if (sequenceNo <= 0)
         {
@@ -39,7 +36,7 @@ public sealed class ApprovalLog : BaseEntity<Guid>
 
         return new ApprovalLog
         {
-            Id = Guid.CreateVersion7(),
+            Id = ApprovalLogId.NewV7(),
             ApprovalDocumentId = approvalDocumentId,
             ApprovalStageId = spec.StageId,
             ApprovalReviewId = spec.ReviewId,

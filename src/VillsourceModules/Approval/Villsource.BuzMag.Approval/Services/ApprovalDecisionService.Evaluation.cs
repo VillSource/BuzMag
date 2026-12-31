@@ -4,12 +4,13 @@ using FSH.Framework.Core.Exceptions;
 using Microsoft.Extensions.Logging;
 using Villsource.BuzMag.Approval.Contracts.Constants;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Identifiers;
 
 namespace Villsource.BuzMag.Approval.Services;
 
 public sealed partial class ApprovalDecisionService
 {
-    private static string SerializeStageReviewsSnapshot(ApprovalDocument document, Guid stageId)
+    private static string SerializeStageReviewsSnapshot(ApprovalDocument document, ApprovalStageId stageId)
     {
         var snapshot = document.Reviews
             .Where(r => r.ApprovalStageId == stageId && r.Status == ApprovalReviewStatus.Reviewed)
