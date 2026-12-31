@@ -90,39 +90,21 @@ public sealed class ApprovalReview : BaseEntity<Guid>
         ReviewedAtUtc = nowUtc;
     }
 
-    // Legacy overload removed in Phase 4 once ApprovalDecisionService migrates to ApprovalDocument.RecordReviewDecision.
-    public void RecordDecision(
-        string decision,
-        bool isCustom,
-        string? comment,
-        JsonDocument? actionInput,
-        string actorUserId,
-        string? actorPersonRefId,
-        DateTimeOffset nowUtc) =>
-        RecordDecision(
-            ReviewDecisionSpec.Create(
-                decision,
-                isCustom,
-                ApprovalActor.RequiredUser(actorUserId, actorPersonRefId),
-                comment,
-                actionInput),
-            nowUtc);
-
-    public void SetBookmarkIdOverride(string? bookmarkIdOverride)
+    internal void SetBookmarkIdOverride(string? bookmarkIdOverride)
     {
         BookmarkIdOverride = DomainText.Optional(bookmarkIdOverride, ApprovalRules.MaxWorkflowIdLength);
     }
 
-    public void MarkSuperseded(DateTimeOffset nowUtc) =>
+    internal void MarkSuperseded(DateTimeOffset nowUtc) =>
         TransitionPendingTo(ApprovalReviewStatus.Superseded, nowUtc);
 
-    public void MarkReassigned(DateTimeOffset nowUtc) =>
+    internal void MarkReassigned(DateTimeOffset nowUtc) =>
         TransitionPendingTo(ApprovalReviewStatus.Reassigned, nowUtc);
 
-    public void MarkExpired(DateTimeOffset nowUtc) =>
+    internal void MarkExpired(DateTimeOffset nowUtc) =>
         TransitionPendingTo(ApprovalReviewStatus.Expired, nowUtc);
 
-    public void MarkCancelled(DateTimeOffset nowUtc) =>
+    internal void MarkCancelled(DateTimeOffset nowUtc) =>
         TransitionPendingTo(ApprovalReviewStatus.Cancelled, nowUtc);
 
     private void TransitionPendingTo(ApprovalReviewStatus targetStatus, DateTimeOffset nowUtc)

@@ -70,7 +70,7 @@ public sealed class ApprovalStage : BaseEntity<Guid>
         };
     }
 
-    public void UpdateAllowedActionsAndBookmark(JsonDocument mergedActions, string? bookmarkId)
+    internal void UpdateAllowedActionsAndBookmark(JsonDocument mergedActions, string? bookmarkId)
     {
         if (Status != ApprovalStageStatus.Pending)
         {
@@ -86,16 +86,16 @@ public sealed class ApprovalStage : BaseEntity<Guid>
         }
     }
 
-    public void CompleteStage(string outcome, DateTimeOffset nowUtc)
+    internal void CompleteStage(string outcome, DateTimeOffset nowUtc)
     {
         string normalizedOutcome = DomainText.Required(outcome, ApprovalRules.MaxActionLength);
         TransitionPendingTo(ApprovalStageStatus.Completed, nowUtc, normalizedOutcome);
     }
 
-    public void CancelStage(DateTimeOffset nowUtc) =>
+    internal void CancelStage(DateTimeOffset nowUtc) =>
         TransitionPendingTo(ApprovalStageStatus.Cancelled, nowUtc);
 
-    public void MarkExpired(DateTimeOffset nowUtc) =>
+    internal void MarkExpired(DateTimeOffset nowUtc) =>
         TransitionPendingTo(ApprovalStageStatus.Expired, nowUtc);
 
     private void TransitionPendingTo(

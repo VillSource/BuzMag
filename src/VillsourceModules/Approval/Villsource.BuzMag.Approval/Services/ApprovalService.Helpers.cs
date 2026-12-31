@@ -1,12 +1,12 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Villsource.BuzMag.Approval.Contracts.Constants;
-using Villsource.BuzMag.Approval.Contracts.Dtos;
 using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Specs;
+using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.BuzMag.Approval.Services.Internal;
 using Villsource.BuzMag.Elsa.Contracts.Services;
 using Villsource.BuzMag.People.Contracts.Services.Dtos;
@@ -39,19 +39,20 @@ public sealed partial class ApprovalService
             return (null, SubmitApprovalResult.Failure("INVALID_REQUEST", "Payload is required."));
         }
 
-        string documentType = request.SourceRef!.DocumentType.Trim();
-        string documentNo = request.SourceRef.DocumentNo.Trim();
+        ApprovalSourceIdentity sourceIdentity = ApprovalSourceIdentity.Create(
+            source: request.SourceRef!.Source,
+            documentType: request.SourceRef.DocumentType,
+            documentNo: request.SourceRef.DocumentNo,
+            sourceDocumentRefId: request.SourceRef.SourceDocumentRefId,
+            sourceUrl: request.SourceRef.SourceUrl);
+
         string title = !string.IsNullOrWhiteSpace(request.Title)
             ? request.Title.Trim()
-            : $"{documentType} {documentNo}";
+            : $"{sourceIdentity.DocumentType} {sourceIdentity.DocumentNo}";
 
         var validated = new ValidatedSubmitInput(
             WorkflowDefinitionId: request.WorkflowDefinitionId.Trim(),
-            Source: request.SourceRef.Source.Trim(),
-            DocumentType: documentType,
-            DocumentNo: documentNo,
-            SourceDocumentRefId: request.SourceRef.SourceDocumentRefId,
-            SourceUrl: request.SourceRef.SourceUrl,
+            Source: sourceIdentity,
             Title: title,
             AnchorPersonRefId: request.Actors.AnchorPersonRefId.Trim(),
             SuppliedAnchorUserId: NormalizeOptional(request.Actors.AnchorUserId),
@@ -73,9 +74,9 @@ public sealed partial class ApprovalService
 
     private void WarnIfUnregisteredDocumentType(ValidatedSubmitInput input)
     {
-        if (documentTypeRegistry is not null && !documentTypeRegistry.Exists(input.DocumentType))
+        if (documentTypeRegistry is not null && !documentTypeRegistry.Exists(input.Source.DocumentType))
         {
-            LogUnregisteredDocumentType(input.DocumentType, input.Source, input.DocumentNo);
+            LogUnregisteredDocumentType(input.Source.DocumentType, input.Source.Source, input.Source.DocumentNo);
         }
     }
 
@@ -89,8 +90,9 @@ public sealed partial class ApprovalService
 
         string? anchorUserId = input.SuppliedAnchorUserId ?? anchorPerson?.UserId;
         string anchorName = FallbackIfBlank(anchorPerson?.FullName, input.AnchorPersonRefId);
+        ApprovalAnchor anchor = ApprovalAnchor.Create(input.AnchorPersonRefId, anchorUserId, anchorName);
 
-        string? initiatorUserId = input.SuppliedInitiatorUserId ?? ResolveCurrentUserId() ?? anchorUserId;
+        string? initiatorUserId = input.SuppliedInitiatorUserId ?? ResolveCurrentUserId() ?? anchor.UserId;
         if (string.IsNullOrWhiteSpace(initiatorUserId))
         {
             return (null, SubmitApprovalResult.Failure("INITIATOR_REQUIRED", "InitiatorUserId could not be resolved."));
@@ -99,38 +101,17 @@ public sealed partial class ApprovalService
         (string? initiatorPersonRefId, string? initiatorName) = await ResolveInitiatorMetadataAsync(
             input.SuppliedInitiatorPersonRefId,
             initiatorUserId,
-            input.AnchorPersonRefId,
+            anchor.PersonRefId,
             anchorName,
             cancellationToken).ConfigureAwait(false);
 
-        bool isOnBehalf = ComputeIsOnBehalf(
-            initiatorPersonRefId,
-            input.AnchorPersonRefId,
-            initiatorUserId,
-            anchorUserId);
+        ApprovalActor initiator = ApprovalActor.RequiredUser(initiatorUserId, initiatorPersonRefId, initiatorName);
 
-        var actors = new ResolvedSubmitActors(
-            AnchorUserId: anchorUserId,
-            AnchorName: anchorName,
-            InitiatorPersonRefId: initiatorPersonRefId,
-            InitiatorUserId: initiatorUserId,
-            InitiatorName: initiatorName,
-            IsOnBehalf: isOnBehalf);
-
-        return (actors, null);
+        return (new ResolvedSubmitActors(anchor, initiator), null);
     }
 
     private static string FallbackIfBlank(string? value, string fallback) =>
         string.IsNullOrWhiteSpace(value) ? fallback : value;
-
-    private static bool ComputeIsOnBehalf(
-        string? initiatorPersonRefId,
-        string anchorPersonRefId,
-        string initiatorUserId,
-        string? anchorUserId) =>
-        initiatorPersonRefId is not null
-            ? !string.Equals(initiatorPersonRefId, anchorPersonRefId, StringComparison.OrdinalIgnoreCase)
-            : anchorUserId is not null && !string.Equals(initiatorUserId, anchorUserId, StringComparison.OrdinalIgnoreCase);
 
     private IQueryable<ApprovalDocument> QueryBySource(string source, string documentType, string documentNo) =>
         dbContext.ApprovalDocuments
@@ -140,7 +121,12 @@ public sealed partial class ApprovalService
         ValidatedSubmitInput input,
         CancellationToken cancellationToken)
     {
-        bool hasActiveDuplicate = await QueryBySource(input.Source, input.DocumentType, input.DocumentNo)
+        IQueryable<ApprovalDocument> sourceQuery = QueryBySource(
+            input.Source.Source,
+            input.Source.DocumentType,
+            input.Source.DocumentNo);
+
+        bool hasActiveDuplicate = await sourceQuery
             .AsNoTracking()
             .AnyAsync(
                 x => x.Status == ApprovalDocumentStatus.Submitted || x.Status == ApprovalDocumentStatus.InReview,
@@ -151,10 +137,10 @@ public sealed partial class ApprovalService
         {
             return (0, SubmitApprovalResult.Failure(
                 "ACTIVE_APPROVAL_EXISTS",
-                $"An active approval already exists for {input.Source}/{input.DocumentType}/{input.DocumentNo}."));
+                $"An active approval already exists for {input.Source.Source}/{input.Source.DocumentType}/{input.Source.DocumentNo}."));
         }
 
-        int? maxAttempt = await QueryBySource(input.Source, input.DocumentType, input.DocumentNo)
+        int? maxAttempt = await sourceQuery
             .AsNoTracking()
             .MaxAsync(x => (int?)x.AttemptNo, cancellationToken)
             .ConfigureAwait(false);
@@ -169,31 +155,23 @@ public sealed partial class ApprovalService
         CancellationToken cancellationToken)
     {
         string instanceId = VillsourceId.Key;
-        string correlationId = BuildCorrelationId(input, attemptNo);
+        string correlationId = input.Source.BuildCorrelationId(attemptNo);
 
-        ApprovalDocument document = ApprovalDocument.Submit(
+        SubmitApprovalDocumentSpec spec = SubmitApprovalDocumentSpec.Create(
             source: input.Source,
-            documentType: input.DocumentType,
-            documentNo: input.DocumentNo,
-            sourceDocumentRefId: input.SourceDocumentRefId,
-            sourceUrl: input.SourceUrl,
             attemptNo: attemptNo,
             title: input.Title,
-            anchorPersonRefId: input.AnchorPersonRefId,
-            anchorUserId: actors.AnchorUserId,
-            anchorName: actors.AnchorName,
-            initiatorPersonRefId: actors.InitiatorPersonRefId,
-            initiatorUserId: actors.InitiatorUserId,
-            initiatorName: actors.InitiatorName,
-            isOnBehalf: actors.IsOnBehalf,
+            anchor: actors.Anchor,
+            initiator: actors.Initiator,
             payload: input.Payload,
-            workflowDefinitionId: input.WorkflowDefinitionId,
-            workflowInstanceId: instanceId,
+            workflow: ApprovalWorkflowRef.Create(input.WorkflowDefinitionId, instanceId),
             submittedAtUtc: DateTimeOffset.UtcNow);
+
+        ApprovalDocument document = ApprovalDocument.Submit(spec);
 
         // CRITICAL ORDERING: persist ApprovalDocument with PreferredInstanceId BEFORE calling
         // DispatchLatestPublishedAsync so synchronous start activities can query it immediately.
-        SubmitApprovalResult? saveError = await TrySaveSubmittedDocumentAsync(document, input, cancellationToken)
+        SubmitApprovalResult? saveError = await TrySaveSubmittedDocumentAsync(document, input.Source, cancellationToken)
             .ConfigureAwait(false);
         if (saveError is not null)
         {
@@ -221,7 +199,13 @@ public sealed partial class ApprovalService
         }
 
         string resolvedInstanceId = dispatchResult.WorkflowInstanceId ?? instanceId;
-        LogApprovalSubmitted(document.ReferenceId, input.Source, input.DocumentType, input.DocumentNo, attemptNo, resolvedInstanceId);
+        LogApprovalSubmitted(
+            document.ReferenceId,
+            input.Source.Source,
+            input.Source.DocumentType,
+            input.Source.DocumentNo,
+            attemptNo,
+            resolvedInstanceId);
 
         return SubmitApprovalResult.Success(
             documentRefId: document.ReferenceId,
@@ -232,7 +216,7 @@ public sealed partial class ApprovalService
 
     private async Task<SubmitApprovalResult?> TrySaveSubmittedDocumentAsync(
         ApprovalDocument document,
-        ValidatedSubmitInput input,
+        ApprovalSourceIdentity source,
         CancellationToken cancellationToken)
     {
         dbContext.ApprovalDocuments.Add(document);
@@ -245,16 +229,12 @@ public sealed partial class ApprovalService
         catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
         {
             dbContext.Entry(document).State = EntityState.Detached;
-            LogDuplicateActiveSubmission(input.Source, input.DocumentType, input.DocumentNo, ex);
+            LogDuplicateActiveSubmission(source.Source, source.DocumentType, source.DocumentNo, ex);
             return SubmitApprovalResult.Failure(
                 "ACTIVE_APPROVAL_EXISTS",
-                $"An active approval already exists for {input.Source}/{input.DocumentType}/{input.DocumentNo}.");
+                $"An active approval already exists for {source.Source}/{source.DocumentType}/{source.DocumentNo}.");
         }
     }
-
-    [SuppressMessage("Globalization", "CA1308:Normalize strings to uppercase", Justification = "Correlation ID convention uses lowercase source and documentType segments.")]
-    private static string BuildCorrelationId(ValidatedSubmitInput input, int attemptNo) =>
-        $"{input.Source.ToLowerInvariant()}:{input.DocumentType.ToLowerInvariant()}:{input.DocumentNo}:{attemptNo}";
 
     private static Dictionary<string, object?> BuildWorkflowInput(ApprovalDocument document, JsonDocument payload) =>
         new(StringComparer.OrdinalIgnoreCase)
@@ -269,7 +249,7 @@ public sealed partial class ApprovalService
             [ApprovalWorkflowInputKeys.Payload] = ApprovalPayloadHelper.ToElsaCompatibleObject(payload.RootElement),
         };
 
-    private async Task<(string? ActorUserId, string? ActorPersonRefId, string? ActorName)> ResolveCancelActorAsync(
+    private async Task<ApprovalActor> ResolveCancelActorAsync(
         string? actorUserId,
         CancellationToken cancellationToken)
     {
@@ -290,7 +270,7 @@ public sealed partial class ApprovalService
             }
         }
 
-        return (resolvedActorUserId, actorPersonRefId, actorName);
+        return ApprovalActor.Optional(resolvedActorUserId, actorPersonRefId, actorName);
     }
 
     private async Task TryCancelWorkflowInstanceAsync(
@@ -380,11 +360,7 @@ public sealed partial class ApprovalService
 
     private sealed record ValidatedSubmitInput(
         string WorkflowDefinitionId,
-        string Source,
-        string DocumentType,
-        string DocumentNo,
-        string? SourceDocumentRefId,
-        string? SourceUrl,
+        ApprovalSourceIdentity Source,
         string Title,
         string AnchorPersonRefId,
         string? SuppliedAnchorUserId,
@@ -393,12 +369,8 @@ public sealed partial class ApprovalService
         JsonDocument Payload);
 
     private sealed record ResolvedSubmitActors(
-        string? AnchorUserId,
-        string AnchorName,
-        string? InitiatorPersonRefId,
-        string InitiatorUserId,
-        string? InitiatorName,
-        bool IsOnBehalf);
+        ApprovalAnchor Anchor,
+        ApprovalActor Initiator);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "DocumentType '{DocumentType}' for {Source}/{DocumentNo} is not registered in IDocumentTypeRegistry.")]
     private partial void LogUnregisteredDocumentType(string documentType, string source, string documentNo);

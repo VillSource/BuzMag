@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Text.Json;
 using FSH.Framework.Core.Context;
@@ -11,6 +10,9 @@ using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Approval.Contracts.v1;
 using Villsource.BuzMag.Approval.Data;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Evaluation;
+using Villsource.BuzMag.Approval.Domain.Specs;
+using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.BuzMag.Approval.Services.Internal;
 using Villsource.BuzMag.Elsa.Contracts.Services;
 using Villsource.BuzMag.Organization.Contracts.Services;
@@ -43,7 +45,7 @@ public sealed partial class ApprovalDecisionService(
             .GetPersonByUserIdAsync(currentUserId, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
-        ApprovalStage? activeStage = GetActivePendingStage(document);
+        ApprovalStage? activeStage = document.GetActivePendingStage();
         ApprovalReview? matchedReview = await FindActiveStageReviewIfOpenAsync(
             document,
             activeStage,
@@ -76,7 +78,7 @@ public sealed partial class ApprovalDecisionService(
 
         StoredApprovalAction storedAction = ValidateAndResolveAction(activeStage, command);
 
-        (StageEvaluationResult evaluation, DateTimeOffset nowUtc) = await RecordDecisionAndPersistAsync(
+        (StageEvaluationOutcome evaluation, DateTimeOffset nowUtc) = await RecordDecisionAndPersistAsync(
             document,
             activeStage,
             reviewContext,
@@ -128,12 +130,15 @@ public sealed partial class ApprovalDecisionService(
             currentUserId,
             cancellationToken).ConfigureAwait(false);
 
+        ApprovalActor actor = ApprovalActor.RequiredUser(
+            currentUserId,
+            actorContext.ActorPersonRefId,
+            actorContext.ActorDisplayName);
+
         ApprovalLog log = document.AddComment(
             stageId: actorContext.ActiveStage?.Id,
             reviewId: actorContext.MatchedReview?.Id,
-            actorUserId: currentUserId,
-            actorPersonRefId: actorContext.ActorPersonRefId,
-            actorName: actorContext.ActorDisplayName,
+            actor: actor,
             comment: comment,
             nowUtc: DateTimeOffset.UtcNow);
 
@@ -165,12 +170,12 @@ public sealed partial class ApprovalDecisionService(
             .GetPersonByUserIdAsync(currentUserId, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
-        document.Withdraw(
-            actorUserId: currentUserId,
-            actorPersonRefId: callerPerson?.PersonRefId,
-            actorName: ResolveActorDisplayName(callerPerson, currentUserId),
-            reason: reason,
-            nowUtc: DateTimeOffset.UtcNow);
+        ApprovalActor actor = ApprovalActor.RequiredUser(
+            currentUserId,
+            callerPerson?.PersonRefId,
+            ResolveActorDisplayName(callerPerson, currentUserId));
+
+        document.Withdraw(actor, reason, DateTimeOffset.UtcNow);
 
         await SaveChangesOrThrowConflictAsync(
             "This approval document was updated concurrently. Please refresh.",
@@ -215,7 +220,7 @@ public sealed partial class ApprovalDecisionService(
 
         EnsureNotTerminalConflict(document);
 
-        ApprovalStage? activeStage = GetActivePendingStage(document);
+        ApprovalStage? activeStage = document.GetActivePendingStage();
         if (activeStage is null)
         {
             string message = $"Approval document '{document.ReferenceId}' has no active pending stage.";
@@ -261,7 +266,7 @@ public sealed partial class ApprovalDecisionService(
         return storedAction;
     }
 
-    private async Task<(StageEvaluationResult Evaluation, DateTimeOffset NowUtc)> RecordDecisionAndPersistAsync(
+    private async Task<(StageEvaluationOutcome Evaluation, DateTimeOffset NowUtc)> RecordDecisionAndPersistAsync(
         ApprovalDocument document,
         ApprovalStage activeStage,
         AuthorizedReviewContext reviewContext,
@@ -272,41 +277,25 @@ public sealed partial class ApprovalDecisionService(
     {
         using JsonDocument? actionInputDoc = ParseOptionalActionInput(command.ActionInputJson, storedAction.Action);
         DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
-        string? actorPersonRefId = reviewContext.CallerPerson?.PersonRefId;
-        string actorDisplayName = ResolveActorDisplayName(reviewContext.CallerPerson, currentUserId);
 
-        reviewContext.Review.RecordDecision(
+        ApprovalActor actor = ApprovalActor.RequiredUser(
+            currentUserId,
+            reviewContext.CallerPerson?.PersonRefId,
+            ResolveActorDisplayName(reviewContext.CallerPerson, currentUserId));
+
+        ReviewDecisionSpec decisionSpec = ReviewDecisionSpec.Create(
             decision: storedAction.Action,
-            isCustom: storedAction.IsCustom,
+            isCustomAction: storedAction.IsCustom,
+            actor: actor,
             comment: command.Comment,
             actionInput: actionInputDoc,
-            actorUserId: currentUserId,
-            actorPersonRefId: actorPersonRefId,
-            nowUtc: nowUtc);
+            onBehalfOfPersonRefId: reviewContext.OnBehalfOfPersonRefId);
 
-        document.AppendLog(
-            eventType: ApprovalLogEventType.ActionTaken,
-            nowUtc: nowUtc,
-            stageId: activeStage.Id,
-            reviewId: reviewContext.Review.Id,
-            action: storedAction.Action,
-            actorUserId: currentUserId,
-            actorPersonRefId: actorPersonRefId,
-            actorName: actorDisplayName,
-            onBehalfOfPersonRefId: reviewContext.OnBehalfOfPersonRefId,
-            comment: command.Comment,
-            data: actionInputDoc);
-
-        StageEvaluationResult evaluation = EvaluateStageCompletion(
-            document,
+        StageEvaluationOutcome evaluation = document.RecordReviewDecision(
             activeStage,
-            storedAction.Action,
+            reviewContext.Review,
+            decisionSpec,
             nowUtc);
-
-        if (TryGetWinningOutcome(evaluation, out string? winningOutcome))
-        {
-            activeStage.CompleteStage(winningOutcome, nowUtc);
-        }
 
         await SaveChangesOrThrowConflictAsync(
             "This review was updated concurrently. Please refresh.",
@@ -333,16 +322,17 @@ public sealed partial class ApprovalDecisionService(
         ApprovalDocument document,
         ApprovalStage activeStage,
         AuthorizedReviewContext reviewContext,
-        StageEvaluationResult evaluation,
+        StageEvaluationOutcome evaluation,
         SubmitApprovalActionCommand command,
         string currentUserId,
         CancellationToken cancellationToken)
     {
-        if (!TryGetWinningOutcome(evaluation, out string? winningOutcome))
+        if (!evaluation.HasWinningOutcome)
         {
             return;
         }
 
+        string winningOutcome = evaluation.WinningOutcome!;
         string? bookmarkId = ResolveStageBookmarkId(activeStage, reviewContext.Review, winningOutcome);
         if (string.IsNullOrWhiteSpace(bookmarkId))
         {
@@ -391,7 +381,7 @@ public sealed partial class ApprovalDecisionService(
         ApprovalDocument document,
         ApprovalReview matchedReview,
         StoredApprovalAction storedAction,
-        StageEvaluationResult evaluation,
+        StageEvaluationOutcome evaluation,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken)
     {
@@ -406,7 +396,7 @@ public sealed partial class ApprovalDecisionService(
 
         ApprovalDocumentStatus finalStatus = refreshed?.Status ?? document.Status;
         string? finalBusinessStatus = refreshed is not null ? refreshed.BusinessStatus : document.BusinessStatus;
-        bool isProcessCompleted = IsTerminalStatus(finalStatus);
+        bool isProcessCompleted = ApprovalDocument.IsTerminalStatus(finalStatus);
 
         return new SubmitApprovalActionResponse(
             Applied: true,
@@ -438,20 +428,6 @@ public sealed partial class ApprovalDecisionService(
         }
     }
 
-    private static bool TryGetWinningOutcome(
-        StageEvaluationResult evaluation,
-        [NotNullWhen(true)] out string? winningOutcome)
-    {
-        if (evaluation.StageCompleted && !string.IsNullOrWhiteSpace(evaluation.WinningOutcome))
-        {
-            winningOutcome = evaluation.WinningOutcome;
-            return true;
-        }
-
-        winningOutcome = null;
-        return false;
-    }
-
     private static string? ResolveStageBookmarkId(
         ApprovalStage activeStage,
         ApprovalReview matchedReview,
@@ -467,7 +443,7 @@ public sealed partial class ApprovalDecisionService(
         string currentUserId)
     {
         bool canAct = CanActOnStage(document, activeStage, matchedReview);
-        bool canWithdraw = CanCallerWithdraw(document, activeStage, currentUserId);
+        bool canWithdraw = document.CanWithdraw(currentUserId);
         bool canComment = CanCommentOnDocument(document, matchedReview, currentUserId);
         IReadOnlyList<ApprovalActionDefinitionDto> actions = ResolveAvailableActionDefinitions(canAct, activeStage);
 
@@ -494,7 +470,7 @@ public sealed partial class ApprovalDecisionService(
         ApprovalReview? matchedReview,
         string currentUserId) =>
         !document.IsTerminal &&
-        (matchedReview is not null || IsDocumentParticipant(document, currentUserId));
+        (matchedReview is not null || document.IsParticipant(currentUserId));
 
     private static IReadOnlyList<ApprovalActionDefinitionDto> ResolveAvailableActionDefinitions(
         bool canAct,

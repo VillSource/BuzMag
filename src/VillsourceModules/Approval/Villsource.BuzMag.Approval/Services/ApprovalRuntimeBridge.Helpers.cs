@@ -6,6 +6,8 @@ using Villsource.BuzMag.Approval.Contracts.Constants;
 using Villsource.BuzMag.Approval.Contracts.Dtos;
 using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Specs;
+using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.BuzMag.Approval.Services.Internal;
 using Villsource.BuzMag.People.Contracts.Services.Dtos;
 
@@ -37,12 +39,6 @@ public sealed partial class ApprovalRuntimeBridge
             .Include(x => x.Reviews)
             .FirstOrDefaultAsync(x => x.WorkflowInstanceId == workflowInstanceId, cancellationToken);
 
-    private static ApprovalStage? FindActivePendingStage(ApprovalDocument document) =>
-        document.Stages
-            .Where(s => s.Status == ApprovalStageStatus.Pending)
-            .OrderByDescending(s => s.StageOrder)
-            .FirstOrDefault();
-
     private async Task<IReadOnlyList<ApproverTargetDto>> ResolveStageApproversAsync(
         OpenApprovalStageRequest request,
         CancellationToken cancellationToken)
@@ -63,59 +59,54 @@ public sealed partial class ApprovalRuntimeBridge
             .ConfigureAwait(false);
     }
 
-    private static void CancelPendingStagesAndReviews(ApprovalDocument document, DateTimeOffset nowUtc)
-    {
-        // Close any stale pending stage/reviews before opening the new stage so inbox items stay clean.
-        foreach (ApprovalStage existingPendingStage in document.Stages.Where(s => s.Status == ApprovalStageStatus.Pending))
-        {
-            existingPendingStage.CancelStage(nowUtc);
-            foreach (ApprovalReview existingPendingReview in document.Reviews.Where(
-                         r => r.ApprovalStageId == existingPendingStage.Id && r.Status == ApprovalReviewStatus.Pending))
-            {
-                existingPendingReview.MarkCancelled(nowUtc);
-            }
-        }
-    }
-
     private static ApprovalStage CreateAndAssignStage(
         ApprovalDocument document,
         OpenApprovalStageRequest request,
         IReadOnlyList<ApproverTargetDto> approvers,
         DateTimeOffset nowUtc)
     {
-        using JsonDocument allowedActionsDoc = BuildAllowedActionsDocument(request);
-        using JsonDocument shortCircuitDoc = BuildShortCircuitDocument(request);
-
-        (int requiredCount, decimal? requiredPercent) = ComputeQuorumRequirements(
+        StageQuorum quorum = StageQuorum.ForApprovers(
             request.Mode,
             approvers.Count,
             request.RequiredCount,
             request.RequiredPercent);
 
+        using JsonDocument allowedActionsDoc = BuildAllowedActionsDocument(request);
+        using JsonDocument shortCircuitDoc = ApprovalActionMetadataHelper.BuildStringArrayJson(
+            request.ShortCircuitActions ?? quorum.DefaultShortCircuitActions);
+
         DateTimeOffset? dueAtUtc = request.DueHours is > 0
             ? nowUtc.AddHours(request.DueHours.Value)
             : null;
 
-        ApprovalStage stage = document.OpenStage(
+        OpenApprovalStageSpec stageSpec = OpenApprovalStageSpec.Create(
             stageName: request.StageName,
+            quorum: quorum,
             instructions: request.Instructions,
-            mode: request.Mode,
-            requiredCount: requiredCount,
-            requiredPercent: requiredPercent,
             shortCircuitActions: shortCircuitDoc,
             allowedActions: allowedActionsDoc,
             allowWithdrawal: request.AllowWithdrawal,
             bookmarkId: request.BookmarkId,
-            nowUtc: nowUtc,
             dueAtUtc: dueAtUtc);
+
+        ApprovalStage stage = document.OpenStage(stageSpec, nowUtc);
 
         foreach (ApproverTargetDto approver in approvers)
         {
-            document.AssignReviewer(stage, approver, dueAtUtc, nowUtc);
+            document.AssignReviewer(stage, ToReviewerAssignment(approver), dueAtUtc, nowUtc);
         }
 
         return stage;
     }
+
+    private static ReviewerAssignment ToReviewerAssignment(ApproverTargetDto target) =>
+        ReviewerAssignment.Create(
+            userId: target.UserId,
+            displayName: target.DisplayName,
+            resolvedByRule: target.ResolvedByRule,
+            personRefId: target.PersonRefId,
+            delegatedFromPersonRefId: target.DelegatedFromPersonRefId,
+            delegatedFromName: target.DelegatedFromName);
 
     private static JsonDocument BuildAllowedActionsDocument(OpenApprovalStageRequest request)
     {
@@ -129,19 +120,7 @@ public sealed partial class ApprovalRuntimeBridge
             : ApprovalActionMetadataHelper.BuildAllowedActionsJson(request.Actions, request.ActionMetadataJson);
     }
 
-    private static JsonDocument BuildShortCircuitDocument(OpenApprovalStageRequest request)
-    {
-        IReadOnlyList<string>? shortCircuitSource = request.ShortCircuitActions ??
-            (request.Mode is ApprovalStageMode.ParallelAll
-                or ApprovalStageMode.ParallelQuorum
-                or ApprovalStageMode.ParallelPercent
-                ? [ApprovalBuiltInActions.Reject, ApprovalBuiltInActions.Return]
-                : null);
-
-        return ApprovalActionMetadataHelper.BuildStringArrayJson(shortCircuitSource);
-    }
-
-    private static (string? ActorUserId, string? ActorPersonRefId, string? Comment) ResolveFinalActorAndComment(
+    private static (ApprovalActor Actor, string? Comment) ResolveFinalActorAndComment(
         ApprovalDocument document,
         string? requestedComment)
     {
@@ -154,13 +133,14 @@ public sealed partial class ApprovalRuntimeBridge
 
         if (latestReview is null)
         {
-            return (null, null, explicitComment);
+            return (ApprovalActor.System, explicitComment);
         }
 
-        return (
+        ApprovalActor actor = ApprovalActor.Optional(
             latestReview.ActionedByUserId ?? latestReview.ReviewerUserId,
-            latestReview.ActionedByPersonRefId ?? latestReview.ReviewerPersonRefId,
-            explicitComment ?? latestReview.Comment);
+            latestReview.ActionedByPersonRefId ?? latestReview.ReviewerPersonRefId);
+
+        return (actor, explicitComment ?? latestReview.Comment);
     }
 
     private async Task<HashSet<string>> ResolveNoticeRecipientsAsync(
@@ -230,33 +210,6 @@ public sealed partial class ApprovalRuntimeBridge
         {
             recipients.Add(userId.Trim());
         }
-    }
-
-    private static (int RequiredCount, decimal? RequiredPercent) ComputeQuorumRequirements(
-        ApprovalStageMode mode,
-        int approverCount,
-        int requestedRequiredCount,
-        decimal? requestedRequiredPercent)
-    {
-        return mode switch
-        {
-            ApprovalStageMode.Single or ApprovalStageMode.FirstResponder => (1, null),
-            ApprovalStageMode.ParallelAll or ApprovalStageMode.ParallelCollectAll => (approverCount, null),
-            ApprovalStageMode.ParallelQuorum => (
-                Math.Clamp(requestedRequiredCount <= 0 ? 1 : requestedRequiredCount, 1, approverCount),
-                null),
-            ApprovalStageMode.ParallelPercent => ComputePercentQuorum(approverCount, requestedRequiredPercent),
-            _ => (1, null),
-        };
-    }
-
-    private static (int RequiredCount, decimal? RequiredPercent) ComputePercentQuorum(
-        int approverCount,
-        decimal? requestedPercent)
-    {
-        decimal clampedPercent = Math.Clamp(requestedPercent ?? 50m, 1m, 100m);
-        int required = (int)Math.Ceiling(approverCount * clampedPercent / 100m);
-        return (Math.Clamp(required, 1, approverCount), clampedPercent);
     }
 
     private static ApprovalDocumentStatus MapOutcomeToTerminalStatus(string outcome) =>

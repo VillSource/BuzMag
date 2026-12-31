@@ -9,6 +9,8 @@ using Villsource.BuzMag.Approval.Contracts.Dtos;
 using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Approval.Data;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.Specs;
+using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.BuzMag.Approval.Services.Internal;
 using Villsource.BuzMag.People.Contracts.Services;
 
@@ -100,9 +102,7 @@ public sealed partial class ApprovalRuntimeBridge(
             return new OpenApprovalStageResult(string.Empty, HasApprovers: false, AssignedCount: 0);
         }
 
-        DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
-        CancelPendingStagesAndReviews(document, nowUtc);
-        ApprovalStage stage = CreateAndAssignStage(document, request, approvers, nowUtc);
+        ApprovalStage stage = CreateAndAssignStage(document, request, approvers, DateTimeOffset.UtcNow);
 
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
@@ -131,8 +131,7 @@ public sealed partial class ApprovalRuntimeBridge(
             return;
         }
 
-        ApprovalStage? activeStage = FindActivePendingStage(document);
-
+        ApprovalStage? activeStage = document.GetActivePendingStage();
         if (activeStage is null)
         {
             LogBindTriggerNoPendingStage(document.ReferenceId, request.Action);
@@ -145,7 +144,7 @@ public sealed partial class ApprovalRuntimeBridge(
             request.ActionMetadataJson,
             request.BookmarkId);
 
-        activeStage.UpdateAllowedActionsAndBookmark(mergedActions, bookmarkId: null);
+        document.BindActiveStageActionTrigger(mergedActions);
 
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
@@ -175,8 +174,7 @@ public sealed partial class ApprovalRuntimeBridge(
         document.SetBusinessStatus(
             businessStatus: businessStatus,
             stageName: stageName,
-            actorUserId: null,
-            actorPersonRefId: null,
+            actor: ApprovalActor.System,
             comment: null,
             notifySource: notifySource,
             nowUtc: DateTimeOffset.UtcNow);
@@ -200,13 +198,6 @@ public sealed partial class ApprovalRuntimeBridge(
             return false;
         }
 
-        ApprovalStage? activeStage = FindActivePendingStage(document);
-
-        if (activeStage is null)
-        {
-            return false;
-        }
-
         IReadOnlyList<ApproverTargetDto> fallbacks = approverResolverService.MergeAndDeduplicate(
             request.FallbackApprovers,
             null);
@@ -216,30 +207,16 @@ public sealed partial class ApprovalRuntimeBridge(
             return false;
         }
 
-        DateTimeOffset nowUtc = DateTimeOffset.UtcNow;
-
-        foreach (ApprovalReview pendingReview in document.Reviews.Where(
-                     r => r.ApprovalStageId == activeStage.Id && r.Status == ApprovalReviewStatus.Pending))
+        List<ReviewerAssignment> assignments = fallbacks.Select(ToReviewerAssignment).ToList();
+        ApprovalStage? escalatedStage = document.EscalateActiveStage(assignments, request.Reason, DateTimeOffset.UtcNow);
+        if (escalatedStage is null)
         {
-            pendingReview.MarkReassigned(nowUtc);
+            return false;
         }
-
-        foreach (ApproverTargetDto fallback in fallbacks)
-        {
-            document.AssignReviewer(activeStage, fallback, activeStage.DueAtUtc, nowUtc);
-        }
-
-        document.AppendLog(
-            eventType: ApprovalLogEventType.Escalated,
-            nowUtc: nowUtc,
-            stageId: activeStage.Id,
-            comment: string.IsNullOrWhiteSpace(request.Reason)
-                ? $"Escalated stage '{activeStage.StageName}' to {fallbacks.Count} fallback reviewer(s)."
-                : request.Reason);
 
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        LogStageEscalated(document.ReferenceId, activeStage.ReferenceId, fallbacks.Count);
+        LogStageEscalated(document.ReferenceId, escalatedStage.ReferenceId, fallbacks.Count);
         return true;
     }
 
@@ -264,12 +241,12 @@ public sealed partial class ApprovalRuntimeBridge(
 
         using JsonDocument? dataDoc = TryParseJsonDocument(dataJson);
 
-        document.AppendLog(
+        document.AppendLog(ApprovalLogEntrySpec.Create(
             eventType: ApprovalLogEventType.AutoDecision,
-            nowUtc: DateTimeOffset.UtcNow,
-            action: string.IsNullOrWhiteSpace(action) ? null : action,
-            comment: string.IsNullOrWhiteSpace(note) ? null : note,
-            data: dataDoc);
+            occurredAtUtc: DateTimeOffset.UtcNow,
+            action: action,
+            comment: note,
+            data: dataDoc));
 
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -346,16 +323,14 @@ public sealed partial class ApprovalRuntimeBridge(
 
         string outcome = request.Outcome.Trim();
         ApprovalDocumentStatus terminalStatus = MapOutcomeToTerminalStatus(outcome);
-        (string? finalActorUserId, string? finalActorPersonRefId, string? finalComment) =
-            ResolveFinalActorAndComment(document, request.Comment);
+        (ApprovalActor finalActor, string? finalComment) = ResolveFinalActorAndComment(document, request.Comment);
 
         using JsonDocument? resultPayload = TryParseJsonDocument(request.ResultPayloadJson);
 
         document.Complete(
             outcome: outcome,
             terminalStatus: terminalStatus,
-            actorUserId: finalActorUserId,
-            actorPersonRefId: finalActorPersonRefId,
+            actor: finalActor,
             comment: finalComment,
             resultPayload: resultPayload,
             nowUtc: DateTimeOffset.UtcNow);
@@ -391,15 +366,14 @@ public sealed partial class ApprovalRuntimeBridge(
         }
         else if (isCancelled)
         {
-            document.Cancel(null, null, null, reason ?? "Workflow instance was cancelled.", nowUtc);
+            document.Cancel(ApprovalActor.System, reason ?? "Workflow instance was cancelled.", nowUtc);
         }
         else
         {
             document.Complete(
                 outcome: "Completed",
                 terminalStatus: ApprovalDocumentStatus.Approved,
-                actorUserId: null,
-                actorPersonRefId: null,
+                actor: ApprovalActor.System,
                 comment: reason ?? "Workflow instance completed.",
                 resultPayload: null,
                 nowUtc: nowUtc);

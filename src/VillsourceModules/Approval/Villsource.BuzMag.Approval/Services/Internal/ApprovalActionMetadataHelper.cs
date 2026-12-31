@@ -182,29 +182,6 @@ internal static partial class ApprovalActionMetadataHelper
         return JsonDocument.Parse(array.ToJsonString());
     }
 
-    public static HashSet<string> ParseStringSet(JsonDocument? jsonArray)
-    {
-        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (jsonArray is null || jsonArray.RootElement.ValueKind != JsonValueKind.Array)
-        {
-            return set;
-        }
-
-        foreach (JsonElement item in jsonArray.RootElement.EnumerateArray())
-        {
-            if (item.ValueKind == JsonValueKind.String)
-            {
-                string? value = item.GetString();
-                if (!string.IsNullOrWhiteSpace(value))
-                {
-                    set.Add(value.Trim());
-                }
-            }
-        }
-
-        return set;
-    }
-
     private static List<StoredApprovalAction> ParseStoredActions(JsonDocument? allowedActions)
     {
         var result = new List<StoredApprovalAction>();

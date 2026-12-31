@@ -6,6 +6,7 @@ using Villsource.BuzMag.Approval.Contracts.Dtos;
 using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Approval.Data;
 using Villsource.BuzMag.Approval.Domain.Documents;
+using Villsource.BuzMag.Approval.Domain.ValueObjects;
 using Villsource.BuzMag.Approval.Services.Internal;
 using Villsource.BuzMag.Elsa.Contracts.Services;
 using Villsource.BuzMag.MasterData.Contracts.Documents;
@@ -77,10 +78,10 @@ public sealed partial class ApprovalService(
             return false;
         }
 
-        (string? resolvedActorUserId, string? actorPersonRefId, string? actorName) =
-            await ResolveCancelActorAsync(actorUserId, cancellationToken).ConfigureAwait(false);
+        ApprovalActor cancelActor = await ResolveCancelActorAsync(actorUserId, cancellationToken)
+            .ConfigureAwait(false);
 
-        document.Cancel(resolvedActorUserId, actorPersonRefId, actorName, reason, DateTimeOffset.UtcNow);
+        document.Cancel(cancelActor, reason, DateTimeOffset.UtcNow);
         await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         await TryCancelWorkflowInstanceAsync(document.WorkflowInstanceId, document.ReferenceId, cancellationToken)

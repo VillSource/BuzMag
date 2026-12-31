@@ -67,7 +67,7 @@ public sealed partial class ApprovalDecisionService
             .GetPersonByUserIdAsync(currentUserId, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
-        ApprovalStage? activeStage = GetActivePendingStage(document);
+        ApprovalStage? activeStage = document.GetActivePendingStage();
         ApprovalReview? matchedReview = await FindActiveStageReviewIfOpenAsync(
             document,
             activeStage,
@@ -75,7 +75,7 @@ public sealed partial class ApprovalDecisionService
             callerPerson,
             cancellationToken).ConfigureAwait(false);
 
-        if (matchedReview is null && !IsDocumentParticipant(document, currentUserId))
+        if (matchedReview is null && !document.IsParticipant(currentUserId))
         {
             throw new ForbiddenException("You are not authorized to comment on this approval document.");
         }
@@ -89,12 +89,12 @@ public sealed partial class ApprovalDecisionService
 
     private static void EnsureCallerCanWithdraw(ApprovalDocument document, string currentUserId)
     {
-        if (!IsSubmitterOrSubject(document, currentUserId))
+        if (!document.IsSubmitterOrSubject(currentUserId))
         {
             throw new ForbiddenException("Only the submitter or document subject can withdraw this approval document.");
         }
 
-        ApprovalStage? activeStage = GetActivePendingStage(document);
+        ApprovalStage? activeStage = document.GetActivePendingStage();
         if (activeStage is not null && !activeStage.AllowWithdrawal)
         {
             throw new ForbiddenException($"Withdrawal is not allowed during stage '{activeStage.StageName}'.");
@@ -256,37 +256,6 @@ public sealed partial class ApprovalDecisionService
         candidates.FirstOrDefault(r =>
             delegatorUserIds.Contains(r.ReviewerUserId) ||
             (!string.IsNullOrWhiteSpace(r.ReviewerPersonRefId) && delegatorPersonRefIds.Contains(r.ReviewerPersonRefId)));
-
-    private static ApprovalStage? GetActivePendingStage(ApprovalDocument document) =>
-        document.Stages
-            .Where(s => s.Status == ApprovalStageStatus.Pending)
-            .OrderByDescending(s => s.StageOrder)
-            .FirstOrDefault();
-
-    private static bool IsSubmitterOrSubject(ApprovalDocument document, string userId) =>
-        string.Equals(document.InitiatorUserId, userId, StringComparison.OrdinalIgnoreCase) ||
-        (!string.IsNullOrWhiteSpace(document.AnchorUserId) &&
-         string.Equals(document.AnchorUserId, userId, StringComparison.OrdinalIgnoreCase));
-
-    private static bool IsDocumentParticipant(ApprovalDocument document, string userId) =>
-        IsSubmitterOrSubject(document, userId) ||
-        document.Reviews.Any(r =>
-            string.Equals(r.ReviewerUserId, userId, StringComparison.OrdinalIgnoreCase) ||
-            (!string.IsNullOrWhiteSpace(r.ActionedByUserId) &&
-             string.Equals(r.ActionedByUserId, userId, StringComparison.OrdinalIgnoreCase)));
-
-    private static bool CanCallerWithdraw(ApprovalDocument document, ApprovalStage? activeStage, string userId) =>
-        !document.IsTerminal &&
-        IsSubmitterOrSubject(document, userId) &&
-        (activeStage is null || activeStage.AllowWithdrawal);
-
-    private static bool IsTerminalStatus(ApprovalDocumentStatus status) =>
-        status is ApprovalDocumentStatus.Approved
-            or ApprovalDocumentStatus.Rejected
-            or ApprovalDocumentStatus.Returned
-            or ApprovalDocumentStatus.Withdrawn
-            or ApprovalDocumentStatus.Cancelled
-            or ApprovalDocumentStatus.Faulted;
 
     private string RequireCurrentUserId()
     {

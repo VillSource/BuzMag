@@ -1,7 +1,6 @@
 using FSH.Framework.Core.Context;
 using FSH.Framework.Core.Exceptions;
 using FSH.Framework.Shared.Constants;
-using Villsource.BuzMag.Approval.Contracts.Constants;
 using Villsource.BuzMag.Approval.Contracts.Dtos;
 using Villsource.BuzMag.Approval.Domain.Documents;
 using Villsource.BuzMag.Approval.Services;
@@ -79,7 +78,7 @@ internal static class ApprovalQueryAuthorizationHelper
             AnchorUserId: detail.AnchorUserId,
             AnchorPersonRefId: detail.AnchorPersonRefId,
             IsReviewerParticipant: IsParticipantReviewer(detail, userId),
-            IsActiveDocument: detail.Status is ApprovalDocumentStatus.Submitted or ApprovalDocumentStatus.InReview);
+            IsActiveDocument: !ApprovalDocument.IsTerminalStatus(detail.Status));
 
         return EnsureCanViewCoreAsync(
             context,
