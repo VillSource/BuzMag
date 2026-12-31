@@ -1,0 +1,16 @@
+# Local SonarAnalyzer.CSharp maintainability rules for the Leave module.
+# Intentionally omits `root = true` so settings inherit from src/.editorconfig.
+# Thresholds are defined in ./SonarLint.xml (loaded via ./Directory.Build.props).
+
+[*.cs]
+# File LOC (max 500)
+dotnet_diagnostic.S104.severity = error
+
+# Function / method LOC (max 60)
+dotnet_diagnostic.S138.severity = error
+
+# Cognitive complexity (max 15; property max 3)
+dotnet_diagnostic.S3776.severity = error
+
+# Cyclomatic complexity (max 10)
+dotnet_diagnostic.S1541.severity = error

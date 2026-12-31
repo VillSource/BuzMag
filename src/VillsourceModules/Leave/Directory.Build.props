@@ -1,0 +1,9 @@
+<Project>
+    <!-- Inherit all root solution settings (including SonarAnalyzer.CSharp and TreatWarningsAsErrors) -->
+    <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+    <ItemGroup>
+        <!-- Local SonarAnalyzer.CSharp rule thresholds scoped to the Leave module -->
+        <AdditionalFiles Include="$(MSBuildThisFileDirectory)SonarLint.xml" />
+    </ItemGroup>
+</Project>
