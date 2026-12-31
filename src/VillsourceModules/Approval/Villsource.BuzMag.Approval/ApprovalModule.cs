@@ -13,6 +13,7 @@ using Villsource.BuzMag.Approval.Constants;
 using Villsource.BuzMag.Approval.Contracts.Authorization;
 using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Approval.Data;
+using Villsource.BuzMag.Approval.Features.v1.Endpoints;
 using Villsource.BuzMag.Approval.Services;
 
 namespace Villsource.BuzMag.Approval;
@@ -48,8 +49,10 @@ public sealed class ApprovalModule : IModule
             .ReportApiVersions()
             .Build();
 
-        _ = endpoints.MapGroup("api/v{version:apiVersion}/approvals")
+        RouteGroupBuilder group = endpoints.MapGroup("api/v{version:apiVersion}/approvals")
             .WithTags(ApiTags.Approvals)
             .WithApiVersionSet(versionSet);
+
+        group.MapApprovalEndpoints();
     }
 }
