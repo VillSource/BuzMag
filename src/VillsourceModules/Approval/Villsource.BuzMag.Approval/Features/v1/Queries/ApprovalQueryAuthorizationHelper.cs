@@ -30,7 +30,7 @@ internal static class ApprovalQueryAuthorizationHelper
         return userId.ToString();
     }
 
-    public static async Task EnsureCanViewAsync(
+    public static Task EnsureCanViewAsync(
         ApprovalDocument document,
         ICurrentUser currentUser,
         IPeopleDirectoryService peopleDirectoryService,
@@ -43,53 +43,24 @@ internal static class ApprovalQueryAuthorizationHelper
         ArgumentNullException.ThrowIfNull(approvalDecisionService);
 
         string userId = RequireCurrentUserId(currentUser);
+        ViewAuthContext context = new(
+            DocumentRefId: document.ReferenceId,
+            InitiatorUserId: document.InitiatorUserId,
+            AnchorUserId: document.AnchorUserId,
+            AnchorPersonRefId: document.AnchorPersonRefId,
+            IsReviewerParticipant: IsParticipantReviewer(document, userId),
+            IsActiveDocument: !document.IsTerminal);
 
-        if (currentUser.IsInRole(RoleConstants.Admin))
-        {
-            return;
-        }
-
-        if (string.Equals(document.InitiatorUserId, userId, StringComparison.OrdinalIgnoreCase) ||
-            (!string.IsNullOrWhiteSpace(document.AnchorUserId) &&
-             string.Equals(document.AnchorUserId, userId, StringComparison.OrdinalIgnoreCase)))
-        {
-            return;
-        }
-
-        if (document.Reviews.Any(r =>
-                string.Equals(r.ReviewerUserId, userId, StringComparison.OrdinalIgnoreCase) ||
-                (!string.IsNullOrWhiteSpace(r.ActionedByUserId) &&
-                 string.Equals(r.ActionedByUserId, userId, StringComparison.OrdinalIgnoreCase))))
-        {
-            return;
-        }
-
-        PersonDirectoryDto? callerPerson = await peopleDirectoryService
-            .GetPersonByUserIdAsync(userId, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-
-        if (!string.IsNullOrWhiteSpace(callerPerson?.PersonRefId) &&
-            string.Equals(document.AnchorPersonRefId, callerPerson.PersonRefId, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        if (!document.IsTerminal)
-        {
-            AvailableApprovalActionsDto actions = await approvalDecisionService
-                .GetAvailableActionsForCurrentUserAsync(document.ReferenceId, cancellationToken)
-                .ConfigureAwait(false);
-
-            if (actions.CanAct)
-            {
-                return;
-            }
-        }
-
-        throw new ForbiddenException("You do not have permission to view this approval document.");
+        return EnsureCanViewCoreAsync(
+            context,
+            userId,
+            currentUser,
+            peopleDirectoryService,
+            approvalDecisionService,
+            cancellationToken);
     }
 
-    public static async Task EnsureCanViewAsync(
+    public static Task EnsureCanViewAsync(
         ApprovalDocumentDetailDto detail,
         ICurrentUser currentUser,
         IPeopleDirectoryService peopleDirectoryService,
@@ -102,47 +73,118 @@ internal static class ApprovalQueryAuthorizationHelper
         ArgumentNullException.ThrowIfNull(approvalDecisionService);
 
         string userId = RequireCurrentUserId(currentUser);
+        ViewAuthContext context = new(
+            DocumentRefId: detail.DocumentRefId,
+            InitiatorUserId: detail.InitiatorUserId,
+            AnchorUserId: detail.AnchorUserId,
+            AnchorPersonRefId: detail.AnchorPersonRefId,
+            IsReviewerParticipant: IsParticipantReviewer(detail, userId),
+            IsActiveDocument: detail.Status is ApprovalDocumentStatus.Submitted or ApprovalDocumentStatus.InReview);
 
-        if (currentUser.IsInRole(RoleConstants.Admin))
+        return EnsureCanViewCoreAsync(
+            context,
+            userId,
+            currentUser,
+            peopleDirectoryService,
+            approvalDecisionService,
+            cancellationToken);
+    }
+
+    private static async Task EnsureCanViewCoreAsync(
+        ViewAuthContext context,
+        string userId,
+        ICurrentUser currentUser,
+        IPeopleDirectoryService peopleDirectoryService,
+        IApprovalDecisionService approvalDecisionService,
+        CancellationToken cancellationToken)
+    {
+        if (currentUser.IsInRole(RoleConstants.Admin) || IsDirectActor(context, userId))
         {
             return;
         }
 
-        if (string.Equals(detail.InitiatorUserId, userId, StringComparison.OrdinalIgnoreCase) ||
-            (!string.IsNullOrWhiteSpace(detail.AnchorUserId) &&
-             string.Equals(detail.AnchorUserId, userId, StringComparison.OrdinalIgnoreCase)))
+        if (await IsAnchorPersonAsync(
+                context.AnchorPersonRefId,
+                userId,
+                peopleDirectoryService,
+                cancellationToken).ConfigureAwait(false))
         {
             return;
         }
 
-        if (detail.Stages.SelectMany(s => s.Reviews).Any(r =>
-                string.Equals(r.ReviewerUserId, userId, StringComparison.OrdinalIgnoreCase)))
+        if (await CanActOnActiveDocumentAsync(
+                context,
+                approvalDecisionService,
+                cancellationToken).ConfigureAwait(false))
         {
             return;
-        }
-
-        PersonDirectoryDto? callerPerson = await peopleDirectoryService
-            .GetPersonByUserIdAsync(userId, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-
-        if (!string.IsNullOrWhiteSpace(callerPerson?.PersonRefId) &&
-            string.Equals(detail.AnchorPersonRefId, callerPerson.PersonRefId, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        if (detail.Status is ApprovalDocumentStatus.Submitted or ApprovalDocumentStatus.InReview)
-        {
-            AvailableApprovalActionsDto actions = await approvalDecisionService
-                .GetAvailableActionsForCurrentUserAsync(detail.DocumentRefId, cancellationToken)
-                .ConfigureAwait(false);
-
-            if (actions.CanAct)
-            {
-                return;
-            }
         }
 
         throw new ForbiddenException("You do not have permission to view this approval document.");
     }
+
+    private static bool IsParticipantReviewer(ApprovalDocument document, string userId)
+    {
+        return document.Reviews.Any(r =>
+            EqualsIgnoreCase(r.ReviewerUserId, userId) ||
+            EqualsIgnoreCase(r.ActionedByUserId, userId));
+    }
+
+    private static bool IsParticipantReviewer(ApprovalDocumentDetailDto detail, string userId)
+    {
+        return detail.Stages
+            .SelectMany(s => s.Reviews)
+            .Any(r => EqualsIgnoreCase(r.ReviewerUserId, userId));
+    }
+
+    private static bool IsDirectActor(ViewAuthContext context, string userId)
+    {
+        return EqualsIgnoreCase(context.InitiatorUserId, userId) ||
+               EqualsIgnoreCase(context.AnchorUserId, userId) ||
+               context.IsReviewerParticipant;
+    }
+
+    private static bool EqualsIgnoreCase(string? left, string right)
+    {
+        return !string.IsNullOrWhiteSpace(left) &&
+               string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static async Task<bool> IsAnchorPersonAsync(
+        string anchorPersonRefId,
+        string userId,
+        IPeopleDirectoryService peopleDirectoryService,
+        CancellationToken cancellationToken)
+    {
+        PersonDirectoryDto? callerPerson = await peopleDirectoryService
+            .GetPersonByUserIdAsync(userId, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        return EqualsIgnoreCase(callerPerson?.PersonRefId, anchorPersonRefId);
+    }
+
+    private static async Task<bool> CanActOnActiveDocumentAsync(
+        ViewAuthContext context,
+        IApprovalDecisionService approvalDecisionService,
+        CancellationToken cancellationToken)
+    {
+        if (!context.IsActiveDocument)
+        {
+            return false;
+        }
+
+        AvailableApprovalActionsDto actions = await approvalDecisionService
+            .GetAvailableActionsForCurrentUserAsync(context.DocumentRefId, cancellationToken)
+            .ConfigureAwait(false);
+
+        return actions.CanAct;
+    }
+
+    private readonly record struct ViewAuthContext(
+        string DocumentRefId,
+        string InitiatorUserId,
+        string? AnchorUserId,
+        string AnchorPersonRefId,
+        bool IsReviewerParticipant,
+        bool IsActiveDocument);
 }
