@@ -39,16 +39,7 @@ internal static class ApprovalPayloadHelper
             return (false, defaultValue);
         }
 
-        string normalizedPath = path.Trim();
-        if (normalizedPath.StartsWith("$.", StringComparison.Ordinal))
-        {
-            normalizedPath = normalizedPath[2..];
-        }
-        else if (normalizedPath.StartsWith('$'))
-        {
-            normalizedPath = normalizedPath[1..];
-        }
-
+        string normalizedPath = NormalizePath(path);
         if (string.IsNullOrWhiteSpace(normalizedPath))
         {
             return ConvertValue(root, targetType, defaultValue);
@@ -63,27 +54,47 @@ internal static class ApprovalPayloadHelper
         JsonElement current = root;
         foreach (PathToken token in tokens)
         {
-            if (token.IsIndex)
+            if (!TryStepToken(current, token, out current))
             {
-                if (current.ValueKind != JsonValueKind.Array || token.Index < 0 || token.Index >= current.GetArrayLength())
-                {
-                    return (false, defaultValue);
-                }
-
-                current = current[token.Index];
-            }
-            else
-            {
-                if (current.ValueKind != JsonValueKind.Object || !TryGetPropertyCaseInsensitive(current, token.PropertyName!, out JsonElement next))
-                {
-                    return (false, defaultValue);
-                }
-
-                current = next;
+                return (false, defaultValue);
             }
         }
 
         return ConvertValue(current, targetType, defaultValue);
+    }
+
+    private static string NormalizePath(string path)
+    {
+        string normalized = path.Trim();
+        if (normalized.StartsWith("$.", StringComparison.Ordinal))
+        {
+            return normalized[2..];
+        }
+
+        return normalized.StartsWith('$') ? normalized[1..] : normalized;
+    }
+
+    private static bool TryStepToken(JsonElement current, PathToken token, out JsonElement next)
+    {
+        if (token.IsIndex)
+        {
+            if (current.ValueKind == JsonValueKind.Array && token.Index >= 0 && token.Index < current.GetArrayLength())
+            {
+                next = current[token.Index];
+                return true;
+            }
+
+            next = default;
+            return false;
+        }
+
+        if (current.ValueKind == JsonValueKind.Object)
+        {
+            return TryGetPropertyCaseInsensitive(current, token.PropertyName!, out next);
+        }
+
+        next = default;
+        return false;
     }
 
     private static Dictionary<string, object?> ConvertObject(JsonElement element)
@@ -128,22 +139,31 @@ internal static class ApprovalPayloadHelper
         PayloadValueType targetType,
         object? defaultValue)
     {
-        if (element.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        if (IsNullOrUndefined(element))
         {
             return (true, defaultValue);
         }
 
         return targetType switch
         {
-            PayloadValueType.String => (true, element.ValueKind == JsonValueKind.String ? element.GetString() : element.GetRawText()),
+            PayloadValueType.String => ConvertString(element),
             PayloadValueType.Decimal => ConvertDecimal(element, defaultValue),
             PayloadValueType.Int => ConvertInt(element, defaultValue),
             PayloadValueType.Bool => ConvertBool(element, defaultValue),
             PayloadValueType.Date => ConvertDate(element, defaultValue),
-            PayloadValueType.Json => (true, JsonNode.Parse(element.GetRawText())),
+            PayloadValueType.Json => ConvertJson(element),
             _ => (false, defaultValue),
         };
     }
+
+    private static bool IsNullOrUndefined(JsonElement element) =>
+        element.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined;
+
+    private static (bool Found, object? Value) ConvertString(JsonElement element) =>
+        (true, element.ValueKind == JsonValueKind.String ? element.GetString() : element.GetRawText());
+
+    private static (bool Found, object? Value) ConvertJson(JsonElement element) =>
+        (true, JsonNode.Parse(element.GetRawText()));
 
     private static (bool Found, object? Value) ConvertDecimal(JsonElement element, object? defaultValue)
     {
@@ -276,37 +296,59 @@ internal static class ApprovalPayloadHelper
 
             if (path[i] == '[')
             {
-                int close = path.IndexOf(']', i + 1);
-                if (close < 0)
+                if (!TryReadArrayIndexToken(path, i, out PathToken indexToken, out i))
                 {
                     return [];
                 }
 
-                string indexText = path[(i + 1)..close].Trim();
-                if (!int.TryParse(indexText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int index))
-                {
-                    return [];
-                }
-
-                tokens.Add(PathToken.ForIndex(index));
-                i = close + 1;
+                tokens.Add(indexToken);
                 continue;
             }
 
-            int start = i;
-            while (i < path.Length && path[i] != '.' && path[i] != '[')
-            {
-                i++;
-            }
-
-            string propName = path[start..i].Trim();
-            if (propName.Length > 0)
-            {
-                tokens.Add(PathToken.ForProperty(propName));
-            }
+            i = ReadPropertySegment(path, i, tokens);
         }
 
         return tokens;
+    }
+
+    private static bool TryReadArrayIndexToken(string path, int openBracketIndex, out PathToken token, out int nextIndex)
+    {
+        int close = path.IndexOf(']', openBracketIndex + 1);
+        if (close < 0)
+        {
+            token = default;
+            nextIndex = openBracketIndex;
+            return false;
+        }
+
+        string indexText = path[(openBracketIndex + 1)..close].Trim();
+        if (!int.TryParse(indexText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int index))
+        {
+            token = default;
+            nextIndex = openBracketIndex;
+            return false;
+        }
+
+        token = PathToken.ForIndex(index);
+        nextIndex = close + 1;
+        return true;
+    }
+
+    private static int ReadPropertySegment(string path, int startIndex, List<PathToken> tokens)
+    {
+        int i = startIndex;
+        while (i < path.Length && path[i] != '.' && path[i] != '[')
+        {
+            i++;
+        }
+
+        string propName = path[startIndex..i].Trim();
+        if (propName.Length > 0)
+        {
+            tokens.Add(PathToken.ForProperty(propName));
+        }
+
+        return i;
     }
 
     private readonly record struct PathToken(bool IsIndex, int Index, string? PropertyName)

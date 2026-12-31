@@ -1,9 +1,7 @@
 using System.Globalization;
-using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using FSH.Framework.Core.Exceptions;
 using Villsource.BuzMag.Approval.Contracts.Constants;
 using Villsource.BuzMag.Approval.Contracts.Dtos;
 
@@ -15,7 +13,7 @@ internal sealed record StoredApprovalAction(
     JsonElement Metadata,
     string? BookmarkId);
 
-internal static class ApprovalActionMetadataHelper
+internal static partial class ApprovalActionMetadataHelper
 {
     private static readonly string[] DefaultActions =
     [
@@ -207,107 +205,6 @@ internal static class ApprovalActionMetadataHelper
         return set;
     }
 
-    public static void ValidateSubmissionAgainstMetadata(
-        ApprovalActionDefinitionDto actionDef,
-        string? comment,
-        string? actionInputJson)
-    {
-        ArgumentNullException.ThrowIfNull(actionDef);
-
-        if (actionDef.Metadata.ValueKind != JsonValueKind.Object)
-        {
-            return;
-        }
-
-        if (TryGetPropertyCaseInsensitive(actionDef.Metadata, "requiresComment", out JsonElement requiresCommentEl) &&
-            requiresCommentEl.ValueKind == JsonValueKind.True &&
-            string.IsNullOrWhiteSpace(comment))
-        {
-            string message = $"A comment is required for action '{actionDef.Action}'.";
-            throw new CustomException(message, [message], HttpStatusCode.UnprocessableEntity);
-        }
-
-        if (!TryGetPropertyCaseInsensitive(actionDef.Metadata, "fields", out JsonElement fieldsEl) ||
-            fieldsEl.ValueKind != JsonValueKind.Array ||
-            fieldsEl.GetArrayLength() == 0)
-        {
-            return;
-        }
-
-        JsonDocument? inputDoc = null;
-        if (!string.IsNullOrWhiteSpace(actionInputJson))
-        {
-            try
-            {
-                inputDoc = JsonDocument.Parse(actionInputJson);
-            }
-            catch (JsonException ex)
-            {
-                string message = $"Invalid JSON provided in action input for action '{actionDef.Action}'.";
-                throw new CustomException(message, ex, [message], HttpStatusCode.BadRequest);
-            }
-
-            if (inputDoc.RootElement.ValueKind != JsonValueKind.Object)
-            {
-                inputDoc.Dispose();
-                string message = $"Action input for action '{actionDef.Action}' must be a JSON object.";
-                throw new CustomException(message, [message], HttpStatusCode.UnprocessableEntity);
-            }
-        }
-
-        try
-        {
-            var errors = new List<string>();
-            foreach (JsonElement field in fieldsEl.EnumerateArray())
-            {
-                if (field.ValueKind != JsonValueKind.Object)
-                {
-                    continue;
-                }
-
-                if (!TryGetPropertyCaseInsensitive(field, "name", out JsonElement nameEl) ||
-                    nameEl.ValueKind != JsonValueKind.String ||
-                    string.IsNullOrWhiteSpace(nameEl.GetString()))
-                {
-                    continue;
-                }
-
-                string fieldName = nameEl.GetString()!.Trim();
-                bool isRequired = TryGetPropertyCaseInsensitive(field, "required", out JsonElement reqEl) &&
-                    reqEl.ValueKind == JsonValueKind.True;
-                string? fieldType = TryGetPropertyCaseInsensitive(field, "type", out JsonElement typeEl) &&
-                    typeEl.ValueKind == JsonValueKind.String
-                    ? typeEl.GetString()?.Trim()
-                    : null;
-
-                JsonElement resolvedValue = default;
-                bool hasValue = inputDoc is not null &&
-                    TryGetPropertyCaseInsensitive(inputDoc.RootElement, fieldName, out resolvedValue);
-
-                bool isEmpty = !hasValue || IsEmptyJsonValue(resolvedValue);
-                if (isRequired && isEmpty)
-                {
-                    errors.Add($"Field '{fieldName}' is required for action '{actionDef.Action}'.");
-                    continue;
-                }
-
-                if (!isEmpty && !string.IsNullOrWhiteSpace(fieldType))
-                {
-                    ValidateFieldType(fieldName, fieldType, resolvedValue, errors);
-                }
-            }
-
-            if (errors.Count > 0)
-            {
-                throw new CustomException(errors[0], errors, HttpStatusCode.UnprocessableEntity);
-            }
-        }
-        finally
-        {
-            inputDoc?.Dispose();
-        }
-    }
-
     private static List<StoredApprovalAction> ParseStoredActions(JsonDocument? allowedActions)
     {
         var result = new List<StoredApprovalAction>();
@@ -318,39 +215,67 @@ internal static class ApprovalActionMetadataHelper
 
         foreach (JsonElement item in allowedActions.RootElement.EnumerateArray())
         {
-            if (item.ValueKind != JsonValueKind.Object)
+            StoredApprovalAction? parsed = TryParseStoredActionElement(item);
+            if (parsed is not null)
             {
-                continue;
+                result.Add(parsed);
             }
-
-            if (!TryGetPropertyCaseInsensitive(item, "action", out JsonElement actionEl) ||
-                actionEl.ValueKind != JsonValueKind.String ||
-                string.IsNullOrWhiteSpace(actionEl.GetString()))
-            {
-                continue;
-            }
-
-            string action = actionEl.GetString()!.Trim();
-            bool isCustom = TryGetPropertyCaseInsensitive(item, "isCustom", out JsonElement isCustomEl) &&
-                isCustomEl.ValueKind is JsonValueKind.True or JsonValueKind.False
-                ? isCustomEl.GetBoolean()
-                : !ApprovalBuiltInActions.IsBuiltIn(action);
-
-            JsonElement metadata = TryGetPropertyCaseInsensitive(item, "metadata", out JsonElement metadataEl) &&
-                metadataEl.ValueKind == JsonValueKind.Object
-                ? metadataEl.Clone()
-                : JsonElement.Parse(CreateDefaultMetadata(action).ToJsonString());
-
-            string? bookmarkId = TryGetPropertyCaseInsensitive(item, "bookmarkId", out JsonElement bmEl) &&
-                bmEl.ValueKind == JsonValueKind.String &&
-                !string.IsNullOrWhiteSpace(bmEl.GetString())
-                ? bmEl.GetString()!.Trim()
-                : null;
-
-            result.Add(new StoredApprovalAction(action, isCustom, metadata, bookmarkId));
         }
 
         return result;
+    }
+
+    private static StoredApprovalAction? TryParseStoredActionElement(JsonElement item)
+    {
+        if (item.ValueKind != JsonValueKind.Object || !TryReadNonEmptyStringProperty(item, "action", out string action))
+        {
+            return null;
+        }
+
+        bool isCustom = TryReadBooleanProperty(item, "isCustom", out bool parsedIsCustom)
+            ? parsedIsCustom
+            : !ApprovalBuiltInActions.IsBuiltIn(action);
+
+        JsonElement metadata = TryGetPropertyCaseInsensitive(item, "metadata", out JsonElement metadataEl) &&
+            metadataEl.ValueKind == JsonValueKind.Object
+            ? metadataEl.Clone()
+            : JsonElement.Parse(CreateDefaultMetadata(action).ToJsonString());
+
+        string? bookmarkId = TryReadNonEmptyStringProperty(item, "bookmarkId", out string parsedBookmarkId)
+            ? parsedBookmarkId
+            : null;
+
+        return new StoredApprovalAction(action, isCustom, metadata, bookmarkId);
+    }
+
+    private static bool TryReadNonEmptyStringProperty(JsonElement obj, string propertyName, out string value)
+    {
+        if (TryGetPropertyCaseInsensitive(obj, propertyName, out JsonElement element) &&
+            element.ValueKind == JsonValueKind.String)
+        {
+            string? raw = element.GetString();
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                value = raw.Trim();
+                return true;
+            }
+        }
+
+        value = string.Empty;
+        return false;
+    }
+
+    private static bool TryReadBooleanProperty(JsonElement obj, string propertyName, out bool value)
+    {
+        if (TryGetPropertyCaseInsensitive(obj, propertyName, out JsonElement element) &&
+            element.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            value = element.GetBoolean();
+            return true;
+        }
+
+        value = false;
+        return false;
     }
 
     private static List<string> NormalizeActionList(IReadOnlyList<string>? actions)
@@ -383,81 +308,40 @@ internal static class ApprovalActionMetadataHelper
         return list;
     }
 
-    private static JsonObject CreateDefaultMetadata(string action)
-    {
-        if (string.Equals(action, ApprovalBuiltInActions.Approve, StringComparison.OrdinalIgnoreCase))
+    private static JsonObject CreateDefaultMetadata(string action) =>
+        action.ToUpperInvariant() switch
         {
-            return new JsonObject
-            {
-                ["label"] = "Approve",
-                ["variant"] = "primary",
-                ["icon"] = "check",
-                ["order"] = 10,
-                ["requiresComment"] = false,
-                ["fields"] = new JsonArray(),
-            };
-        }
-
-        if (string.Equals(action, ApprovalBuiltInActions.Acknowledge, StringComparison.OrdinalIgnoreCase))
-        {
-            return new JsonObject
-            {
-                ["label"] = "Acknowledge",
-                ["variant"] = "secondary",
-                ["icon"] = "check-circle",
-                ["order"] = 15,
-                ["requiresComment"] = false,
-                ["fields"] = new JsonArray(),
-            };
-        }
-
-        if (string.Equals(action, ApprovalBuiltInActions.Return, StringComparison.OrdinalIgnoreCase))
-        {
-            return new JsonObject
-            {
-                ["label"] = "Return",
-                ["variant"] = "warning",
-                ["icon"] = "corner-up-left",
-                ["order"] = 20,
-                ["requiresComment"] = true,
-                ["fields"] = new JsonArray(),
-            };
-        }
-
-        if (string.Equals(action, ApprovalBuiltInActions.Reject, StringComparison.OrdinalIgnoreCase))
-        {
-            return new JsonObject
-            {
-                ["label"] = "Reject",
-                ["variant"] = "destructive",
-                ["icon"] = "x",
-                ["order"] = 30,
-                ["requiresComment"] = true,
-                ["fields"] = new JsonArray(),
-            };
-        }
-
-        if (string.Equals(action, ApprovalBuiltInActions.Withdraw, StringComparison.OrdinalIgnoreCase))
-        {
-            return new JsonObject
-            {
-                ["label"] = "Withdraw",
-                ["variant"] = "outline",
-                ["icon"] = "undo",
-                ["order"] = 40,
-                ["requiresComment"] = false,
-                ["fields"] = new JsonArray(),
-            };
-        }
-
-        return new JsonObject
-        {
-            ["label"] = HumanizeActionName(action),
-            ["variant"] = "outline",
-            ["order"] = 50,
-            ["requiresComment"] = false,
-            ["fields"] = new JsonArray(),
+            "APPROVE" => BuildMetadataObject("Approve", "primary", "check", 10, requiresComment: false),
+            "ACKNOWLEDGE" => BuildMetadataObject("Acknowledge", "secondary", "check-circle", 15, requiresComment: false),
+            "RETURN" => BuildMetadataObject("Return", "warning", "corner-up-left", 20, requiresComment: true),
+            "REJECT" => BuildMetadataObject("Reject", "destructive", "x", 30, requiresComment: true),
+            "WITHDRAW" => BuildMetadataObject("Withdraw", "outline", "undo", 40, requiresComment: false),
+            _ => BuildMetadataObject(HumanizeActionName(action), "outline", icon: null, 50, requiresComment: false),
         };
+
+    private static JsonObject BuildMetadataObject(
+        string label,
+        string variant,
+        string? icon,
+        int order,
+        bool requiresComment)
+    {
+        var metadata = new JsonObject
+        {
+            ["label"] = label,
+            ["variant"] = variant,
+        };
+
+        if (icon is not null)
+        {
+            metadata["icon"] = icon;
+        }
+
+        metadata["order"] = order;
+        metadata["requiresComment"] = requiresComment;
+        metadata["fields"] = new JsonArray();
+
+        return metadata;
     }
 
     private static JsonObject CreateStoredEntryNode(
@@ -558,50 +442,6 @@ internal static class ApprovalActionMetadataHelper
         return 50;
     }
 
-    private static bool IsEmptyJsonValue(JsonElement value)
-    {
-        return value.ValueKind switch
-        {
-            JsonValueKind.Null or JsonValueKind.Undefined => true,
-            JsonValueKind.String => string.IsNullOrWhiteSpace(value.GetString()),
-            JsonValueKind.Array => value.GetArrayLength() == 0,
-            _ => false,
-        };
-    }
-
-    private static void ValidateFieldType(
-        string fieldName,
-        string fieldType,
-        JsonElement value,
-        List<string> errors)
-    {
-        if (string.Equals(fieldType, "number", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(fieldType, "decimal", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(fieldType, "integer", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(fieldType, "int", StringComparison.OrdinalIgnoreCase))
-        {
-            bool validNumber = value.ValueKind == JsonValueKind.Number ||
-                (value.ValueKind == JsonValueKind.String &&
-                 decimal.TryParse(value.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out _));
-
-            if (!validNumber)
-            {
-                errors.Add($"Field '{fieldName}' must be a valid number.");
-            }
-        }
-        else if (string.Equals(fieldType, "boolean", StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(fieldType, "bool", StringComparison.OrdinalIgnoreCase))
-        {
-            bool validBool = value.ValueKind is JsonValueKind.True or JsonValueKind.False ||
-                (value.ValueKind == JsonValueKind.String && bool.TryParse(value.GetString(), out _));
-
-            if (!validBool)
-            {
-                errors.Add($"Field '{fieldName}' must be a valid boolean.");
-            }
-        }
-    }
-
     private static string HumanizeActionName(string action)
     {
         string cleaned = action.Replace('_', ' ').Replace('-', ' ').Trim();
@@ -630,26 +470,5 @@ internal static class ApprovalActionMetadataHelper
         }
 
         return sb.ToString();
-    }
-
-    private static bool TryGetPropertyCaseInsensitive(JsonElement obj, string name, out JsonElement value)
-    {
-        if (obj.TryGetProperty(name, out value))
-        {
-            return true;
-        }
-
-        JsonProperty? match = obj.EnumerateObject()
-            .Cast<JsonProperty?>()
-            .FirstOrDefault(p => string.Equals(p!.Value.Name, name, StringComparison.OrdinalIgnoreCase));
-
-        if (match.HasValue)
-        {
-            value = match.Value.Value;
-            return true;
-        }
-
-        value = default;
-        return false;
     }
 }
