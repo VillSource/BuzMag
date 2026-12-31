@@ -62,7 +62,13 @@ cd clients/admin && npm install && npm run dev       # → http://localhost:5173
 cd clients/dashboard && npm install && npm run dev   # → http://localhost:5174
 ```
 
-Migrations / seed (DbMigrator, separate step):
+Create migrations using `src/MigrationHelper.cs` (always use this script instead of invoking `dotnet ef migrations add` directly):
+```bash
+dotnet run --file src/MigrationHelper.cs -- --list
+dotnet run --file src/MigrationHelper.cs -- {ContextOrPrefix} {MigrationName} --non-interactive --yes
+```
+
+Apply migrations / seed (DbMigrator, separate step):
 ```bash
 dotnet run --project src/Host/Villsource.BuzMag.DbMigrator -- apply [--seed]
 dotnet run --project src/Host/Villsource.BuzMag.DbMigrator -- list-pending

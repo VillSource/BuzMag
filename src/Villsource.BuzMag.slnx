@@ -110,11 +110,6 @@
     <Project Path="VillsourceModules/Elsa/Villsource.BuzMag.Elsa.Core/Villsource.BuzMag.Elsa.Core.csproj" />
     <Project Path="VillsourceModules/Elsa/Villsource.BuzMag.Elsa/Villsource.BuzMag.Elsa.csproj" />
   </Folder>
-  <Folder Name="/VillsourceModules/Workflows/">
-    <Project Path="VillsourceModules/Workflows/Villsource.BuzMag.Workflows.Contracts/Villsource.BuzMag.Workflows.Contracts.csproj" />
-    <Project Path="VillsourceModules/Workflows/Villsource.BuzMag.Workflows.Tests/Villsource.BuzMag.Workflows.Tests.csproj" />
-    <Project Path="VillsourceModules/Workflows/Villsource.BuzMag.Workflows/Villsource.BuzMag.Workflows.csproj" />
-  </Folder>
   <Folder Name="/VillsourceModules/Oidc/">
     <Project Path="VillsourceModules/Oidc/Villsource.BuzMag.Oidc.Contracts/Villsource.BuzMag.Oidc.Contracts.csproj" />
     <Project Path="VillsourceModules/Oidc/Villsource.BuzMag.Oidc/Villsource.BuzMag.Oidc.csproj" />
@@ -144,8 +139,13 @@
   </Folder>
   <Folder Name="/VillsourceModules/Leave/">
     <Project Path="VillsourceModules/Leave/Villsource.BuzMag.Leave.Contracts/Villsource.BuzMag.Leave.Contracts.csproj" />
-    <Project Path="VillsourceModules/Leave/Villsource.BuzMag.Leave.Tests/Villsource.BuzMag.Leave.Tests.csproj" />
     <Project Path="VillsourceModules/Leave/Villsource.BuzMag.Leave/Villsource.BuzMag.Leave.csproj" />
+  </Folder>
+  <Folder Name="/VillsourceModules/Approval/">
+    <Project Path="VillsourceModules/Approval/Villsource.BuzMag.Approval.Contracts/Villsource.BuzMag.Approval.Contracts.csproj" />
+    <Project Path="VillsourceModules/Approval/Villsource.BuzMag.Approval.Tests/Villsource.BuzMag.Approval.Tests.csproj" />
+    <Project Path="VillsourceModules/Approval/Villsource.BuzMag.Approval.Workflows/Villsource.BuzMag.Approval.Workflows.csproj" />
+    <Project Path="VillsourceModules/Approval/Villsource.BuzMag.Approval/Villsource.BuzMag.Approval.csproj" />
   </Folder>
   <Folder Name="/VillsourceModules/Templates/">
     <File Path="VillsourceModules/Templates/.template.config/template.json" />

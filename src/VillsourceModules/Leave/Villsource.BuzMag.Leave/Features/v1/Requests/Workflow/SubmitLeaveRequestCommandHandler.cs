@@ -1,10 +1,12 @@
 using System.Net;
 using System.Text.Json;
 using FluentValidation;
+using FSH.Framework.Core.Context;
+using FSH.Framework.Core.Domain;
 using FSH.Framework.Core.Exceptions;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
-using Villsource.BuzMag.Workflows.Contracts.Services;
+using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Contracts.v1.Requests;
 using Villsource.BuzMag.Leave.Data;
@@ -30,8 +32,9 @@ public sealed class SubmitLeaveRequestCommandHandler(
     LeaveDbContext dbContext,
     ILeaveCalculationService calculationService,
     ILeaveBalanceLockProvider balanceLockProvider,
-    IWorkflowExecutionService workflowExecutionService,
-    IPeopleDirectoryService peopleDirectoryService)
+    IApprovalService approvalService,
+    IPeopleDirectoryService peopleDirectoryService,
+    ICurrentUser? currentUser = null)
     : ICommandHandler<SubmitLeaveRequestCommand, LeaveSubmissionResultDto>
 {
     private static readonly JsonSerializerOptions PayloadSerializerOptions = new(JsonSerializerDefaults.Web);
@@ -203,7 +206,13 @@ public sealed class SubmitLeaveRequestCommandHandler(
             .MaxAsync(x => (int?)x.AttemptNumber, cancellationToken)
             .ConfigureAwait(false) ?? 0) + 1;
 
-        string correlationId = $"leave:{request.ReferenceId}:{attemptNumber}";
+        string documentKey = !string.IsNullOrWhiteSpace(request.RequestNo)
+            ? request.RequestNo.Trim()
+            : request.ReferenceId;
+#pragma warning disable CA1308 // Correlation ID prefix intentionally uses lowercase source:objectType format.
+        string correlationId =
+            $"{LeaveModuleConstants.ModuleName.ToLowerInvariant()}:{LeaveModuleConstants.LeaveRequestDocumentTypeCode.ToLowerInvariant()}:{documentKey}";
+#pragma warning restore CA1308
         var payload = BuildWorkflowPayload(
             request,
             leaveType.ReferenceId,
@@ -217,7 +226,6 @@ public sealed class SubmitLeaveRequestCommandHandler(
             calc);
 
         string inputPayloadJson = JsonSerializer.Serialize(payload, PayloadSerializerOptions);
-        var inputMap = BuildWorkflowInputMap(payload);
 
         var execution = LeaveWorkflowExecution.Create(
             request.Id,
@@ -228,24 +236,43 @@ public sealed class SubmitLeaveRequestCommandHandler(
             command.ActorId,
             submittedAt);
 
-        StartWorkflowResult? dispatchResult = null;
+        SubmitApprovalResult? dispatchResult = null;
         string? dispatchError = null;
 
         try
         {
-            dispatchResult = await workflowExecutionService.StartWorkflowAsync(
-                new StartWorkflowRequest(
-                    WorkflowId: binding.WorkflowDefinitionId,
-                    CorrelationId: correlationId,
-                    ObjectType: LeaveModuleConstants.LeaveRequestDocumentTypeCode,
-                    SourceName: LeaveModuleConstants.ModuleName,
-                    Context: inputMap),
+            string? initiator = await ResolveInitiatorPersonRefIdAsync(
+                command.ActorId,
+                ((IAuditableEntity)request).CreatedBy,
+                cancellationToken).ConfigureAwait(false);
+
+            string anchor = !string.IsNullOrWhiteSpace(employeeContext.PersonRefId)
+                ? employeeContext.PersonRefId
+                : request.EmployeeRefId;
+
+            using JsonDocument payloadDoc = JsonSerializer.SerializeToDocument(payload, PayloadSerializerOptions);
+
+            dispatchResult = await approvalService.SubmitAsync(
+                new SubmitApprovalRequest(
+                    WorkflowDefinitionId: binding.WorkflowDefinitionId,
+                    SourceRef: new ApprovalSourceRef(
+                        Source: LeaveModuleConstants.ModuleName,
+                        DocumentType: LeaveModuleConstants.LeaveRequestDocumentTypeCode,
+                        DocumentNo: documentKey,
+                        SourceDocumentRefId: request.ReferenceId,
+                        SourceUrl: $"/leave/requests/{request.ReferenceId}"),
+                    Actors: new ApprovalActors(
+                        AnchorPersonRefId: anchor,
+                        InitiatorPersonRefId: initiator,
+                        InitiatorUserId: command.ActorId ?? ((IAuditableEntity)request).CreatedBy),
+                    Payload: payloadDoc,
+                    Title: $"{leaveType.Name} · {documentKey}"),
                 cancellationToken).ConfigureAwait(false);
 
             if (!dispatchResult.Succeeded || string.IsNullOrWhiteSpace(dispatchResult.WorkflowInstanceId))
             {
                 dispatchError = string.IsNullOrWhiteSpace(dispatchResult.ErrorMessage)
-                    ? "Workflow dispatch returned an unsuccessful result without an instance ID."
+                    ? "Approval submission returned an unsuccessful result without a workflow instance ID."
                     : dispatchResult.ErrorMessage;
             }
         }
@@ -279,7 +306,7 @@ public sealed class SubmitLeaveRequestCommandHandler(
                 HttpStatusCode.BadGateway);
         }
 
-        execution.MarkDispatched(dispatchResult.WorkflowInstanceId, dispatchResult.WorkflowVersion ?? 1);
+        execution.MarkDispatched(dispatchResult.WorkflowInstanceId, 1);
         await dbContext.LeaveWorkflowExecutions.AddAsync(execution, cancellationToken).ConfigureAwait(false);
 
         ReplaceRequestDays(request, calc.Days, calc.TotalUnits);
@@ -294,11 +321,17 @@ public sealed class SubmitLeaveRequestCommandHandler(
         {
             try
             {
-                await workflowExecutionService
-                    .CancelWorkflowAsync(dispatchResult.WorkflowInstanceId, CancellationToken.None)
+                await approvalService
+                    .CancelBySourceAsync(
+                        LeaveModuleConstants.ModuleName,
+                        LeaveModuleConstants.LeaveRequestDocumentTypeCode,
+                        documentKey,
+                        command.ActorId,
+                        "Persistence rollback",
+                        CancellationToken.None)
                     .ConfigureAwait(false);
             }
-#pragma warning disable CA1031 // Best-effort cleanup of orphaned workflow instance on persistence failure must not mask the original error.
+#pragma warning disable CA1031 // Best-effort cleanup of orphaned approval document on persistence failure must not mask the original error.
             catch
             {
                 // Ignore secondary cancellation errors so the original persistence exception propagates.
@@ -313,11 +346,64 @@ public sealed class SubmitLeaveRequestCommandHandler(
             request.RequestNo,
             attemptNumber,
             binding.WorkflowDefinitionId,
-            dispatchResult.WorkflowVersion,
+            1,
             dispatchResult.WorkflowInstanceId,
-            correlationId,
+            dispatchResult.CorrelationId ?? correlationId,
             calc.TotalUnits,
             balance.Available);
+    }
+
+    private async Task<string?> ResolveInitiatorPersonRefIdAsync(
+        string? actorId,
+        string? createdBy,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(actorId))
+        {
+            string trimmedActorId = actorId.Trim();
+
+            var personByRef = await peopleDirectoryService
+                .GetPersonByRefIdAsync(trimmedActorId, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (personByRef is not null)
+            {
+                return personByRef.PersonRefId;
+            }
+
+            var personByActorUser = await peopleDirectoryService
+                .GetPersonByUserIdAsync(trimmedActorId, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            if (personByActorUser is not null)
+            {
+                return personByActorUser.PersonRefId;
+            }
+        }
+
+        string? userId = null;
+        if (currentUser is not null && currentUser.IsAuthenticated())
+        {
+            Guid currentUserId = currentUser.GetUserId();
+            if (currentUserId != Guid.Empty)
+            {
+                userId = currentUserId.ToString();
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(userId) && !string.IsNullOrWhiteSpace(createdBy))
+        {
+            userId = createdBy.Trim();
+        }
+
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return null;
+        }
+
+        var person = await peopleDirectoryService
+            .GetPersonByUserIdAsync(userId, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+
+        return person?.PersonRefId;
     }
 
     private async Task<EmployeeWorkflowContext> ResolveEmployeeContextAsync(
@@ -332,6 +418,7 @@ public sealed class SubmitLeaveRequestCommandHandler(
         {
             return new EmployeeWorkflowContext(
                 employeeRefId,
+                null,
                 "UNKNOWN",
                 "Unknown Employee",
                 null,
@@ -355,6 +442,7 @@ public sealed class SubmitLeaveRequestCommandHandler(
 
         return new EmployeeWorkflowContext(
             employeeRefId,
+            worker.PersonRefId,
             worker.WorkerCode,
             worker.FullName,
             worker.WorkLocationTaxBranchRefId,
@@ -555,22 +643,9 @@ public sealed class SubmitLeaveRequestCommandHandler(
             daysPayload);
     }
 
-    private static Dictionary<string, object?> BuildWorkflowInputMap(LeaveWorkflowInputPayload payload) =>
-        new(StringComparer.Ordinal)
-        {
-            ["payload"] = payload,
-            ["leaveRequestRefId"] = payload.LeaveRequestRefId,
-            ["requestNo"] = payload.RequestNo,
-            ["tenantId"] = payload.TenantId,
-            ["attemptNumber"] = payload.AttemptNumber,
-            ["correlationId"] = payload.CorrelationId,
-            ["employee"] = payload.Employee,
-            ["leave"] = payload.Leave,
-            ["days"] = payload.Days
-        };
-
     private sealed record EmployeeWorkflowContext(
         string EmployeeRefId,
+        string? PersonRefId,
         string EmployeeCode,
         string FullName,
         string? BranchRefId,

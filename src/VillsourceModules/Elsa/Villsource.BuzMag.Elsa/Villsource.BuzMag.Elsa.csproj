@@ -11,6 +11,7 @@
       <ProjectReference Include="..\..\..\BuildingBlocks\Eventing\Eventing.csproj" />
       <ProjectReference Include="..\..\..\BuildingBlocks\Web\Web.csproj" />
       <ProjectReference Include="..\..\Core\Villsource.Tool.UniqueKey\Villsource.Tool.UniqueKey.csproj" />
+      <ProjectReference Include="..\..\Approval\Villsource.BuzMag.Approval.Workflows\Villsource.BuzMag.Approval.Workflows.csproj" />
       <ProjectReference Include="..\..\Organization\Villsource.BuzMag.Organization.Workflows\Villsource.BuzMag.Organization.Workflows.csproj" />
       <ProjectReference Include="..\..\People\Villsource.BuzMag.People.Workflows\Villsource.BuzMag.People.Workflows.csproj" />
       <ProjectReference Include="..\Villsource.BuzMag.Elsa.Contracts\Villsource.BuzMag.Elsa.Contracts.csproj" />

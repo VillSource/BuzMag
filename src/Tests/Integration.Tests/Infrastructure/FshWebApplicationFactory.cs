@@ -53,20 +53,7 @@ public sealed class FshWebApplicationFactory : WebApplicationFactory<Program>, I
         await Task.WhenAll(_postgres.StartAsync(), _minio.StartAsync());
         await CreateMinioBucketAsync();
 
-        // Force host creation via the Server property (no leaked HttpClient)
         _ = Server;
-
-        // Migrate + seed the root tenant. The semaphore stops test classes sharing the DB
-        // from migrating simultaneously.
-        await _migrationLock.WaitAsync();
-        try
-        {
-            await ProvisionRootTenantAsync();
-        }
-        finally
-        {
-            _migrationLock.Release();
-        }
     }
 
     public new async Task DisposeAsync()
@@ -153,6 +140,9 @@ public sealed class FshWebApplicationFactory : WebApplicationFactory<Program>, I
 
         builder.ConfigureServices(services =>
         {
+            // Elsa reads the tenant catalog and workflow definitions during StartAsync.
+            services.AddHostedService<TestDatabaseInitializer>();
+
             // Remove hosted services that need unavailable infra or race migrations (RolePermissionSync,
             // Hangfire server + stale-lock cleanup, OutboxDispatcher); we register our own InMemory server below.
             var hostedServicesToRemove = services
@@ -248,49 +238,71 @@ public sealed class FshWebApplicationFactory : WebApplicationFactory<Program>, I
         return base.CreateHost(builder);
     }
 
-    private async Task ProvisionRootTenantAsync()
+    private sealed class TestDatabaseInitializer(IServiceScopeFactory scopes) : IHostedLifecycleService
     {
-        // 1. Explicitly migrate the tenant catalog FIRST.
-        using (var scope = Services.CreateScope())
+        public async Task StartingAsync(CancellationToken cancellationToken)
         {
-            var tenantDbContext = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
-            await tenantDbContext.Database.MigrateAsync();
-
-            // 2. Seed Root Tenant if missing (ensures we don't wait for background service)
-            var rootTenant = await tenantDbContext.TenantInfo.FindAsync(MultitenancyConstants.Root.Id);
-            if (rootTenant is null)
+            await _migrationLock.WaitAsync(cancellationToken);
+            try
             {
-                rootTenant = new AppTenantInfo(
-                    MultitenancyConstants.Root.Id,
-                    MultitenancyConstants.Root.Name,
-                    string.Empty,
-                    MultitenancyConstants.Root.EmailAddress,
-                    issuer: MultitenancyConstants.Root.Issuer);
-
-                var validUpto = DateTime.UtcNow.AddYears(1);
-                rootTenant.SetValidity(validUpto);
-                await tenantDbContext.TenantInfo.AddAsync(rootTenant);
-                await tenantDbContext.SaveChangesAsync();
+                await ProvisionRootTenantAsync(scopes, cancellationToken);
             }
-
-            // 3. Run all module migrations (identity, audit, webhook schemas)
-            var setter = scope.ServiceProvider.GetRequiredService<IMultiTenantContextSetter>();
-            setter.MultiTenantContext = new MultiTenantContext<AppTenantInfo>(rootTenant);
-
-            foreach (var init in scope.ServiceProvider.GetServices<IDbInitializer>())
+            finally
             {
-                await init.MigrateAsync(CancellationToken.None);
+                _migrationLock.Release();
             }
+        }
 
-            // 4. Seed all modules (admin user, roles, permissions, groups)
-            foreach (var init in scope.ServiceProvider.GetServices<IDbInitializer>())
+        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        private static async Task ProvisionRootTenantAsync(IServiceScopeFactory scopes, CancellationToken ct)
+        {
+            using (var scope = scopes.CreateScope())
             {
-                await init.SeedAsync(CancellationToken.None);
-            }
+                var tenantDbContext = scope.ServiceProvider.GetRequiredService<TenantDbContext>();
 
-            // 5. Run the role-permission syncer through the production code path.
-            var syncer = scope.ServiceProvider.GetRequiredService<FSH.Modules.Identity.Authorization.RolePermissionSyncer>();
-            await syncer.SyncAsync(CancellationToken.None);
+                await tenantDbContext.Database.MigrateAsync(ct);
+
+                // 2. Seed Root Tenant if missing (ensures we don't wait for background service)
+                var rootTenant = await tenantDbContext.TenantInfo.FindAsync([MultitenancyConstants.Root.Id], ct);
+                if (rootTenant is null)
+                {
+                    rootTenant = new AppTenantInfo(
+                        MultitenancyConstants.Root.Id,
+                        MultitenancyConstants.Root.Name,
+                        string.Empty,
+                        MultitenancyConstants.Root.EmailAddress,
+                        issuer: MultitenancyConstants.Root.Issuer);
+
+                    var validUpto = DateTime.UtcNow.AddYears(1);
+                    rootTenant.SetValidity(validUpto);
+                    await tenantDbContext.TenantInfo.AddAsync(rootTenant, ct);
+                    await tenantDbContext.SaveChangesAsync(ct);
+                }
+
+                // 3. Run all module migrations (identity, audit, webhook schemas)
+                var setter = scope.ServiceProvider.GetRequiredService<IMultiTenantContextSetter>();
+                setter.MultiTenantContext = new MultiTenantContext<AppTenantInfo>(rootTenant);
+
+                foreach (var init in scope.ServiceProvider.GetServices<IDbInitializer>())
+                {
+                    await init.MigrateAsync(ct);
+                }
+
+                // 4. Seed all modules (admin user, roles, permissions, groups)
+                foreach (var init in scope.ServiceProvider.GetServices<IDbInitializer>())
+                {
+                    await init.SeedAsync(ct);
+                }
+
+                // 5. Run the role-permission syncer through the production code path.
+                var syncer = scope.ServiceProvider.GetRequiredService<FSH.Modules.Identity.Authorization.RolePermissionSyncer>();
+                await syncer.SyncAsync(ct);
+            }
         }
     }
 
