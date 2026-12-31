@@ -11,7 +11,9 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using Villsource.BuzMag.Approval.Constants;
 using Villsource.BuzMag.Approval.Contracts.Authorization;
+using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Approval.Data;
+using Villsource.BuzMag.Approval.Services;
 
 namespace Villsource.BuzMag.Approval;
 
@@ -26,6 +28,11 @@ public sealed class ApprovalModule : IModule
         builder.Services.AddHeroDbContext<ApprovalDbContext>();
         builder.Services.AddScoped<IDbInitializer, ApprovalDbInitializer>();
         builder.Services.AddValidatorsFromAssembly(typeof(ApprovalModule).Assembly, ServiceLifetime.Singleton);
+
+        builder.Services.AddScoped<IApprovalService, ApprovalService>();
+        builder.Services.AddScoped<IApproverResolverService, ApproverResolverService>();
+        builder.Services.AddScoped<IApprovalRuntimeBridge, ApprovalRuntimeBridge>();
+        builder.Services.AddScoped<IApprovalDecisionService, ApprovalDecisionService>();
 
         builder.Services.AddHealthChecks().AddDbContextCheck<ApprovalDbContext>(
             name: "db:approval",
