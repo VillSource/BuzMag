@@ -84,6 +84,8 @@ services:
       migrator:   { condition: service_completed_successfully }
     networks:
       - proxy-net
+    volumes:
+      - ./certs/oidc-signing.pfx:/app/certs/oidc-signing.pfx:ro
     environment:
       DOTNET_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
