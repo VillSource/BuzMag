@@ -107,6 +107,9 @@ services:
       CorsOptions__AllowedOrigins__0: ${FSH_ADMIN_URL:?FSH_ADMIN_URL is required}
       CorsOptions__AllowedOrigins__1: ${FSH_DASHBOARD_URL:?FSH_DASHBOARD_URL is required}
       OpenTelemetryOptions__Exporter__Otlp__Endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+
+      Oidc__SigningCertificatePath: /app/certs/oidc-signing.pfx
+      Oidc__SigningCertificatePassword: ${OIDC_CERT_PASSWORD}
     ports:
       - "${FSH_API_PORT:-8080}:8080"
 
