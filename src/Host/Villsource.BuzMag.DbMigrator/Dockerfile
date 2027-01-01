@@ -15,7 +15,7 @@ RUN dotnet publish src/Host/Villsource.BuzMag.DbMigrator/Villsource.BuzMag.DbMig
     --no-restore \
     -o /publish
 
-FROM mcr.microsoft.com/dotnet/nightly/aspnet:10.0-noble-chiseled AS runtime
+FROM mcr.microsoft.com/dotnet/nightly/aspnet:10.0-noble-chiseled-extra AS runtime
 WORKDIR /app
 COPY --from=build /publish .
 

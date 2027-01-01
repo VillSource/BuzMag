@@ -20,7 +20,7 @@ RUN dotnet publish src/Host/Villsource.BuzMag.Api/Villsource.BuzMag.Api.csproj \
 # ── Runtime stage ──────────────────────────────────────────────────
 # Chiseled = no shell, no apt, no debugger. Smaller pull + smaller CVE
 # surface. APP_UID (1654) is the non-root user baked into the image.
-FROM mcr.microsoft.com/dotnet/nightly/aspnet:10.0-noble-chiseled AS runtime
+FROM mcr.microsoft.com/dotnet/nightly/aspnet:10.0-noble-chiseled-extra AS runtime
 WORKDIR /app
 COPY --from=build /publish .
 
