@@ -81,6 +81,8 @@ services:
       postgres:   { condition: service_healthy }
       redis:      { condition: service_healthy }
       migrator:   { condition: service_completed_successfully }
+    networks:
+      - proxy-net
     environment:
       DOTNET_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
@@ -115,6 +117,8 @@ services:
     restart: unless-stopped
     depends_on:
       migrator: { condition: service_completed_successfully }
+    networks:
+      - proxy-net
     environment:
       FSH_API_URL: ${FSH_API_URL:?FSH_API_URL is required}
       FSH_DASHBOARD_URL: ${FSH_DASHBOARD_URL}
@@ -130,6 +134,8 @@ services:
     restart: unless-stopped
     depends_on:
       migrator: { condition: service_completed_successfully }
+    networks:
+      - proxy-net
     environment:
       FSH_API_URL: ${FSH_API_URL}
       FSH_DEFAULT_TENANT: ${FSH_DEFAULT_TENANT:-root}
@@ -140,3 +146,7 @@ volumes:
   pg_data:
   redis_data:
   minio_data:
+
+networks:
+  proxy-net:
+    external: true
