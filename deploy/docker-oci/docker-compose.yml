@@ -76,6 +76,8 @@ services:
       dockerfile: src/Host/Villsource.BuzMag.Api/Dockerfile
     image: fsh/api:local
     container_name: fsh-api
+    hosts:
+      - "buzmag-api"
     restart: unless-stopped
     depends_on:
       postgres:   { condition: service_healthy }
@@ -114,6 +116,8 @@ services:
       context: ../../clients/admin
     image: fsh/admin:local
     container_name: fsh-admin
+    hosts:
+      - "buzmag-admin"
     restart: unless-stopped
     depends_on:
       migrator: { condition: service_completed_successfully }
@@ -131,6 +135,8 @@ services:
       context: ../../clients/dashboard
     image: fsh/dashboard:local
     container_name: fsh-dashboard
+    hosts:
+      - "buzmag-dashboard"
     restart: unless-stopped
     depends_on:
       migrator: { condition: service_completed_successfully }
