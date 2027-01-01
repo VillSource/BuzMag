@@ -61,6 +61,9 @@ public sealed partial class OidcDbInitializer(
                     
                     new Uri($"https://127.0.0.1:5174/"),
                     new Uri($"https://localhost:5174/"),
+
+                    new Uri($"https://buzmag.villsource.com/"),
+                    new Uri($"http://buzmag.villsource.com/"),
                 },
                 PostLogoutRedirectUris = {
                     new Uri($"http://127.0.0.1:5173"),
