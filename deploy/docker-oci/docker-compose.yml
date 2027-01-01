@@ -15,7 +15,7 @@ services:
     container_name: fsh-postgres
     restart: unless-stopped
     networks:
-      - proxy-net
+      - internal
     environment:
       POSTGRES_DB: fsh
       POSTGRES_USER: fsh
@@ -36,6 +36,8 @@ services:
     image: valkey/valkey:9.1.0-alpine
     container_name: fsh-redis
     restart: unless-stopped
+    networks:
+      - internal
     command:
       - valkey-server
       - --requirepass
@@ -63,9 +65,10 @@ services:
     container_name: fsh-migrator
     restart: "no"
     networks:
-      - proxy-net
+      - internal
     depends_on:
       postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
     environment:
       DOTNET_ENVIRONMENT: Production
       DatabaseOptions__ConnectionString: Host=postgres;Database=fsh;Username=fsh;Password=${POSTGRES_PASSWORD}
@@ -87,7 +90,10 @@ services:
       redis:      { condition: service_healthy }
       migrator:   { condition: service_completed_successfully }
     networks:
-      - proxy-net
+      internal: {}
+      proxy-net:
+        aliases:
+          - buzmag-api
     volumes:
       - ./certs/oidc-signing.pfx:/app/certs/oidc-signing.pfx:ro
     environment:
@@ -129,7 +135,9 @@ services:
     depends_on:
       migrator: { condition: service_completed_successfully }
     networks:
-      - proxy-net
+      proxy-net:
+        aliases:
+          - buzmag-admin
     environment:
       FSH_API_URL: ${FSH_API_URL:?FSH_API_URL is required}
       FSH_DASHBOARD_URL: ${FSH_DASHBOARD_URL}
@@ -147,7 +155,9 @@ services:
     depends_on:
       migrator: { condition: service_completed_successfully }
     networks:
-      - proxy-net
+      proxy-net:
+        aliases:
+          - buzmag-dashboard
     environment:
       FSH_API_URL: ${FSH_API_URL}
       FSH_DEFAULT_TENANT: ${FSH_DEFAULT_TENANT:-root}
@@ -160,5 +170,7 @@ volumes:
   minio_data:
 
 networks:
+  internal:
+    driver: bridge
   proxy-net:
     external: true
