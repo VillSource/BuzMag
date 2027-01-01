@@ -72,6 +72,15 @@ public sealed partial class OidcDbInitializer(
             },
             new OpenIddictApplicationDescriptor
             {
+                ClientId = "buzmag-mobile",
+                DisplayName = "BuzMag Mobile",
+                ApplicationType = OpenIddictConstants.ApplicationTypes.Native,
+                ClientType = OpenIddictConstants.ClientTypes.Public,
+                RedirectUris = { new Uri($"com.villsource.buzmag://oauth2redirect") },
+                PostLogoutRedirectUris = { new Uri($"com.villsource.buzmag://logout") }
+            },
+            new OpenIddictApplicationDescriptor
+            {
                 ClientId = "scalar",
                 DisplayName = "Scalar Dev tool",
                 ApplicationType = OpenIddictConstants.ApplicationTypes.Web,
