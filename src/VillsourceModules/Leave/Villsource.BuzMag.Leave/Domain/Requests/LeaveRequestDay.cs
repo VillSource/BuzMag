@@ -1,62 +1,59 @@
 using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.Leave.Contracts.Constants;
+using Villsource.BuzMag.Leave.Domain.Identifiers;
+using Villsource.BuzMag.Leave.Domain.ValueObjects;
 
 namespace Villsource.BuzMag.Leave.Domain.Requests;
 
-public sealed class LeaveRequestDay : BaseEntity<Guid>
+public sealed class LeaveRequestDay : BaseEntity<LeaveRequestDayId>
 {
     private LeaveRequestDay() { }
 
-    public Guid LeaveRequestId { get; private set; }
+    public LeaveRequestId LeaveRequestId { get; private set; }
     public DateOnly LeaveDate { get; private set; }
     public LeaveDayPortion Portion { get; private set; } = LeaveDayPortion.FullDay;
-    public decimal DeductedUnits { get; private set; }
+    public LeaveUnits DeductedUnits { get; private set; } = LeaveUnits.Zero;
     public string ResolvedDayType { get; private set; } = default!;
-    public string? ShiftDefinitionRefId { get; private set; }
+    public ShiftDefinitionRefId? ShiftDefinitionRefId { get; private set; }
     public bool WasCounted { get; private set; }
 
     public static LeaveRequestDay Create(
-        Guid leaveRequestId,
+        LeaveRequestId leaveRequestId,
         DateOnly leaveDate,
         LeaveDayPortion portion,
-        decimal deductedUnits,
+        LeaveUnits deductedUnits,
         string resolvedDayType,
-        string? shiftDefinitionRefId,
+        ShiftDefinitionRefId? shiftDefinitionRefId,
         bool wasCounted)
     {
-        if (leaveRequestId == Guid.Empty)
-        {
-            throw new ArgumentException("LeaveRequestId is required.", nameof(leaveRequestId));
-        }
-
         ArgumentNullException.ThrowIfNull(portion);
 
         return new LeaveRequestDay
         {
-            Id = Guid.CreateVersion7(),
+            Id = LeaveRequestDayId.NewV7(),
             LeaveRequestId = leaveRequestId,
             LeaveDate = leaveDate,
             Portion = portion,
             DeductedUnits = deductedUnits,
-            ResolvedDayType = LeaveRules.NormalizeRequiredText(resolvedDayType, nameof(resolvedDayType), LeaveRules.MaxResolvedDayTypeLength),
-            ShiftDefinitionRefId = LeaveRules.NormalizeOptionalText(shiftDefinitionRefId, LeaveRules.MaxRefIdLength, nameof(shiftDefinitionRefId)),
+            ResolvedDayType = DomainText.Required(resolvedDayType, LeaveRules.MaxResolvedDayTypeLength),
+            ShiftDefinitionRefId = shiftDefinitionRefId,
             WasCounted = wasCounted
         };
     }
 
     internal void Update(
         LeaveDayPortion portion,
-        decimal deductedUnits,
+        LeaveUnits deductedUnits,
         string resolvedDayType,
-        string? shiftDefinitionRefId,
+        ShiftDefinitionRefId? shiftDefinitionRefId,
         bool wasCounted)
     {
         ArgumentNullException.ThrowIfNull(portion);
 
         Portion = portion;
         DeductedUnits = deductedUnits;
-        ResolvedDayType = LeaveRules.NormalizeRequiredText(resolvedDayType, nameof(resolvedDayType), LeaveRules.MaxResolvedDayTypeLength);
-        ShiftDefinitionRefId = LeaveRules.NormalizeOptionalText(shiftDefinitionRefId, LeaveRules.MaxRefIdLength, nameof(shiftDefinitionRefId));
+        ResolvedDayType = DomainText.Required(resolvedDayType, LeaveRules.MaxResolvedDayTypeLength);
+        ShiftDefinitionRefId = shiftDefinitionRefId;
         WasCounted = wasCounted;
     }
 }

@@ -24,6 +24,5 @@ public sealed class LeaveRequestDayConfiguration : IEntityTypeConfiguration<Leav
             .IsRequired();
         builder.Property(x => x.DeductedUnits).HasPrecision(10, 4);
         builder.Property(x => x.ResolvedDayType).HasMaxLength(LeaveRules.MaxResolvedDayTypeLength).IsRequired();
-        builder.Property(x => x.ShiftDefinitionRefId).HasMaxLength(LeaveRules.MaxRefIdLength);
     }
 }

@@ -14,11 +14,22 @@ public static class LeaveTypeEndpoints
 {
     public static IEndpointRouteBuilder MapLeaveTypeEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/types")
+        ArgumentNullException.ThrowIfNull(app);
+
+        RouteGroupBuilder group = app.MapGroup("/types")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        MapLeaveTypeReadEndpoints(group);
+        MapLeaveTypeMutationEndpoints(group);
+        MapLeaveTypeLifecycleEndpoints(group);
+
+        return app;
+    }
+
+    private static void MapLeaveTypeReadEndpoints(RouteGroupBuilder group)
+    {
         group.MapGet("/", async (
                 [AsParameters] SearchLeaveTypesQuery query,
                 ISender mediator,
@@ -39,7 +50,10 @@ public static class LeaveTypeEndpoints
             .WithSummary("Get leave type by reference ID")
             .Produces<LeaveTypeDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
+    }
 
+    private static void MapLeaveTypeMutationEndpoints(RouteGroupBuilder group)
+    {
         group.MapPost("/", async (
                 [FromBody] CreateLeaveTypeCommand command,
                 ISender mediator,
@@ -60,7 +74,7 @@ public static class LeaveTypeEndpoints
                 ISender mediator,
                 CancellationToken cancellationToken) =>
             {
-                var command = new UpdateLeaveTypeCommand(
+                UpdateLeaveTypeCommand command = new(
                     refId,
                     request.Name,
                     request.InternationalName,
@@ -81,7 +95,10 @@ public static class LeaveTypeEndpoints
             .WithSummary("Update a leave type")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
+    }
 
+    private static void MapLeaveTypeLifecycleEndpoints(RouteGroupBuilder group)
+    {
         group.MapPost("/{refId}/activate", async (
                 string refId,
                 ISender mediator,
@@ -120,7 +137,5 @@ public static class LeaveTypeEndpoints
             .WithName("DeleteLeaveType")
             .WithSummary("Soft-delete a leave type")
             .Produces(StatusCodes.Status204NoContent);
-
-        return app;
     }
 }

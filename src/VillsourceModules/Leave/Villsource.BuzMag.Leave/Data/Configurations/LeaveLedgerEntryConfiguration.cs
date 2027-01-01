@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Domain;
 using Villsource.BuzMag.Leave.Domain.LeaveBalances;
-using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Leave.Data.Configurations;
 
@@ -21,7 +20,7 @@ public sealed class LeaveLedgerEntryConfiguration : IEntityTypeConfiguration<Lea
         builder.HasIndex(x => new { x.LeaveBalanceId, x.CreatedAt });
         builder.HasIndex(x => x.ReferenceEntityId);
 
-        builder.Property(x => x.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
+        builder.Property(x => x.ReferenceId).IsRequired();
         builder.Property(x => x.TransactionType)
             .HasConversion(v => v.Key, v => LeaveLedgerTransactionType.FromKey(v))
             .HasMaxLength(LeaveRules.MaxEnumKeyLength)

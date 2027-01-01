@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Contracts.v1.Requests;
 using Villsource.BuzMag.Leave.Data;
+using Villsource.BuzMag.Leave.Domain.Identifiers;
+using Villsource.BuzMag.Leave.Features.v1.Shared;
 using Villsource.BuzMag.Leave.Services;
 
 namespace Villsource.BuzMag.Leave.Features.v1.Requests;
@@ -36,40 +38,36 @@ public sealed class PreviewLeaveRequestQueryHandler(
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        string leaveTypeRefId = query.LeaveTypeRefId.Trim();
-        Guid leaveTypeId = await dbContext.LeaveTypes
-            .AsNoTracking()
-            .Where(x => x.ReferenceId == leaveTypeRefId)
-            .Select(x => x.Id)
-            .FirstOrDefaultAsync(cancellationToken)
+        LeaveTypeId? leaveTypeId = await LeaveReferenceLookup
+            .FindLeaveTypeIdAsync(dbContext, query.LeaveTypeRefId, cancellationToken)
             .ConfigureAwait(false);
 
-        if (leaveTypeId == Guid.Empty)
+        if (!leaveTypeId.HasValue)
         {
-            throw new NotFoundException($"Leave type '{leaveTypeRefId}' was not found.");
+            throw new NotFoundException($"Leave type '{query.LeaveTypeRefId.Trim()}' was not found.");
         }
 
-        Guid? excludeLeaveRequestId = null;
-        if (!string.IsNullOrWhiteSpace(query.ExcludeLeaveRequestRefId))
+        LeaveRequestId? excludeLeaveRequestId = null;
+        if (!string.IsNullOrWhiteSpace(query.ExcludeLeaveRequestRefId)
+            && LeaveRequestRefId.TryFrom(query.ExcludeLeaveRequestRefId, out LeaveRequestRefId excludeRefId))
         {
-            string excludeRefId = query.ExcludeLeaveRequestRefId.Trim();
             excludeLeaveRequestId = await dbContext.LeaveRequests
                 .AsNoTracking()
                 .Where(x => x.ReferenceId == excludeRefId)
-                .Select(x => (Guid?)x.Id)
+                .Select(x => (LeaveRequestId?)x.Id)
                 .FirstOrDefaultAsync(cancellationToken)
                 .ConfigureAwait(false);
         }
 
-        var portion = LeaveDayPortion.FromKey(query.Portion);
+        LeaveDayPortion portion = LeaveDayPortion.FromKey(query.Portion);
         return await calculationService.CalculateAsync(
             query.EmployeeRefId.Trim(),
-            leaveTypeId,
+            leaveTypeId.Value.Value,
             query.StartDate,
             query.EndDate,
             portion,
             query.RequestedHoursPerDay,
-            excludeLeaveRequestId,
+            excludeLeaveRequestId?.Value,
             cancellationToken).ConfigureAwait(false);
     }
 }

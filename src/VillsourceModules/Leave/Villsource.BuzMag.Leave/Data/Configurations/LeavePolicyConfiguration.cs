@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Domain;
 using Villsource.BuzMag.Leave.Domain.LeavePolicies;
-using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Leave.Data.Configurations;
 
@@ -22,8 +21,8 @@ public sealed class LeavePolicyConfiguration : IEntityTypeConfiguration<LeavePol
             .IsUnique()
             .HasFilter("\"IsDeleted\" = FALSE");
 
-        builder.Property(x => x.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
-        builder.Property(x => x.Code).HasMaxLength(LeaveRules.MaxCodeLength).IsRequired();
+        builder.Property(x => x.ReferenceId).IsRequired();
+        builder.Property(x => x.Code).IsRequired();
         builder.Property(x => x.Name).HasMaxLength(LeaveRules.MaxNameLength).IsRequired();
         builder.Property(x => x.AccrualType)
             .HasConversion(v => v.Key, v => AccrualType.FromKey(v))

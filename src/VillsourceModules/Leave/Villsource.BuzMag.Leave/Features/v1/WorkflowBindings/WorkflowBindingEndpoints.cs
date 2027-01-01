@@ -19,6 +19,15 @@ public static class WorkflowBindingEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        MapBindingReadEndpoints(group);
+        MapBindingMutationEndpoints(group);
+        MapBindingLifecycleEndpoints(group);
+
+        return app;
+    }
+
+    private static void MapBindingReadEndpoints(RouteGroupBuilder group)
+    {
         group.MapGet("/", async (
                 [AsParameters] SearchLeaveWorkflowBindingsQuery query,
                 ISender mediator,
@@ -39,7 +48,10 @@ public static class WorkflowBindingEndpoints
             .WithSummary("Get leave workflow binding by reference ID")
             .Produces<LeaveWorkflowBindingDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
+    }
 
+    private static void MapBindingMutationEndpoints(RouteGroupBuilder group)
+    {
         group.MapPost("/", async (
                 [FromBody] CreateLeaveWorkflowBindingCommand command,
                 ISender mediator,
@@ -74,7 +86,10 @@ public static class WorkflowBindingEndpoints
             .WithSummary("Update a leave workflow binding")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
+    }
 
+    private static void MapBindingLifecycleEndpoints(RouteGroupBuilder group)
+    {
         group.MapPost("/{refId}/activate", async (
                 string refId,
                 ISender mediator,
@@ -113,7 +128,5 @@ public static class WorkflowBindingEndpoints
             .WithName("DeleteLeaveWorkflowBinding")
             .WithSummary("Soft-delete a leave workflow binding")
             .Produces(StatusCodes.Status204NoContent);
-
-        return app;
     }
 }

@@ -1,14 +1,16 @@
 using FSH.Framework.Core.Domain;
-using Villsource.Tool.UniqueKey;
+using Villsource.BuzMag.Leave.Domain.Identifiers;
+using Villsource.BuzMag.Leave.Domain.Specs;
+using Villsource.BuzMag.Leave.Domain.ValueObjects;
 
 namespace Villsource.BuzMag.Leave.Domain.LeaveTypes;
 
-public sealed partial class LeaveType : BaseEntity<Guid>, IAuditableEntity, ISoftDeletable
+public sealed partial class LeaveType : AggregateRoot<LeaveTypeId>, IAuditableEntity, ISoftDeletable
 {
     private LeaveType() { }
 
-    public string ReferenceId { get; } = VillsourceId.Key;
-    public string Code { get; private set; } = default!;
+    public LeaveTypeRefId ReferenceId { get; private set; }
+    public LeaveCode Code { get; private set; }
     public string Name { get; private set; } = default!;
     public string? InternationalName { get; private set; }
     public bool IsPaid { get; private set; }
@@ -22,63 +24,44 @@ public sealed partial class LeaveType : BaseEntity<Guid>, IAuditableEntity, ISof
     public bool IsCompOff { get; private set; }
     public bool IsActive { get; private set; } = true;
 
-    public static LeaveType Create(
-        string code,
-        string name,
-        string? internationalName = null,
-        bool isPaid = true,
-        bool allowFullDay = true,
-        bool allowHalfDay = false,
-        bool allowHour = false,
-        bool countWeeklyOffAsLeave = false,
-        bool countPublicHolidayAsLeave = false,
-        bool requiresAttachment = false,
-        bool allowNegativeBalance = false,
-        bool isCompOff = false)
+    public LeaveTypeCapabilities Capabilities => new(
+        IsPaid,
+        AllowFullDay,
+        AllowHalfDay,
+        AllowHour,
+        CountWeeklyOffAsLeave,
+        CountPublicHolidayAsLeave,
+        RequiresAttachment,
+        AllowNegativeBalance,
+        IsCompOff);
+
+    public static LeaveType Create(CreateLeaveTypeSpec spec)
     {
-        return new LeaveType
+        ArgumentNullException.ThrowIfNull(spec);
+        ArgumentNullException.ThrowIfNull(spec.Capabilities);
+
+        var entity = new LeaveType
         {
-            Id = Guid.CreateVersion7(),
-            Code = LeaveRules.NormalizeCode(code, nameof(code)),
-            Name = LeaveRules.NormalizeRequiredText(name, nameof(name), LeaveRules.MaxNameLength),
-            InternationalName = LeaveRules.NormalizeOptionalText(internationalName, LeaveRules.MaxNameLength, nameof(internationalName)),
-            IsPaid = isPaid,
-            AllowFullDay = allowFullDay,
-            AllowHalfDay = allowHalfDay,
-            AllowHour = allowHour,
-            CountWeeklyOffAsLeave = countWeeklyOffAsLeave,
-            CountPublicHolidayAsLeave = countPublicHolidayAsLeave,
-            RequiresAttachment = requiresAttachment,
-            AllowNegativeBalance = allowNegativeBalance,
-            IsCompOff = isCompOff,
+            Id = LeaveTypeId.NewV7(),
+            ReferenceId = LeaveTypeRefId.Next(),
+            Code = spec.Code,
+            Name = DomainText.Required(spec.Name, LeaveRules.MaxNameLength),
+            InternationalName = DomainText.Optional(spec.InternationalName, LeaveRules.MaxNameLength),
             IsActive = true
         };
+
+        entity.ApplyCapabilities(spec.Capabilities);
+        return entity;
     }
 
-    public void Update(
-        string name,
-        string? internationalName,
-        bool isPaid,
-        bool allowFullDay,
-        bool allowHalfDay,
-        bool allowHour,
-        bool countWeeklyOffAsLeave,
-        bool countPublicHolidayAsLeave,
-        bool requiresAttachment,
-        bool allowNegativeBalance,
-        bool isCompOff)
+    public void Update(UpdateLeaveTypeSpec spec)
     {
-        Name = LeaveRules.NormalizeRequiredText(name, nameof(name), LeaveRules.MaxNameLength);
-        InternationalName = LeaveRules.NormalizeOptionalText(internationalName, LeaveRules.MaxNameLength, nameof(internationalName));
-        IsPaid = isPaid;
-        AllowFullDay = allowFullDay;
-        AllowHalfDay = allowHalfDay;
-        AllowHour = allowHour;
-        CountWeeklyOffAsLeave = countWeeklyOffAsLeave;
-        CountPublicHolidayAsLeave = countPublicHolidayAsLeave;
-        RequiresAttachment = requiresAttachment;
-        AllowNegativeBalance = allowNegativeBalance;
-        IsCompOff = isCompOff;
+        ArgumentNullException.ThrowIfNull(spec);
+        ArgumentNullException.ThrowIfNull(spec.Capabilities);
+
+        Name = DomainText.Required(spec.Name, LeaveRules.MaxNameLength);
+        InternationalName = DomainText.Optional(spec.InternationalName, LeaveRules.MaxNameLength);
+        ApplyCapabilities(spec.Capabilities);
     }
 
     public void Activate() => IsActive = true;
@@ -96,5 +79,18 @@ public sealed partial class LeaveType : BaseEntity<Guid>, IAuditableEntity, ISof
         IsActive = false;
         DeletedBy = deletedBy;
         DeletedOnUtc = DateTimeOffset.UtcNow;
+    }
+
+    private void ApplyCapabilities(LeaveTypeCapabilities capabilities)
+    {
+        IsPaid = capabilities.IsPaid;
+        AllowFullDay = capabilities.AllowFullDay;
+        AllowHalfDay = capabilities.AllowHalfDay;
+        AllowHour = capabilities.AllowHour;
+        CountWeeklyOffAsLeave = capabilities.CountWeeklyOffAsLeave;
+        CountPublicHolidayAsLeave = capabilities.CountPublicHolidayAsLeave;
+        RequiresAttachment = capabilities.RequiresAttachment;
+        AllowNegativeBalance = capabilities.AllowNegativeBalance;
+        IsCompOff = capabilities.IsCompOff;
     }
 }

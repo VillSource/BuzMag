@@ -1,19 +1,20 @@
 using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.Leave.Contracts.Constants;
-using Villsource.Tool.UniqueKey;
+using Villsource.BuzMag.Leave.Domain.Identifiers;
+using Villsource.BuzMag.Leave.Domain.ValueObjects;
 
 namespace Villsource.BuzMag.Leave.Domain.Workflows;
 
-public sealed class LeaveWorkflowExecution : BaseEntity<Guid>
+public sealed class LeaveWorkflowExecution : BaseEntity<LeaveWorkflowExecutionId>
 {
     private LeaveWorkflowExecution() { }
 
-    public string ReferenceId { get; } = VillsourceId.Key;
-    public Guid LeaveRequestId { get; private set; }
+    public LeaveWorkflowExecutionRefId ReferenceId { get; private set; }
+    public LeaveRequestId LeaveRequestId { get; private set; }
     public int AttemptNumber { get; private set; }
-    public string WorkflowDefinitionId { get; private set; } = default!;
+    public WorkflowDefinitionKey WorkflowDefinitionId { get; private set; }
     public int? WorkflowVersion { get; private set; }
-    public string? WorkflowInstanceId { get; private set; }
+    public WorkflowInstanceKey? WorkflowInstanceId { get; private set; }
     public string CorrelationId { get; private set; } = default!;
     public string InputPayloadJson { get; private set; } = default!;
     public string? SubmittedBy { get; private set; }
@@ -22,19 +23,14 @@ public sealed class LeaveWorkflowExecution : BaseEntity<Guid>
     public string? ErrorMessage { get; private set; }
 
     public static LeaveWorkflowExecution Create(
-        Guid leaveRequestId,
+        LeaveRequestId leaveRequestId,
         int attemptNumber,
-        string workflowDefinitionId,
+        WorkflowDefinitionKey workflowDefinitionId,
         string correlationId,
         string inputPayloadJson,
         string? submittedBy = null,
         DateTimeOffset? submittedAt = null)
     {
-        if (leaveRequestId == Guid.Empty)
-        {
-            throw new ArgumentException("LeaveRequestId is required.", nameof(leaveRequestId));
-        }
-
         if (attemptNumber <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(attemptNumber), "AttemptNumber must be greater than zero.");
@@ -42,21 +38,22 @@ public sealed class LeaveWorkflowExecution : BaseEntity<Guid>
 
         return new LeaveWorkflowExecution
         {
-            Id = Guid.CreateVersion7(),
+            Id = LeaveWorkflowExecutionId.NewV7(),
+            ReferenceId = LeaveWorkflowExecutionRefId.Next(),
             LeaveRequestId = leaveRequestId,
             AttemptNumber = attemptNumber,
-            WorkflowDefinitionId = LeaveRules.NormalizeRequiredText(workflowDefinitionId, nameof(workflowDefinitionId), LeaveRules.MaxWorkflowDefinitionIdLength),
-            CorrelationId = LeaveRules.NormalizeRequiredText(correlationId, nameof(correlationId), LeaveRules.MaxCorrelationIdLength),
+            WorkflowDefinitionId = workflowDefinitionId,
+            CorrelationId = DomainText.Required(correlationId, LeaveRules.MaxCorrelationIdLength),
             InputPayloadJson = inputPayloadJson ?? "{}",
-            SubmittedBy = LeaveRules.NormalizeOptionalText(submittedBy, LeaveRules.MaxActorIdLength, nameof(submittedBy)),
+            SubmittedBy = DomainText.Optional(submittedBy, LeaveRules.MaxActorIdLength),
             SubmittedAt = submittedAt ?? DateTimeOffset.UtcNow,
             DispatchStatus = WorkflowDispatchStatus.Pending
         };
     }
 
-    public void MarkDispatched(string workflowInstanceId, int workflowVersion)
+    public void MarkDispatched(WorkflowInstanceKey workflowInstanceId, int workflowVersion)
     {
-        WorkflowInstanceId = LeaveRules.NormalizeRequiredText(workflowInstanceId, nameof(workflowInstanceId), LeaveRules.MaxWorkflowInstanceIdLength);
+        WorkflowInstanceId = workflowInstanceId;
         WorkflowVersion = workflowVersion;
         DispatchStatus = WorkflowDispatchStatus.Dispatched;
         ErrorMessage = null;
@@ -65,6 +62,6 @@ public sealed class LeaveWorkflowExecution : BaseEntity<Guid>
     public void MarkFailed(string errorMessage)
     {
         DispatchStatus = WorkflowDispatchStatus.Failed;
-        ErrorMessage = LeaveRules.NormalizeOptionalText(errorMessage, LeaveRules.MaxErrorMessageLength, nameof(errorMessage));
+        ErrorMessage = DomainText.Optional(errorMessage, LeaveRules.MaxErrorMessageLength);
     }
 }

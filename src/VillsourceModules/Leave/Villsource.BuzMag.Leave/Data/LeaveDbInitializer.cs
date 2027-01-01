@@ -1,7 +1,8 @@
 using FSH.Framework.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Villsource.BuzMag.Leave.Contracts.Constants;
+using Villsource.BuzMag.Leave.Data.Seeding;
+using Villsource.BuzMag.Leave.Domain.Identifiers;
 using Villsource.BuzMag.Leave.Domain.LeavePolicies;
 using Villsource.BuzMag.Leave.Domain.LeaveTypes;
 
@@ -22,109 +23,69 @@ public sealed partial class LeaveDbInitializer(
 
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
-        var existingLeaveTypes = await dbContext.LeaveTypes
+        (LeaveTypeId annualId, bool typesChanged) = await EnsureDefaultLeaveTypesAsync(cancellationToken)
+            .ConfigureAwait(false);
+        bool policyChanged = await EnsureDefaultAnnualPolicyAsync(annualId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (typesChanged || policyChanged)
+        {
+            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            LogSeededDefaults();
+        }
+    }
+
+    private async Task<(LeaveTypeId AnnualId, bool Changed)> EnsureDefaultLeaveTypesAsync(
+        CancellationToken cancellationToken)
+    {
+        var existing = await dbContext.LeaveTypes
             .IgnoreQueryFilters([QueryFilters.SoftDelete])
             .Select(x => new { x.Id, x.Code })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        var existingTypeByCode = existingLeaveTypes.ToDictionary(x => x.Code, x => x.Id, StringComparer.OrdinalIgnoreCase);
-        var typesToAdd = new List<LeaveType>();
+        var idByCode = existing.ToDictionary(x => x.Code, x => x.Id);
+        var toAdd = new List<LeaveType>();
 
-        if (!existingTypeByCode.TryGetValue("ANNUAL", out Guid annualId))
+        foreach (var spec in LeaveDefaultSeedCatalog.DefaultLeaveTypes)
         {
-            var annual = LeaveType.Create(
-                code: "ANNUAL",
-                name: "Annual Leave",
-                internationalName: "Annual Leave",
-                isPaid: true,
-                allowFullDay: true,
-                allowHalfDay: true,
-                allowHour: false,
-                countWeeklyOffAsLeave: false,
-                countPublicHolidayAsLeave: false,
-                requiresAttachment: false,
-                allowNegativeBalance: false,
-                isCompOff: false);
+            if (idByCode.ContainsKey(spec.Code))
+            {
+                continue;
+            }
 
-            annualId = annual.Id;
-            typesToAdd.Add(annual);
+            LeaveType leaveType = LeaveType.Create(spec);
+            idByCode[spec.Code] = leaveType.Id;
+            toAdd.Add(leaveType);
         }
 
-        if (!existingTypeByCode.ContainsKey("SICK"))
+        if (toAdd.Count > 0)
         {
-            typesToAdd.Add(LeaveType.Create(
-                code: "SICK",
-                name: "Sick Leave",
-                internationalName: "Sick Leave",
-                isPaid: true,
-                allowFullDay: true,
-                allowHalfDay: true,
-                allowHour: false,
-                countWeeklyOffAsLeave: false,
-                countPublicHolidayAsLeave: false,
-                requiresAttachment: false,
-                allowNegativeBalance: false,
-                isCompOff: false));
+            await dbContext.LeaveTypes.AddRangeAsync(toAdd, cancellationToken).ConfigureAwait(false);
         }
 
-        if (!existingTypeByCode.ContainsKey("COMP_OFF"))
-        {
-            typesToAdd.Add(LeaveType.Create(
-                code: "COMP_OFF",
-                name: "Compensatory Off",
-                internationalName: "Compensatory Off",
-                isPaid: true,
-                allowFullDay: true,
-                allowHalfDay: true,
-                allowHour: false,
-                countWeeklyOffAsLeave: false,
-                countPublicHolidayAsLeave: false,
-                requiresAttachment: false,
-                allowNegativeBalance: false,
-                isCompOff: true));
-        }
+        return (idByCode[LeaveDefaultSeedCatalog.AnnualCode], toAdd.Count > 0);
+    }
 
-        bool hasAnnualPolicy = await dbContext.LeavePolicies
+    private async Task<bool> EnsureDefaultAnnualPolicyAsync(
+        LeaveTypeId annualId,
+        CancellationToken cancellationToken)
+    {
+        bool exists = await dbContext.LeavePolicies
             .IgnoreQueryFilters([QueryFilters.SoftDelete])
-            .AnyAsync(x => x.Code == "ANNUAL-STD", cancellationToken)
+            .AnyAsync(x => x.Code == LeaveDefaultSeedCatalog.AnnualStandardPolicyCode, cancellationToken)
             .ConfigureAwait(false);
 
-        bool changed = false;
-
-        if (typesToAdd.Count > 0)
+        if (exists)
         {
-            await dbContext.LeaveTypes.AddRangeAsync(typesToAdd, cancellationToken).ConfigureAwait(false);
-            changed = true;
+            return false;
         }
 
-        if (!hasAnnualPolicy)
-        {
-            var annualPolicy = LeavePolicy.Create(
-                leaveTypeId: annualId,
-                code: "ANNUAL-STD",
-                name: "Standard Annual Leave Policy",
-                accrualType: AccrualType.UpfrontYearly,
-                maxCarryOverDays: 5m,
-                carryOverExpiryMonths: 3,
-                blockOnUnscheduledDay: true);
+        LeavePolicy policy = LeavePolicy.Create(LeaveDefaultSeedCatalog.BuildAnnualStandardPolicySpec(annualId));
+        policy.ReplaceEntitlementRules(LeaveDefaultSeedCatalog.AnnualStandardEntitlementRules);
 
-            annualPolicy.ReplaceEntitlementRules(
-            [
-                (0, 11, 6m),
-                (12, 35, 10m),
-                (36, null, 15m)
-            ]);
-
-            await dbContext.LeavePolicies.AddAsync(annualPolicy, cancellationToken).ConfigureAwait(false);
-            changed = true;
-        }
-
-        if (changed)
-        {
-            await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            LogSeededDefaults();
-        }
+        await dbContext.LeavePolicies.AddAsync(policy, cancellationToken).ConfigureAwait(false);
+        return true;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Applied pending migrations for LeaveDbContext.")]

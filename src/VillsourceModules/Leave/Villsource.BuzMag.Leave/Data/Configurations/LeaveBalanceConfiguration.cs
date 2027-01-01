@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Villsource.BuzMag.Leave.Domain.LeaveBalances;
-using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Leave.Data.Configurations;
 
@@ -20,8 +19,8 @@ public sealed class LeaveBalanceConfiguration : IEntityTypeConfiguration<LeaveBa
             .IsUnique()
             .HasFilter("\"IsDeleted\" = FALSE");
 
-        builder.Property(x => x.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
-        builder.Property(x => x.EmployeeRefId).HasMaxLength(Domain.LeaveRules.MaxRefIdLength).IsRequired();
+        builder.Property(x => x.ReferenceId).IsRequired();
+        builder.Property(x => x.EmployeeRefId).IsRequired();
         builder.Property(x => x.Entitled).HasPrecision(10, 4);
         builder.Property(x => x.CarriedOver).HasPrecision(10, 4);
         builder.Property(x => x.Used).HasPrecision(10, 4);

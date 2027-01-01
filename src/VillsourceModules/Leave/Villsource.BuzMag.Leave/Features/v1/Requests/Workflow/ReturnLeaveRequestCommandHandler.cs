@@ -7,6 +7,8 @@ using Villsource.BuzMag.Leave.Contracts.v1.Requests;
 using Villsource.BuzMag.Leave.Data;
 using Villsource.BuzMag.Leave.Domain;
 using Villsource.BuzMag.Leave.Domain.LeaveBalances;
+using Villsource.BuzMag.Leave.Domain.Requests;
+using Villsource.BuzMag.Leave.Domain.ValueObjects;
 using Villsource.BuzMag.Leave.Services;
 
 namespace Villsource.BuzMag.Leave.Features.v1.Requests.Workflow;
@@ -24,7 +26,7 @@ public sealed class ReturnLeaveRequestCommandValidator : AbstractValidator<Retur
 
 public sealed class ReturnLeaveRequestCommandHandler(
     LeaveDbContext dbContext,
-    ILeaveBalanceLockProvider balanceLockProvider)
+    ILeaveBalanceTransactionCoordinator transactionCoordinator)
     : ICommandHandler<ReturnLeaveRequestCommand, LeaveOutcomeResultDto>
 {
     public async ValueTask<LeaveOutcomeResultDto> Handle(
@@ -33,66 +35,50 @@ public sealed class ReturnLeaveRequestCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        string requestRefId = command.LeaveRequestRefId.Trim();
-        var lockKey = await dbContext.LeaveRequests
-            .AsNoTracking()
-            .Where(x => x.ReferenceId == requestRefId)
-            .Select(x => new { x.Id, x.EmployeeRefId, x.LeaveTypeId, x.PolicyYear })
-            .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new NotFoundException($"Leave request '{requestRefId}' was not found.");
+        WorkflowInstanceKey instanceKey = WorkflowInstanceKey.From(command.WorkflowInstanceId);
+        return await transactionCoordinator.ExecuteForRequestAsync(
+            command.LeaveRequestRefId,
+            includeDays: false,
+            (request, _, ct) => ReturnCoreAsync(request, instanceKey, command.ActorId, command.Reason, ct),
+            cancellationToken).ConfigureAwait(false);
+    }
 
-        string? tenantId = dbContext.TenantInfo?.Id;
-        using IDisposable balanceLock = await balanceLockProvider
-            .AcquireAsync(tenantId, lockKey.EmployeeRefId, lockKey.LeaveTypeId, lockKey.PolicyYear, cancellationToken)
-            .ConfigureAwait(false);
-
-        var request = await dbContext.LeaveRequests
-            .FirstOrDefaultAsync(x => x.Id == lockKey.Id, cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new NotFoundException($"Leave request '{requestRefId}' was not found.");
-
-        if (request.Status == LeaveRequestStatus.Returned
-            && request.CurrentWorkflowInstanceId is null)
+    private async Task<LeaveOutcomeResultDto> ReturnCoreAsync(
+        LeaveRequest request,
+        WorkflowInstanceKey instanceKey,
+        string? actorId,
+        string? reason,
+        CancellationToken cancellationToken)
+    {
+        WorkflowCallbackDisposition disposition = request.EvaluateWorkflowCallback(instanceKey, LeaveRequestStatus.Returned);
+        if (disposition != WorkflowCallbackDisposition.Apply)
         {
-            return new LeaveOutcomeResultDto(request.ReferenceId, request.Status.Key, false, "Already returned.");
+            string message = disposition == WorkflowCallbackDisposition.AlreadyInTargetState
+                ? "Already returned."
+                : "Ignored stale or invalid workflow callback.";
+            return new LeaveOutcomeResultDto(request.ReferenceId.Value, request.Status.Key, false, message);
         }
 
-        if (request.Status != LeaveRequestStatus.Submitted
-            || !string.Equals(request.CurrentWorkflowInstanceId, command.WorkflowInstanceId, StringComparison.Ordinal))
-        {
-            return new LeaveOutcomeResultDto(
-                request.ReferenceId,
-                request.Status.Key,
-                false,
-                "Ignored stale or invalid workflow callback.");
-        }
-
-        var balance = await dbContext.LeaveBalances
+        LeaveBalance balance = await dbContext.LeaveBalances
             .FirstOrDefaultAsync(
                 x => x.EmployeeRefId == request.EmployeeRefId
                      && x.LeaveTypeId == request.LeaveTypeId
                      && x.PolicyYear == request.PolicyYear,
                 cancellationToken)
             .ConfigureAwait(false)
-            ?? throw new NotFoundException($"Leave balance for request '{request.RequestNo}' was not found.");
+            ?? throw new NotFoundException($"Leave balance for request '{request.RequestNo.Value}' was not found.");
 
-        balance.Release(request.TotalUnits);
-
-        var releaseEntry = LeaveLedgerEntry.Create(
-            balance.Id,
-            LeaveLedgerTransactionType.Release,
+        LeaveLedgerEntry releaseEntry = balance.Release(
             request.TotalUnits,
-            referenceEntityId: request.Id,
-            remark: command.Reason ?? $"Released on return of leave request {request.RequestNo}.",
-            createdBy: command.ActorId);
+            request.Id,
+            $"Released on return of leave request {request.RequestNo.Value}.",
+            reason,
+            actorId);
 
         await dbContext.LeaveLedgerEntries.AddAsync(releaseEntry, cancellationToken).ConfigureAwait(false);
         request.MarkReturned("RETURNED");
 
-        await LeaveWorkflowOutcomeHelper.SaveWithConcurrencyTranslationAsync(dbContext, cancellationToken)
-            .ConfigureAwait(false);
-
-        return new LeaveOutcomeResultDto(request.ReferenceId, request.Status.Key, true, "Leave request returned for revision.");
+        await transactionCoordinator.SaveChangesWithConcurrencyGuardAsync(cancellationToken).ConfigureAwait(false);
+        return new LeaveOutcomeResultDto(request.ReferenceId.Value, request.Status.Key, true, "Leave request returned for revision.");
     }
 }

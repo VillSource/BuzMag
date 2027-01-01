@@ -14,11 +14,21 @@ public static class LeaveRequestEndpoints
 {
     public static IEndpointRouteBuilder MapLeaveRequestEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/requests")
+        RouteGroupBuilder group = app.MapGroup("/requests")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        MapRequestReadEndpoints(group);
+        MapRequestDraftEndpoints(group);
+        MapRequestSubmissionEndpoints(group);
+        MapRequestCallbackEndpoints(group);
+
+        return app;
+    }
+
+    private static void MapRequestReadEndpoints(RouteGroupBuilder group)
+    {
         group.MapGet("/", async (
                 [AsParameters] SearchLeaveRequestsQuery query,
                 ISender mediator,
@@ -51,7 +61,10 @@ public static class LeaveRequestEndpoints
             .Produces<LeaveCalculationResultDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+    }
 
+    private static void MapRequestDraftEndpoints(RouteGroupBuilder group)
+    {
         group.MapPost("/", async (
                 [FromBody] CreateLeaveRequestDraftCommand command,
                 ISender mediator,
@@ -90,7 +103,10 @@ public static class LeaveRequestEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+    }
 
+    private static void MapRequestSubmissionEndpoints(RouteGroupBuilder group)
+    {
         group.MapPost("/{refId}/submit", async (
                 string refId,
                 [FromBody] SubmitLeaveRequestBody? body,
@@ -122,15 +138,12 @@ public static class LeaveRequestEndpoints
             .Produces<LeaveOutcomeResultDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+    }
 
-        group.MapPost("/{refId}/approve", async (
-                string refId,
-                [FromBody] ApproveLeaveRequestBody body,
-                ISender mediator,
-                CancellationToken cancellationToken) =>
-                Results.Ok(await mediator.Send(
-                    new ApproveLeaveRequestCommand(refId, body.WorkflowInstanceId, body.ActorId, body.Remark),
-                    cancellationToken).ConfigureAwait(false)))
+    private static void MapRequestCallbackEndpoints(RouteGroupBuilder group)
+    {
+        group.MapPost("/{refId}/approve", async (string refId, [FromBody] ApproveLeaveRequestBody body, ISender mediator, CancellationToken cancellationToken) =>
+                Results.Ok(await mediator.Send(new ApproveLeaveRequestCommand(refId, body.WorkflowInstanceId, body.ActorId, body.Remark), cancellationToken).ConfigureAwait(false)))
             .RequirePermission(LeavePermissions.Requests.Callback)
             .WithName("ApproveLeaveRequest")
             .WithSummary("Idempotent Elsa workflow callback to approve a leave request")
@@ -138,14 +151,8 @@ public static class LeaveRequestEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        group.MapPost("/{refId}/reject", async (
-                string refId,
-                [FromBody] RejectLeaveRequestBody body,
-                ISender mediator,
-                CancellationToken cancellationToken) =>
-                Results.Ok(await mediator.Send(
-                    new RejectLeaveRequestCommand(refId, body.WorkflowInstanceId, body.ActorId, body.Reason),
-                    cancellationToken).ConfigureAwait(false)))
+        group.MapPost("/{refId}/reject", async (string refId, [FromBody] RejectLeaveRequestBody body, ISender mediator, CancellationToken cancellationToken) =>
+                Results.Ok(await mediator.Send(new RejectLeaveRequestCommand(refId, body.WorkflowInstanceId, body.ActorId, body.Reason), cancellationToken).ConfigureAwait(false)))
             .RequirePermission(LeavePermissions.Requests.Callback)
             .WithName("RejectLeaveRequest")
             .WithSummary("Idempotent Elsa workflow callback to reject a leave request")
@@ -153,22 +160,14 @@ public static class LeaveRequestEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
-        group.MapPost("/{refId}/return", async (
-                string refId,
-                [FromBody] ReturnLeaveRequestBody body,
-                ISender mediator,
-                CancellationToken cancellationToken) =>
-                Results.Ok(await mediator.Send(
-                    new ReturnLeaveRequestCommand(refId, body.WorkflowInstanceId, body.ActorId, body.Reason),
-                    cancellationToken).ConfigureAwait(false)))
+        group.MapPost("/{refId}/return", async (string refId, [FromBody] ReturnLeaveRequestBody body, ISender mediator, CancellationToken cancellationToken) =>
+                Results.Ok(await mediator.Send(new ReturnLeaveRequestCommand(refId, body.WorkflowInstanceId, body.ActorId, body.Reason), cancellationToken).ConfigureAwait(false)))
             .RequirePermission(LeavePermissions.Requests.Callback)
             .WithName("ReturnLeaveRequest")
             .WithSummary("Idempotent Elsa workflow callback to return a leave request for revision")
             .Produces<LeaveOutcomeResultDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
-
-        return app;
     }
 
     public sealed record SubmitLeaveRequestBody(string? ActorId = null);

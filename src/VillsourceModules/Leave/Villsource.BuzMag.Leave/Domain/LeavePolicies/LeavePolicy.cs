@@ -1,80 +1,72 @@
 using FSH.Framework.Core.Domain;
 using Villsource.BuzMag.Leave.Contracts.Constants;
-using Villsource.Tool.UniqueKey;
+using Villsource.BuzMag.Leave.Domain.Identifiers;
+using Villsource.BuzMag.Leave.Domain.Specs;
+using Villsource.BuzMag.Leave.Domain.ValueObjects;
 
 namespace Villsource.BuzMag.Leave.Domain.LeavePolicies;
 
-public sealed partial class LeavePolicy : BaseEntity<Guid>, IAuditableEntity, ISoftDeletable
+public sealed partial class LeavePolicy : AggregateRoot<LeavePolicyId>, IAuditableEntity, ISoftDeletable
 {
     private readonly List<LeaveEntitlementRule> _entitlementRules = [];
 
     private LeavePolicy() { }
 
-    public string ReferenceId { get; } = VillsourceId.Key;
-    public Guid LeaveTypeId { get; private set; }
-    public string Code { get; private set; } = default!;
+    public LeavePolicyRefId ReferenceId { get; private set; }
+    public LeaveTypeId LeaveTypeId { get; private set; }
+    public LeaveCode Code { get; private set; }
     public string Name { get; private set; } = default!;
     public AccrualType AccrualType { get; private set; } = AccrualType.UpfrontYearly;
-    public decimal MaxCarryOverDays { get; private set; }
+    public LeaveUnits MaxCarryOverDays { get; private set; } = LeaveUnits.Zero;
     public int? CarryOverExpiryMonths { get; private set; }
     public bool BlockOnUnscheduledDay { get; private set; } = true;
     public bool IsActive { get; private set; } = true;
 
     public IReadOnlyCollection<LeaveEntitlementRule> EntitlementRules => _entitlementRules.AsReadOnly();
 
-    public static LeavePolicy Create(
-        Guid leaveTypeId,
-        string code,
-        string name,
-        AccrualType accrualType,
-        decimal maxCarryOverDays = 0m,
-        int? carryOverExpiryMonths = null,
-        bool blockOnUnscheduledDay = true)
+    public static LeavePolicy Create(CreateLeavePolicySpec spec)
     {
-        if (leaveTypeId == Guid.Empty)
-        {
-            throw new ArgumentException("LeaveTypeId is required.", nameof(leaveTypeId));
-        }
-
-        ArgumentNullException.ThrowIfNull(accrualType);
-        ValidateCarryOver(maxCarryOverDays, carryOverExpiryMonths);
+        ArgumentNullException.ThrowIfNull(spec);
+        ArgumentNullException.ThrowIfNull(spec.AccrualType);
 
         return new LeavePolicy
         {
-            Id = Guid.CreateVersion7(),
-            LeaveTypeId = leaveTypeId,
-            Code = LeaveRules.NormalizeCode(code, nameof(code)),
-            Name = LeaveRules.NormalizeRequiredText(name, nameof(name), LeaveRules.MaxNameLength),
-            AccrualType = accrualType,
-            MaxCarryOverDays = maxCarryOverDays,
-            CarryOverExpiryMonths = carryOverExpiryMonths,
-            BlockOnUnscheduledDay = blockOnUnscheduledDay,
+            Id = LeavePolicyId.NewV7(),
+            ReferenceId = LeavePolicyRefId.Next(),
+            LeaveTypeId = spec.LeaveTypeId,
+            Code = spec.Code,
+            Name = DomainText.Required(spec.Name, LeaveRules.MaxNameLength),
+            AccrualType = spec.AccrualType,
+            MaxCarryOverDays = spec.CarryOver.MaxCarryOverDays,
+            CarryOverExpiryMonths = spec.CarryOver.CarryOverExpiryMonths,
+            BlockOnUnscheduledDay = spec.BlockOnUnscheduledDay,
             IsActive = true
         };
     }
 
-    public void Update(
-        string name,
-        AccrualType accrualType,
-        decimal maxCarryOverDays,
-        int? carryOverExpiryMonths,
-        bool blockOnUnscheduledDay)
+    public void Update(UpdateLeavePolicySpec spec)
     {
-        ArgumentNullException.ThrowIfNull(accrualType);
-        ValidateCarryOver(maxCarryOverDays, carryOverExpiryMonths);
+        ArgumentNullException.ThrowIfNull(spec);
+        ArgumentNullException.ThrowIfNull(spec.AccrualType);
 
-        Name = LeaveRules.NormalizeRequiredText(name, nameof(name), LeaveRules.MaxNameLength);
-        AccrualType = accrualType;
-        MaxCarryOverDays = maxCarryOverDays;
-        CarryOverExpiryMonths = carryOverExpiryMonths;
-        BlockOnUnscheduledDay = blockOnUnscheduledDay;
+        Name = DomainText.Required(spec.Name, LeaveRules.MaxNameLength);
+        AccrualType = spec.AccrualType;
+        MaxCarryOverDays = spec.CarryOver.MaxCarryOverDays;
+        CarryOverExpiryMonths = spec.CarryOver.CarryOverExpiryMonths;
+        BlockOnUnscheduledDay = spec.BlockOnUnscheduledDay;
     }
 
-    public void ReplaceEntitlementRules(IEnumerable<(int MinTenureMonths, int? MaxTenureMonths, decimal EntitlementUnits)> rules)
+    public void ReplaceEntitlementRules(IEnumerable<EntitlementRuleSpec> rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
 
-        var materialized = rules.Select(r => LeaveEntitlementRule.Create(Id, r.MinTenureMonths, r.MaxTenureMonths, r.EntitlementUnits)).ToList();
+        var materializedSpecs = rules.ToList();
+        EnsureNoOverlappingTenureRanges(materializedSpecs);
+
+        var materialized = materializedSpecs
+            .Select(r => LeaveEntitlementRule.Create(Id, r.TenureRange, r.EntitlementUnits))
+            .ToList();
+
         _entitlementRules.Clear();
         _entitlementRules.AddRange(materialized);
     }
@@ -96,16 +88,15 @@ public sealed partial class LeavePolicy : BaseEntity<Guid>, IAuditableEntity, IS
         DeletedOnUtc = DateTimeOffset.UtcNow;
     }
 
-    private static void ValidateCarryOver(decimal maxCarryOverDays, int? carryOverExpiryMonths)
+    private static void EnsureNoOverlappingTenureRanges(IReadOnlyList<EntitlementRuleSpec> rules)
     {
-        if (maxCarryOverDays < 0m)
+        var ordered = rules.OrderBy(r => r.TenureRange.MinMonths.Value).ToList();
+        for (int i = 1; i < ordered.Count; i++)
         {
-            throw new ArgumentOutOfRangeException(nameof(maxCarryOverDays), "MaxCarryOverDays cannot be negative.");
-        }
-
-        if (carryOverExpiryMonths is <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(carryOverExpiryMonths), "CarryOverExpiryMonths must be greater than zero when specified.");
+            if (ordered[i - 1].TenureRange.OverlapsWith(ordered[i].TenureRange))
+            {
+                throw new ArgumentException("Entitlement rules cannot have overlapping tenure ranges.", nameof(rules));
+            }
         }
     }
 }

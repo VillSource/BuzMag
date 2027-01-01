@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Domain;
 using Villsource.BuzMag.Leave.Domain.Requests;
-using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Leave.Data.Configurations;
 
@@ -25,9 +24,9 @@ public sealed class LeaveRequestConfiguration : IEntityTypeConfiguration<LeaveRe
             .HasFilter("\"IsDeleted\" = FALSE");
         builder.HasIndex(x => new { x.EmployeeRefId, x.Status, x.StartDate, x.EndDate });
 
-        builder.Property(x => x.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
-        builder.Property(x => x.EmployeeRefId).HasMaxLength(LeaveRules.MaxRefIdLength).IsRequired();
-        builder.Property(x => x.RequestNo).HasMaxLength(LeaveRules.MaxRequestNoLength).IsRequired();
+        builder.Property(x => x.ReferenceId).IsRequired();
+        builder.Property(x => x.EmployeeRefId).IsRequired();
+        builder.Property(x => x.RequestNo).IsRequired();
         builder.Property(x => x.Portion)
             .HasConversion(v => v.Key, v => LeaveDayPortion.FromKey(v))
             .HasMaxLength(LeaveRules.MaxEnumKeyLength)
@@ -43,7 +42,6 @@ public sealed class LeaveRequestConfiguration : IEntityTypeConfiguration<LeaveRe
         builder.Property(x => x.RequestedHoursPerDay).HasPrecision(10, 4);
         builder.Property(x => x.TotalUnits).HasPrecision(10, 4);
         builder.Property(x => x.Reason).HasMaxLength(LeaveRules.MaxReasonLength);
-        builder.Property(x => x.CurrentWorkflowInstanceId).HasMaxLength(LeaveRules.MaxWorkflowInstanceIdLength);
         builder.Property(x => x.ExternalWorkflowStatus).HasMaxLength(LeaveRules.MaxExternalWorkflowStatusLength);
 
         var attachmentComparer = new ValueComparer<List<string>>(
@@ -58,6 +56,8 @@ public sealed class LeaveRequestConfiguration : IEntityTypeConfiguration<LeaveRe
                     ? new List<string>()
                     : JsonSerializer.Deserialize<List<string>>(v, (JsonSerializerOptions?)null) ?? new List<string>())
             .Metadata.SetValueComparer(attachmentComparer);
+
+        builder.Ignore(x => x.DocumentKey);
 
         builder.HasMany(x => x.Days)
             .WithOne()

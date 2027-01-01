@@ -1,48 +1,29 @@
 using FSH.Framework.Core.Domain;
+using Villsource.BuzMag.Leave.Domain.Identifiers;
+using Villsource.BuzMag.Leave.Domain.ValueObjects;
 
 namespace Villsource.BuzMag.Leave.Domain.LeavePolicies;
 
-public sealed partial class LeaveEntitlementRule : BaseEntity<Guid>, IAuditableEntity, ISoftDeletable
+public sealed partial class LeaveEntitlementRule : BaseEntity<LeaveEntitlementRuleId>, IAuditableEntity, ISoftDeletable
 {
     private LeaveEntitlementRule() { }
 
-    public Guid LeavePolicyId { get; private set; }
-    public int MinTenureMonths { get; private set; }
-    public int? MaxTenureMonths { get; private set; }
-    public decimal EntitlementUnits { get; private set; }
+    public LeavePolicyId LeavePolicyId { get; private set; }
+    public TenureMonths MinTenureMonths { get; private set; }
+    public TenureMonths? MaxTenureMonths { get; private set; }
+    public LeaveUnits EntitlementUnits { get; private set; } = LeaveUnits.Zero;
 
     public static LeaveEntitlementRule Create(
-        Guid leavePolicyId,
-        int minTenureMonths,
-        int? maxTenureMonths,
-        decimal entitlementUnits)
+        LeavePolicyId leavePolicyId,
+        TenureRange tenureRange,
+        LeaveUnits entitlementUnits)
     {
-        if (leavePolicyId == Guid.Empty)
-        {
-            throw new ArgumentException("LeavePolicyId is required.", nameof(leavePolicyId));
-        }
-
-        if (minTenureMonths < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(minTenureMonths), "MinTenureMonths cannot be negative.");
-        }
-
-        if (maxTenureMonths is not null && maxTenureMonths < minTenureMonths)
-        {
-            throw new ArgumentOutOfRangeException(nameof(maxTenureMonths), "MaxTenureMonths cannot be less than MinTenureMonths.");
-        }
-
-        if (entitlementUnits < 0m)
-        {
-            throw new ArgumentOutOfRangeException(nameof(entitlementUnits), "EntitlementUnits cannot be negative.");
-        }
-
         return new LeaveEntitlementRule
         {
-            Id = Guid.CreateVersion7(),
+            Id = LeaveEntitlementRuleId.NewV7(),
             LeavePolicyId = leavePolicyId,
-            MinTenureMonths = minTenureMonths,
-            MaxTenureMonths = maxTenureMonths,
+            MinTenureMonths = tenureRange.MinMonths,
+            MaxTenureMonths = tenureRange.MaxMonths,
             EntitlementUnits = entitlementUnits
         };
     }

@@ -139,6 +139,7 @@
   </Folder>
   <Folder Name="/VillsourceModules/Leave/">
     <Project Path="VillsourceModules/Leave/Villsource.BuzMag.Leave.Contracts/Villsource.BuzMag.Leave.Contracts.csproj" />
+    <Project Path="VillsourceModules/Leave/Villsource.BuzMag.Leave.Tests/Villsource.BuzMag.Leave.Tests.csproj" />
     <Project Path="VillsourceModules/Leave/Villsource.BuzMag.Leave/Villsource.BuzMag.Leave.csproj" />
   </Folder>
   <Folder Name="/VillsourceModules/Approval/">

@@ -14,11 +14,22 @@ public static class LeavePolicyEndpoints
 {
     public static IEndpointRouteBuilder MapLeavePolicyEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/policies")
+        ArgumentNullException.ThrowIfNull(app);
+
+        RouteGroupBuilder group = app.MapGroup("/policies")
             .RequireAuthorization()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
+        MapPolicyReadEndpoints(group);
+        MapPolicyMutationEndpoints(group);
+        MapPolicyLifecycleEndpoints(group);
+
+        return app;
+    }
+
+    private static void MapPolicyReadEndpoints(RouteGroupBuilder group)
+    {
         group.MapGet("/", async (
                 [AsParameters] SearchLeavePoliciesQuery query,
                 ISender mediator,
@@ -39,11 +50,12 @@ public static class LeavePolicyEndpoints
             .WithSummary("Get leave policy by reference ID")
             .Produces<LeavePolicyDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
+    }
 
+    private static void MapPolicyMutationEndpoints(RouteGroupBuilder group)
+    {
         group.MapPost("/", async (
-                [FromBody] CreateLeavePolicyCommand command,
-                ISender mediator,
-                CancellationToken cancellationToken) =>
+                [FromBody] CreateLeavePolicyCommand command, ISender mediator, CancellationToken cancellationToken) =>
             {
                 string refId = await mediator.Send(command, cancellationToken).ConfigureAwait(false);
                 return Results.CreatedAtRoute("GetLeavePolicyByRefId", new { refId }, refId);
@@ -55,19 +67,17 @@ public static class LeavePolicyEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapPut("/{refId}", async (
-                string refId,
-                [FromBody] UpdateLeavePolicyRequest request,
-                ISender mediator,
-                CancellationToken cancellationToken) =>
+                string refId, [FromBody] UpdateLeavePolicyRequest request, ISender mediator, CancellationToken cancellationToken) =>
             {
-                var command = new UpdateLeavePolicyCommand(
-                    refId,
-                    request.Name,
-                    request.AccrualType,
-                    request.MaxCarryOverDays,
-                    request.CarryOverExpiryMonths,
-                    request.BlockOnUnscheduledDay);
-                await mediator.Send(command, cancellationToken).ConfigureAwait(false);
+                await mediator.Send(
+                    new UpdateLeavePolicyCommand(
+                        refId,
+                        request.Name,
+                        request.AccrualType,
+                        request.MaxCarryOverDays,
+                        request.CarryOverExpiryMonths,
+                        request.BlockOnUnscheduledDay),
+                    cancellationToken).ConfigureAwait(false);
                 return Results.NoContent();
             })
             .RequirePermission(LeavePermissions.LeavePolicies.Update)
@@ -77,10 +87,7 @@ public static class LeavePolicyEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPut("/{refId}/rules", async (
-                string refId,
-                [FromBody] ReplaceEntitlementRulesRequest request,
-                ISender mediator,
-                CancellationToken cancellationToken) =>
+                string refId, [FromBody] ReplaceEntitlementRulesRequest request, ISender mediator, CancellationToken cancellationToken) =>
             {
                 await mediator.Send(new ReplaceEntitlementRulesCommand(refId, request.Rules), cancellationToken).ConfigureAwait(false);
                 return Results.NoContent();
@@ -90,7 +97,10 @@ public static class LeavePolicyEndpoints
             .WithSummary("Replace entitlement rules for a leave policy")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
+    }
 
+    private static void MapPolicyLifecycleEndpoints(RouteGroupBuilder group)
+    {
         group.MapPost("/{refId}/activate", async (
                 string refId,
                 ISender mediator,
@@ -129,7 +139,5 @@ public static class LeavePolicyEndpoints
             .WithName("DeleteLeavePolicy")
             .WithSummary("Soft-delete a leave policy")
             .Produces(StatusCodes.Status204NoContent);
-
-        return app;
     }
 }

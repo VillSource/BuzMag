@@ -27,6 +27,7 @@
 
     <ItemGroup>
         <PackageReference Include="Riok.Mapperly" />
+        <PackageReference Include="Vogen" />
     </ItemGroup>
 
 </Project>

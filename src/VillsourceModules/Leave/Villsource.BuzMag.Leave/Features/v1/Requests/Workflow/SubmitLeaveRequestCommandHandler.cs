@@ -1,21 +1,20 @@
 using System.Net;
-using System.Text.Json;
 using FluentValidation;
-using FSH.Framework.Core.Context;
-using FSH.Framework.Core.Domain;
 using FSH.Framework.Core.Exceptions;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
-using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Contracts.v1.Requests;
 using Villsource.BuzMag.Leave.Data;
 using Villsource.BuzMag.Leave.Domain;
+using Villsource.BuzMag.Leave.Domain.Identifiers;
 using Villsource.BuzMag.Leave.Domain.LeaveBalances;
+using Villsource.BuzMag.Leave.Domain.LeaveTypes;
 using Villsource.BuzMag.Leave.Domain.Requests;
-using Villsource.BuzMag.Leave.Domain.Workflows;
+using Villsource.BuzMag.Leave.Domain.Specs;
+using Villsource.BuzMag.Leave.Domain.ValueObjects;
 using Villsource.BuzMag.Leave.Services;
-using Villsource.BuzMag.People.Contracts.Services;
+using Villsource.BuzMag.Leave.Services.Workflows;
 
 namespace Villsource.BuzMag.Leave.Features.v1.Requests.Workflow;
 
@@ -30,109 +29,126 @@ public sealed class SubmitLeaveRequestCommandValidator : AbstractValidator<Submi
 
 public sealed class SubmitLeaveRequestCommandHandler(
     LeaveDbContext dbContext,
+    ILeaveBalanceTransactionCoordinator transactionCoordinator,
     ILeaveCalculationService calculationService,
-    ILeaveBalanceLockProvider balanceLockProvider,
-    IApprovalService approvalService,
-    IPeopleDirectoryService peopleDirectoryService,
-    ICurrentUser? currentUser = null)
+    ILeaveWorkflowBindingResolver bindingResolver,
+    ILeaveActorResolver actorResolver,
+    ILeaveWorkflowDispatcher workflowDispatcher)
     : ICommandHandler<SubmitLeaveRequestCommand, LeaveSubmissionResultDto>
 {
-    private static readonly JsonSerializerOptions PayloadSerializerOptions = new(JsonSerializerDefaults.Web);
-
     public async ValueTask<LeaveSubmissionResultDto> Handle(
         SubmitLeaveRequestCommand command,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        string requestRefId = command.LeaveRequestRefId.Trim();
-        var lockKey = await dbContext.LeaveRequests
-            .AsNoTracking()
-            .Where(x => x.ReferenceId == requestRefId)
-            .Select(x => new { x.Id, x.EmployeeRefId, x.LeaveTypeId, x.PolicyYear })
-            .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new NotFoundException($"Leave request '{requestRefId}' was not found.");
+        return await transactionCoordinator.ExecuteForRequestAsync(
+            command.LeaveRequestRefId,
+            includeDays: true,
+            (request, tenantId, ct) => SubmitCoreAsync(request, tenantId ?? "default", command.ActorId, ct),
+            cancellationToken).ConfigureAwait(false);
+    }
 
-        string tenantId = dbContext.TenantInfo?.Id ?? "default";
-
-        using IDisposable balanceLock = await balanceLockProvider
-            .AcquireAsync(tenantId, lockKey.EmployeeRefId, lockKey.LeaveTypeId, lockKey.PolicyYear, cancellationToken)
+    private async Task<LeaveSubmissionResultDto> SubmitCoreAsync(
+        LeaveRequest request,
+        string tenantId,
+        string? actorId,
+        CancellationToken cancellationToken)
+    {
+        LeaveType leaveType = await LoadAndValidateSubmittableAsync(request, cancellationToken)
             .ConfigureAwait(false);
 
-        var request = await dbContext.LeaveRequests
-            .Include(x => x.Days)
-            .FirstOrDefaultAsync(x => x.Id == lockKey.Id, cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new NotFoundException($"Leave request '{requestRefId}' was not found.");
-
-        if (!string.Equals(request.EmployeeRefId, lockKey.EmployeeRefId, StringComparison.Ordinal)
-            || request.LeaveTypeId != lockKey.LeaveTypeId
-            || request.PolicyYear != lockKey.PolicyYear)
-        {
-            throw new CustomException(
-                "Leave request was modified concurrently. Please retry.",
-                [],
-                HttpStatusCode.Conflict);
-        }
-
-        if (request.Status != LeaveRequestStatus.Draft && request.Status != LeaveRequestStatus.Returned)
-        {
-            throw new CustomException(
-                $"Only DRAFT or RETURNED leave requests can be submitted. Current status: {request.Status.Key}.",
-                [],
-                HttpStatusCode.Conflict);
-        }
-
-        var leaveType = await dbContext.LeaveTypes
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == request.LeaveTypeId, cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new NotFoundException($"Leave type '{request.LeaveTypeId}' was not found.");
-
-        if (!leaveType.IsActive)
-        {
-            throw new CustomException(
-                $"Leave type '{leaveType.Code}' is inactive.",
-                [],
-                HttpStatusCode.UnprocessableEntity);
-        }
-
-        if (leaveType.RequiresAttachment && request.AttachmentRefs.Count == 0)
-        {
-            throw new CustomException(
-                $"Leave type '{leaveType.Code}' requires at least one attachment.",
-                [],
-                HttpStatusCode.UnprocessableEntity);
-        }
-
-        var employeeContext = await ResolveEmployeeContextAsync(request.EmployeeRefId, cancellationToken)
+        LeaveEmployeeWorkflowContext employeeContext = await actorResolver
+            .ResolveEmployeeContextAsync(request.EmployeeRefId, cancellationToken)
             .ConfigureAwait(false);
 
-        // Fail fast: resolve active 4-tier workflow binding BEFORE touching LeaveBalance.
-        var binding = await ResolveWorkflowBindingAsync(
-            request.LeaveTypeId,
-            employeeContext.BranchRefId,
-            cancellationToken).ConfigureAwait(false)
+        var binding = await bindingResolver
+            .ResolveForSubmissionAsync(request.LeaveTypeId, employeeContext.BranchRefId, cancellationToken)
+            .ConfigureAwait(false)
             ?? throw new CustomException(
                 "No active workflow binding is configured for leave submission.",
                 [],
                 HttpStatusCode.UnprocessableEntity);
 
-        var calc = await calculationService.CalculateAsync(
-            request.EmployeeRefId,
-            request.LeaveTypeId,
+        LeaveCalculationResultDto calc = await CalculateAndValidateScheduleAsync(request, cancellationToken)
+            .ConfigureAwait(false);
+
+        DateTimeOffset submittedAt = DateTimeOffset.UtcNow;
+        ReservationState reservation = await ReserveBalanceAsync(request, leaveType, calc, actorId, submittedAt, cancellationToken)
+            .ConfigureAwait(false);
+
+        int attemptNumber = await GetNextAttemptNumberAsync(request.Id, cancellationToken).ConfigureAwait(false);
+        LeaveRequestPriorState priorRequestState = request.CapturePriorState();
+
+        LeaveWorkflowDispatchOutcome outcome = await workflowDispatcher.DispatchAsync(
+            new LeaveWorkflowDispatchContext(
+                request,
+                leaveType,
+                binding.WorkflowDefinitionId,
+                tenantId,
+                attemptNumber,
+                employeeContext,
+                calc,
+                actorId,
+                submittedAt),
+            cancellationToken).ConfigureAwait(false);
+
+        if (!outcome.Succeeded || !outcome.WorkflowInstanceId.HasValue)
+        {
+            await CompensateFailedDispatchAsync(request, priorRequestState, reservation, outcome, cancellationToken)
+                .ConfigureAwait(false);
+            throw new CustomException(
+                $"Workflow dispatch failed: {outcome.ErrorMessage ?? "Unknown error."}",
+                [],
+                HttpStatusCode.BadGateway);
+        }
+
+        await PersistSubmittedStateAsync(request, calc, outcome, submittedAt, actorId, cancellationToken)
+            .ConfigureAwait(false);
+
+        return new LeaveSubmissionResultDto(
+            request.ReferenceId.Value,
+            request.RequestNo.Value,
+            attemptNumber,
+            binding.WorkflowDefinitionId.Value,
+            1,
+            outcome.WorkflowInstanceId.Value.Value,
+            outcome.CorrelationId,
+            calc.TotalUnits,
+            reservation.Balance.Available);
+    }
+
+    private async Task<LeaveType> LoadAndValidateSubmittableAsync(
+        LeaveRequest request,
+        CancellationToken cancellationToken)
+    {
+        LeaveType leaveType = await dbContext.LeaveTypes
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == request.LeaveTypeId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new NotFoundException($"Leave type '{request.LeaveTypeId.Value}' was not found.");
+
+        request.EnsureSubmittable(leaveType);
+        return leaveType;
+    }
+
+    private async Task<LeaveCalculationResultDto> CalculateAndValidateScheduleAsync(
+        LeaveRequest request,
+        CancellationToken cancellationToken)
+    {
+        LeaveCalculationResultDto calc = await calculationService.CalculateAsync(
+            request.EmployeeRefId.Value,
+            request.LeaveTypeId.Value,
             request.StartDate,
             request.EndDate,
             request.Portion,
-            request.RequestedHoursPerDay,
-            excludeLeaveRequestId: request.Id,
+            request.RequestedHoursPerDay?.Value,
+            excludeLeaveRequestId: request.Id.Value,
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
         if (calc.HasOverlap)
         {
-            string overlapMessage = string.Join(" ", calc.ValidationErrors);
-            throw new CustomException(overlapMessage, [], HttpStatusCode.Conflict);
+            throw new CustomException(string.Join(" ", calc.ValidationErrors), [], HttpStatusCode.Conflict);
         }
 
         var nonBalanceErrors = calc.ValidationErrors
@@ -144,11 +160,18 @@ public sealed class SubmitLeaveRequestCommandHandler(
             throw new CustomException(string.Join(" ", nonBalanceErrors), [], HttpStatusCode.UnprocessableEntity);
         }
 
-        var priorStatus = request.Status;
-        var priorSubmittedAt = request.SubmittedAt;
-        string? priorWorkflowInstanceId = request.CurrentWorkflowInstanceId;
+        return calc;
+    }
 
-        var balance = await dbContext.LeaveBalances
+    private async Task<ReservationState> ReserveBalanceAsync(
+        LeaveRequest request,
+        LeaveType leaveType,
+        LeaveCalculationResultDto calc,
+        string? actorId,
+        DateTimeOffset submittedAt,
+        CancellationToken cancellationToken)
+    {
+        LeaveBalance? balance = await dbContext.LeaveBalances
             .FirstOrDefaultAsync(
                 x => x.EmployeeRefId == request.EmployeeRefId
                      && x.LeaveTypeId == request.LeaveTypeId
@@ -156,7 +179,7 @@ public sealed class SubmitLeaveRequestCommandHandler(
                 cancellationToken)
             .ConfigureAwait(false);
 
-        bool createdNewBalance = false;
+        bool createdNew = false;
         if (balance is null)
         {
             if (!leaveType.AllowNegativeBalance)
@@ -169,16 +192,33 @@ public sealed class SubmitLeaveRequestCommandHandler(
 
             balance = LeaveBalance.Create(request.EmployeeRefId, request.LeaveTypeId, request.PolicyYear);
             await dbContext.LeaveBalances.AddAsync(balance, cancellationToken).ConfigureAwait(false);
-            createdNewBalance = true;
+            createdNew = true;
         }
 
-        decimal priorUsed = balance.Used;
-        decimal priorPending = balance.Pending;
-        long priorVersion = balance.Version;
+        LeaveBalanceSnapshot snapshot = balance.CaptureSnapshot();
+        LeaveLedgerEntry entry = ExecuteReserve(balance, calc.TotalUnits, leaveType.AllowNegativeBalance, request, actorId, submittedAt);
+        await dbContext.LeaveLedgerEntries.AddAsync(entry, cancellationToken).ConfigureAwait(false);
 
+        return new ReservationState(balance, createdNew, snapshot, entry);
+    }
+
+    private static LeaveLedgerEntry ExecuteReserve(
+        LeaveBalance balance,
+        decimal totalUnits,
+        bool allowNegative,
+        LeaveRequest request,
+        string? actorId,
+        DateTimeOffset submittedAt)
+    {
         try
         {
-            balance.Reserve(calc.TotalUnits, leaveType.AllowNegativeBalance);
+            return balance.Reserve(
+                LeaveUnits.From(totalUnits),
+                allowNegative,
+                request.Id,
+                request.RequestNo,
+                actorId,
+                submittedAt);
         }
         catch (CustomException ex)
         {
@@ -188,467 +228,93 @@ public sealed class SubmitLeaveRequestCommandHandler(
         {
             throw new CustomException(ex.Message, [], HttpStatusCode.Conflict);
         }
+    }
 
-        var submittedAt = DateTimeOffset.UtcNow;
-        var reserveEntry = LeaveLedgerEntry.Create(
-            balance.Id,
-            LeaveLedgerTransactionType.Reserve,
-            calc.TotalUnits,
-            referenceEntityId: request.Id,
-            remark: $"Reserved for leave request {request.RequestNo}.",
-            createdBy: command.ActorId,
-            createdAt: submittedAt);
-
-        await dbContext.LeaveLedgerEntries.AddAsync(reserveEntry, cancellationToken).ConfigureAwait(false);
-
-        int attemptNumber = (await dbContext.LeaveWorkflowExecutions
-            .Where(x => x.LeaveRequestId == request.Id)
+    private async Task<int> GetNextAttemptNumberAsync(LeaveRequestId requestId, CancellationToken cancellationToken)
+    {
+        int maxAttempt = await dbContext.LeaveWorkflowExecutions
+            .Where(x => x.LeaveRequestId == requestId)
             .MaxAsync(x => (int?)x.AttemptNumber, cancellationToken)
-            .ConfigureAwait(false) ?? 0) + 1;
+            .ConfigureAwait(false) ?? 0;
 
-        string documentKey = !string.IsNullOrWhiteSpace(request.RequestNo)
-            ? request.RequestNo.Trim()
-            : request.ReferenceId;
-#pragma warning disable CA1308 // Correlation ID prefix intentionally uses lowercase source:objectType format.
-        string correlationId =
-            $"{LeaveModuleConstants.ModuleName.ToLowerInvariant()}:{LeaveModuleConstants.LeaveRequestDocumentTypeCode.ToLowerInvariant()}:{documentKey}";
-#pragma warning restore CA1308
-        var payload = BuildWorkflowPayload(
-            request,
-            leaveType.ReferenceId,
-            leaveType.Code,
-            leaveType.Name,
-            leaveType.IsPaid,
-            tenantId,
-            attemptNumber,
-            correlationId,
-            employeeContext,
-            calc);
+        return maxAttempt + 1;
+    }
 
-        string inputPayloadJson = JsonSerializer.Serialize(payload, PayloadSerializerOptions);
+    private async Task CompensateFailedDispatchAsync(
+        LeaveRequest request,
+        LeaveRequestPriorState priorRequestState,
+        ReservationState reservation,
+        LeaveWorkflowDispatchOutcome outcome,
+        CancellationToken cancellationToken)
+    {
+        if (reservation.CreatedNewBalance)
+        {
+            dbContext.LeaveBalances.Remove(reservation.Balance);
+        }
+        else
+        {
+            reservation.Balance.RestoreSnapshot(reservation.PriorSnapshot);
+            dbContext.Entry(reservation.Balance).State = EntityState.Unchanged;
+        }
 
-        var execution = LeaveWorkflowExecution.Create(
-            request.Id,
-            attemptNumber,
-            binding.WorkflowDefinitionId,
-            correlationId,
-            inputPayloadJson,
-            command.ActorId,
-            submittedAt);
+        dbContext.LeaveLedgerEntries.Remove(reservation.ReserveEntry);
+        request.RestoreToPriorState(priorRequestState);
+        dbContext.Entry(request).State = EntityState.Unchanged;
 
-        SubmitApprovalResult? dispatchResult = null;
-        string? dispatchError = null;
+        outcome.Execution.MarkFailed(outcome.ErrorMessage ?? "Workflow dispatch failed.");
+        await dbContext.LeaveWorkflowExecutions.AddAsync(outcome.Execution, cancellationToken).ConfigureAwait(false);
+        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task PersistSubmittedStateAsync(
+        LeaveRequest request,
+        LeaveCalculationResultDto calc,
+        LeaveWorkflowDispatchOutcome outcome,
+        DateTimeOffset submittedAt,
+        string? actorId,
+        CancellationToken cancellationToken)
+    {
+        await dbContext.LeaveWorkflowExecutions.AddAsync(outcome.Execution, cancellationToken).ConfigureAwait(false);
+
+        var daySpecs = calc.Days
+            .Select(d => new CalculatedLeaveDaySpec(
+                d.Date,
+                LeaveDayPortion.FromKey(d.Portion),
+                LeaveUnits.From(d.DeductedUnits),
+                d.ResolvedDayType,
+                string.IsNullOrWhiteSpace(d.ShiftDefinitionRefId) ? null : ShiftDefinitionRefId.From(d.ShiftDefinitionRefId),
+                d.WasCounted))
+            .ToList();
+
+        LeaveDaysReconciliationResult diff = request.ApplyCalculatedSchedule(daySpecs, LeaveUnits.From(calc.TotalUnits));
+        if (diff.RemovedDays.Count > 0)
+        {
+            dbContext.LeaveRequestDays.RemoveRange(diff.RemovedDays);
+        }
+
+        if (diff.AddedDays.Count > 0)
+        {
+            dbContext.LeaveRequestDays.AddRange(diff.AddedDays);
+        }
+
+        request.MarkSubmitted(submittedAt, outcome.WorkflowInstanceId!.Value);
 
         try
         {
-            string? initiator = await ResolveInitiatorPersonRefIdAsync(
-                command.ActorId,
-                ((IAuditableEntity)request).CreatedBy,
-                cancellationToken).ConfigureAwait(false);
-
-            string anchor = !string.IsNullOrWhiteSpace(employeeContext.PersonRefId)
-                ? employeeContext.PersonRefId
-                : request.EmployeeRefId;
-
-            using JsonDocument payloadDoc = JsonSerializer.SerializeToDocument(payload, PayloadSerializerOptions);
-
-            dispatchResult = await approvalService.SubmitAsync(
-                new SubmitApprovalRequest(
-                    WorkflowDefinitionId: binding.WorkflowDefinitionId,
-                    SourceRef: new ApprovalSourceRef(
-                        Source: LeaveModuleConstants.ModuleName,
-                        DocumentType: LeaveModuleConstants.LeaveRequestDocumentTypeCode,
-                        DocumentNo: documentKey,
-                        SourceDocumentRefId: request.ReferenceId,
-                        SourceUrl: $"/leave/requests/{request.ReferenceId}"),
-                    Actors: new ApprovalActors(
-                        AnchorPersonRefId: anchor,
-                        InitiatorPersonRefId: initiator,
-                        InitiatorUserId: command.ActorId ?? ((IAuditableEntity)request).CreatedBy),
-                    Payload: payloadDoc,
-                    Title: $"{leaveType.Name} · {documentKey}"),
-                cancellationToken).ConfigureAwait(false);
-
-            if (!dispatchResult.Succeeded || string.IsNullOrWhiteSpace(dispatchResult.WorkflowInstanceId))
-            {
-                dispatchError = string.IsNullOrWhiteSpace(dispatchResult.ErrorMessage)
-                    ? "Approval submission returned an unsuccessful result without a workflow instance ID."
-                    : dispatchResult.ErrorMessage;
-            }
-        }
-#pragma warning disable CA1031 // Compensating rollback must catch external workflow dispatch failures so pending balance is never orphaned.
-        catch (Exception ex)
-        {
-            dispatchError = ex.Message;
-        }
-#pragma warning restore CA1031
-
-        if (dispatchError is not null || dispatchResult is null || string.IsNullOrWhiteSpace(dispatchResult.WorkflowInstanceId))
-        {
-            await CompensateFailedDispatchAsync(
-                balance,
-                createdNewBalance,
-                priorUsed,
-                priorPending,
-                priorVersion,
-                reserveEntry,
-                request,
-                priorStatus,
-                priorSubmittedAt,
-                priorWorkflowInstanceId,
-                execution,
-                dispatchError ?? "Workflow dispatch failed.",
-                cancellationToken).ConfigureAwait(false);
-
-            throw new CustomException(
-                $"Workflow dispatch failed: {dispatchError ?? "Unknown error."}",
-                [],
-                HttpStatusCode.BadGateway);
-        }
-
-        execution.MarkDispatched(dispatchResult.WorkflowInstanceId, 1);
-        await dbContext.LeaveWorkflowExecutions.AddAsync(execution, cancellationToken).ConfigureAwait(false);
-
-        ReplaceRequestDays(request, calc.Days, calc.TotalUnits);
-        request.MarkSubmitted(submittedAt, dispatchResult.WorkflowInstanceId);
-
-        try
-        {
-            await LeaveWorkflowOutcomeHelper.SaveWithConcurrencyTranslationAsync(dbContext, cancellationToken)
+            await transactionCoordinator.SaveChangesWithConcurrencyGuardAsync(cancellationToken)
                 .ConfigureAwait(false);
         }
         catch
         {
-            try
-            {
-                await approvalService
-                    .CancelBySourceAsync(
-                        LeaveModuleConstants.ModuleName,
-                        LeaveModuleConstants.LeaveRequestDocumentTypeCode,
-                        documentKey,
-                        command.ActorId,
-                        "Persistence rollback",
-                        CancellationToken.None)
-                    .ConfigureAwait(false);
-            }
-#pragma warning disable CA1031 // Best-effort cleanup of orphaned approval document on persistence failure must not mask the original error.
-            catch
-            {
-                // Ignore secondary cancellation errors so the original persistence exception propagates.
-            }
-#pragma warning restore CA1031
-
+            await workflowDispatcher.TryCancelOrphanedApprovalAsync(request.DocumentKey, actorId, "Persistence rollback")
+                .ConfigureAwait(false);
             throw;
         }
-
-        return new LeaveSubmissionResultDto(
-            request.ReferenceId,
-            request.RequestNo,
-            attemptNumber,
-            binding.WorkflowDefinitionId,
-            1,
-            dispatchResult.WorkflowInstanceId,
-            dispatchResult.CorrelationId ?? correlationId,
-            calc.TotalUnits,
-            balance.Available);
     }
 
-    private async Task<string?> ResolveInitiatorPersonRefIdAsync(
-        string? actorId,
-        string? createdBy,
-        CancellationToken cancellationToken)
-    {
-        if (!string.IsNullOrWhiteSpace(actorId))
-        {
-            string trimmedActorId = actorId.Trim();
-
-            var personByRef = await peopleDirectoryService
-                .GetPersonByRefIdAsync(trimmedActorId, cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-            if (personByRef is not null)
-            {
-                return personByRef.PersonRefId;
-            }
-
-            var personByActorUser = await peopleDirectoryService
-                .GetPersonByUserIdAsync(trimmedActorId, cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-            if (personByActorUser is not null)
-            {
-                return personByActorUser.PersonRefId;
-            }
-        }
-
-        string? userId = null;
-        if (currentUser is not null && currentUser.IsAuthenticated())
-        {
-            Guid currentUserId = currentUser.GetUserId();
-            if (currentUserId != Guid.Empty)
-            {
-                userId = currentUserId.ToString();
-            }
-        }
-
-        if (string.IsNullOrWhiteSpace(userId) && !string.IsNullOrWhiteSpace(createdBy))
-        {
-            userId = createdBy.Trim();
-        }
-
-        if (string.IsNullOrWhiteSpace(userId))
-        {
-            return null;
-        }
-
-        var person = await peopleDirectoryService
-            .GetPersonByUserIdAsync(userId, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-
-        return person?.PersonRefId;
-    }
-
-    private async Task<EmployeeWorkflowContext> ResolveEmployeeContextAsync(
-        string employeeRefId,
-        CancellationToken cancellationToken)
-    {
-        var worker = await peopleDirectoryService
-            .GetWorkerScheduleContextByRefIdAsync(employeeRefId, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-
-        if (worker is null)
-        {
-            return new EmployeeWorkflowContext(
-                employeeRefId,
-                null,
-                "UNKNOWN",
-                "Unknown Employee",
-                null,
-                null,
-                null);
-        }
-
-        string? managerRefId = null;
-        if (!string.IsNullOrWhiteSpace(worker.PersonRefId))
-        {
-            var manager = await peopleDirectoryService
-                .ResolveEffectiveManagerAsync(
-                    worker.PersonRefId,
-                    worker.LegalEntityRefId,
-                    cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-
-            managerRefId = manager?.PrimaryApproverWorker?.WorkRelationshipRefId
-                           ?? manager?.PrimaryApproverWorker?.PersonRefId;
-        }
-
-        return new EmployeeWorkflowContext(
-            employeeRefId,
-            worker.PersonRefId,
-            worker.WorkerCode,
-            worker.FullName,
-            worker.WorkLocationTaxBranchRefId,
-            worker.OrgUnitRefId,
-            managerRefId);
-    }
-
-    private async Task<LeaveWorkflowBinding?> ResolveWorkflowBindingAsync(
-        Guid leaveTypeId,
-        string? branchRefId,
-        CancellationToken cancellationToken)
-    {
-        var activeBindings = await dbContext.LeaveWorkflowBindings
-            .AsNoTracking()
-            .Where(x => x.TriggerKey == LeaveRules.DefaultTriggerKey && x.IsActive)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        return activeBindings
-            .Select(binding => new
-            {
-                Binding = binding,
-                Tier = GetSpecificityTier(binding, leaveTypeId, branchRefId)
-            })
-            .Where(x => x.Tier > 0)
-            .OrderByDescending(x => x.Tier)
-            .ThenByDescending(x => x.Binding.Priority)
-            .ThenBy(x => x.Binding.Id)
-            .Select(x => x.Binding)
-            .FirstOrDefault();
-    }
-
-    private static int GetSpecificityTier(LeaveWorkflowBinding binding, Guid leaveTypeId, string? branchRefId)
-    {
-        bool hasBranch = !string.IsNullOrWhiteSpace(branchRefId);
-        bool branchMatches = hasBranch && string.Equals(binding.BranchRefId, branchRefId, StringComparison.Ordinal);
-
-        if (binding.LeaveTypeId == leaveTypeId && branchMatches)
-        {
-            return 4;
-        }
-
-        if (binding.LeaveTypeId == leaveTypeId && string.IsNullOrWhiteSpace(binding.BranchRefId))
-        {
-            return 3;
-        }
-
-        if (!binding.LeaveTypeId.HasValue && branchMatches)
-        {
-            return 2;
-        }
-
-        if (!binding.LeaveTypeId.HasValue && string.IsNullOrWhiteSpace(binding.BranchRefId))
-        {
-            return 1;
-        }
-
-        return 0;
-    }
-
-    private async Task CompensateFailedDispatchAsync(
-        LeaveBalance balance,
-        bool createdNewBalance,
-        decimal priorUsed,
-        decimal priorPending,
-        long priorVersion,
-        LeaveLedgerEntry reserveEntry,
-        LeaveRequest request,
-        LeaveRequestStatus priorStatus,
-        DateTimeOffset? priorSubmittedAt,
-        string? priorWorkflowInstanceId,
-        LeaveWorkflowExecution execution,
-        string errorMessage,
-        CancellationToken cancellationToken)
-    {
-        if (createdNewBalance)
-        {
-            dbContext.LeaveBalances.Remove(balance);
-        }
-        else
-        {
-            balance.RestoreSnapshot(priorUsed, priorPending, priorVersion);
-            dbContext.Entry(balance).State = EntityState.Unchanged;
-        }
-
-        dbContext.LeaveLedgerEntries.Remove(reserveEntry);
-        request.RestoreToPriorState(priorStatus, priorSubmittedAt, priorWorkflowInstanceId);
-        dbContext.Entry(request).State = EntityState.Unchanged;
-
-        execution.MarkFailed(errorMessage);
-        await dbContext.LeaveWorkflowExecutions.AddAsync(execution, cancellationToken).ConfigureAwait(false);
-        await dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private void ReplaceRequestDays(
-        LeaveRequest request,
-        IReadOnlyList<LeaveCalculationDayDto> calculatedDays,
-        decimal totalUnits)
-    {
-        var existingByDate = request.Days.ToDictionary(d => d.LeaveDate);
-        var incomingDates = calculatedDays.Select(d => d.Date).ToHashSet();
-
-        var toRemove = request.Days
-            .Where(d => !incomingDates.Contains(d.LeaveDate))
-            .ToList();
-
-        foreach (var removed in toRemove)
-        {
-            request.RemoveDay(removed);
-        }
-
-        if (toRemove.Count > 0)
-        {
-            dbContext.LeaveRequestDays.RemoveRange(toRemove);
-        }
-
-        var toAdd = new List<LeaveRequestDay>();
-        foreach (var d in calculatedDays)
-        {
-            var portion = LeaveDayPortion.FromKey(d.Portion);
-            if (existingByDate.TryGetValue(d.Date, out var existing))
-            {
-                existing.Update(portion, d.DeductedUnits, d.ResolvedDayType, d.ShiftDefinitionRefId, d.WasCounted);
-            }
-            else
-            {
-                var created = LeaveRequestDay.Create(
-                    request.Id,
-                    d.Date,
-                    portion,
-                    d.DeductedUnits,
-                    d.ResolvedDayType,
-                    d.ShiftDefinitionRefId,
-                    d.WasCounted);
-
-                request.AddDay(created);
-                toAdd.Add(created);
-            }
-        }
-
-        request.SetTotalUnits(totalUnits);
-        if (toAdd.Count > 0)
-        {
-            dbContext.LeaveRequestDays.AddRange(toAdd);
-        }
-    }
-
-    private static LeaveWorkflowInputPayload BuildWorkflowPayload(
-        LeaveRequest request,
-        string leaveTypeRefId,
-        string leaveTypeCode,
-        string leaveTypeName,
-        bool isPaid,
-        string tenantId,
-        int attemptNumber,
-        string correlationId,
-        EmployeeWorkflowContext employeeContext,
-        LeaveCalculationResultDto calc)
-    {
-        var employeePayload = new LeaveWorkflowEmployeePayload(
-            employeeContext.EmployeeRefId,
-            employeeContext.EmployeeCode,
-            employeeContext.FullName,
-            employeeContext.BranchRefId,
-            employeeContext.DepartmentRefId,
-            employeeContext.ManagerRefId);
-
-        var leavePayload = new LeaveWorkflowLeavePayload(
-            leaveTypeRefId,
-            leaveTypeCode,
-            leaveTypeName,
-            isPaid,
-            request.StartDate,
-            request.EndDate,
-            calc.TotalUnits,
-            calc.UnitType,
-            request.Reason,
-            request.AttachmentRefs.Count > 0,
-            request.AttachmentRefs.Count);
-
-        var daysPayload = calc.Days
-            .Select(d => new LeaveWorkflowDayPayload(
-                d.Date,
-                d.Portion,
-                d.DeductedUnits,
-                d.ResolvedDayType,
-                d.WasCounted))
-            .ToList();
-
-        return new LeaveWorkflowInputPayload(
-            request.ReferenceId,
-            request.RequestNo,
-            tenantId,
-            attemptNumber,
-            correlationId,
-            employeePayload,
-            leavePayload,
-            daysPayload);
-    }
-
-    private sealed record EmployeeWorkflowContext(
-        string EmployeeRefId,
-        string? PersonRefId,
-        string EmployeeCode,
-        string FullName,
-        string? BranchRefId,
-        string? DepartmentRefId,
-        string? ManagerRefId);
+    private sealed record ReservationState(
+        LeaveBalance Balance,
+        bool CreatedNewBalance,
+        LeaveBalanceSnapshot PriorSnapshot,
+        LeaveLedgerEntry ReserveEntry);
 }

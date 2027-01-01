@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Domain;
 using Villsource.BuzMag.Leave.Domain.Workflows;
-using Villsource.Tool.UniqueKey;
 
 namespace Villsource.BuzMag.Leave.Data.Configurations;
 
@@ -20,9 +19,8 @@ public sealed class LeaveWorkflowExecutionConfiguration : IEntityTypeConfigurati
         builder.HasIndex(x => x.ReferenceId).IsUnique();
         builder.HasIndex(x => new { x.LeaveRequestId, x.AttemptNumber }).IsUnique();
 
-        builder.Property(x => x.ReferenceId).HasMaxLength(VillsourceId.KeySizes).IsRequired();
-        builder.Property(x => x.WorkflowDefinitionId).HasMaxLength(LeaveRules.MaxWorkflowDefinitionIdLength).IsRequired();
-        builder.Property(x => x.WorkflowInstanceId).HasMaxLength(LeaveRules.MaxWorkflowInstanceIdLength);
+        builder.Property(x => x.ReferenceId).IsRequired();
+        builder.Property(x => x.WorkflowDefinitionId).IsRequired();
         builder.Property(x => x.CorrelationId).HasMaxLength(LeaveRules.MaxCorrelationIdLength).IsRequired();
         builder.Property(x => x.InputPayloadJson).IsRequired();
         builder.Property(x => x.SubmittedBy).HasMaxLength(LeaveRules.MaxActorIdLength);

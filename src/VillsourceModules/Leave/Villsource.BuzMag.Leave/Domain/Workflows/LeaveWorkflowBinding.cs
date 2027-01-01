@@ -1,56 +1,52 @@
 using FSH.Framework.Core.Domain;
-using Villsource.Tool.UniqueKey;
+using Villsource.BuzMag.Leave.Domain.Identifiers;
+using Villsource.BuzMag.Leave.Domain.ValueObjects;
 
 namespace Villsource.BuzMag.Leave.Domain.Workflows;
 
-public sealed partial class LeaveWorkflowBinding : BaseEntity<Guid>, IAuditableEntity, ISoftDeletable
+public sealed partial class LeaveWorkflowBinding : AggregateRoot<LeaveWorkflowBindingId>, IAuditableEntity, ISoftDeletable
 {
     private LeaveWorkflowBinding() { }
 
-    public string ReferenceId { get; } = VillsourceId.Key;
-    public string TriggerKey { get; private set; } = LeaveRules.DefaultTriggerKey;
-    public Guid? LeaveTypeId { get; private set; }
-    public string? BranchRefId { get; private set; }
-    public string WorkflowDefinitionId { get; private set; } = default!;
+    public LeaveWorkflowBindingRefId ReferenceId { get; private set; }
+    public WorkflowTriggerKey TriggerKey { get; private set; } = WorkflowTriggerKey.Default;
+    public LeaveTypeId? LeaveTypeId { get; private set; }
+    public BranchRefId? BranchRefId { get; private set; }
+    public WorkflowDefinitionKey WorkflowDefinitionId { get; private set; }
     public bool IsActive { get; private set; } = true;
     public int Priority { get; private set; }
 
     public static LeaveWorkflowBinding Create(
-        string workflowDefinitionId,
-        string? triggerKey = null,
-        Guid? leaveTypeId = null,
-        string? branchRefId = null,
+        WorkflowDefinitionKey workflowDefinitionId,
+        WorkflowTriggerKey? triggerKey = null,
+        LeaveTypeId? leaveTypeId = null,
+        BranchRefId? branchRefId = null,
         int priority = 0)
     {
         return new LeaveWorkflowBinding
         {
-            Id = Guid.CreateVersion7(),
-            TriggerKey = LeaveRules.NormalizeRequiredText(
-                string.IsNullOrWhiteSpace(triggerKey) ? LeaveRules.DefaultTriggerKey : triggerKey,
-                nameof(triggerKey),
-                LeaveRules.MaxTriggerKeyLength),
+            Id = LeaveWorkflowBindingId.NewV7(),
+            ReferenceId = LeaveWorkflowBindingRefId.Next(),
+            TriggerKey = triggerKey ?? WorkflowTriggerKey.Default,
             LeaveTypeId = leaveTypeId,
-            BranchRefId = LeaveRules.NormalizeOptionalText(branchRefId, LeaveRules.MaxRefIdLength, nameof(branchRefId)),
-            WorkflowDefinitionId = LeaveRules.NormalizeRequiredText(
-                workflowDefinitionId,
-                nameof(workflowDefinitionId),
-                LeaveRules.MaxWorkflowDefinitionIdLength),
+            BranchRefId = branchRefId,
+            WorkflowDefinitionId = workflowDefinitionId,
             IsActive = true,
             Priority = priority
         };
     }
 
     public void Update(
-        string triggerKey,
-        Guid? leaveTypeId,
-        string? branchRefId,
-        string workflowDefinitionId,
+        WorkflowTriggerKey triggerKey,
+        LeaveTypeId? leaveTypeId,
+        BranchRefId? branchRefId,
+        WorkflowDefinitionKey workflowDefinitionId,
         int priority)
     {
-        TriggerKey = LeaveRules.NormalizeRequiredText(triggerKey, nameof(triggerKey), LeaveRules.MaxTriggerKeyLength);
+        TriggerKey = triggerKey;
         LeaveTypeId = leaveTypeId;
-        BranchRefId = LeaveRules.NormalizeOptionalText(branchRefId, LeaveRules.MaxRefIdLength, nameof(branchRefId));
-        WorkflowDefinitionId = LeaveRules.NormalizeRequiredText(workflowDefinitionId, nameof(workflowDefinitionId), LeaveRules.MaxWorkflowDefinitionIdLength);
+        BranchRefId = branchRefId;
+        WorkflowDefinitionId = workflowDefinitionId;
         Priority = priority;
     }
 

@@ -1,153 +1,253 @@
 using System.Net;
 using FSH.Framework.Core.Domain;
 using FSH.Framework.Core.Exceptions;
-using Villsource.Tool.UniqueKey;
+using Villsource.BuzMag.Leave.Contracts.Constants;
+using Villsource.BuzMag.Leave.Domain.Identifiers;
+using Villsource.BuzMag.Leave.Domain.ValueObjects;
 
 namespace Villsource.BuzMag.Leave.Domain.LeaveBalances;
 
-public sealed partial class LeaveBalance : BaseEntity<Guid>, IAuditableEntity, ISoftDeletable
+public readonly record struct LeaveBalanceSnapshot(
+    LeaveUnits Used,
+    LeaveUnits Pending,
+    long Version);
+
+public sealed partial class LeaveBalance : AggregateRoot<LeaveBalanceId>, IAuditableEntity, ISoftDeletable
 {
     private LeaveBalance() { }
 
-    public string ReferenceId { get; } = VillsourceId.Key;
-    public string EmployeeRefId { get; private set; } = default!;
-    public Guid LeaveTypeId { get; private set; }
-    public int PolicyYear { get; private set; }
-    public decimal Entitled { get; private set; }
-    public decimal CarriedOver { get; private set; }
-    public decimal Used { get; private set; }
-    public decimal Pending { get; private set; }
-    public decimal Expired { get; private set; }
+    public LeaveBalanceRefId ReferenceId { get; private set; }
+    public EmployeeRefId EmployeeRefId { get; private set; }
+    public LeaveTypeId LeaveTypeId { get; private set; }
+    public PolicyYear PolicyYear { get; private set; }
+    public SignedLeaveUnits Entitled { get; private set; } = SignedLeaveUnits.Zero;
+    public LeaveUnits CarriedOver { get; private set; } = LeaveUnits.Zero;
+    public LeaveUnits Used { get; private set; } = LeaveUnits.Zero;
+    public LeaveUnits Pending { get; private set; } = LeaveUnits.Zero;
+    public LeaveUnits Expired { get; private set; } = LeaveUnits.Zero;
     public long Version { get; private set; }
 
-    public decimal Available => Entitled + CarriedOver - Used - Pending - Expired;
+    public decimal Available => Entitled.Value + CarriedOver.Value - Used.Value - Pending.Value - Expired.Value;
 
     public static LeaveBalance Create(
-        string employeeRefId,
-        Guid leaveTypeId,
-        int policyYear,
-        decimal entitled = 0m,
-        decimal carriedOver = 0m)
+        EmployeeRefId employeeRefId,
+        LeaveTypeId leaveTypeId,
+        PolicyYear policyYear,
+        SignedLeaveUnits? entitled = null,
+        LeaveUnits? carriedOver = null)
     {
-        if (leaveTypeId == Guid.Empty)
-        {
-            throw new ArgumentException("LeaveTypeId is required.", nameof(leaveTypeId));
-        }
-
-        if (policyYear < 2000 || policyYear > 2100)
-        {
-            throw new ArgumentOutOfRangeException(nameof(policyYear), "PolicyYear must be between 2000 and 2100.");
-        }
-
         return new LeaveBalance
         {
-            Id = Guid.CreateVersion7(),
-            EmployeeRefId = LeaveRules.NormalizeRequiredText(employeeRefId, nameof(employeeRefId), LeaveRules.MaxRefIdLength),
+            Id = LeaveBalanceId.NewV7(),
+            ReferenceId = LeaveBalanceRefId.Next(),
+            EmployeeRefId = employeeRefId,
             LeaveTypeId = leaveTypeId,
             PolicyYear = policyYear,
-            Entitled = entitled,
-            CarriedOver = carriedOver,
-            Used = 0m,
-            Pending = 0m,
-            Expired = 0m,
+            Entitled = entitled ?? SignedLeaveUnits.Zero,
+            CarriedOver = carriedOver ?? LeaveUnits.Zero,
+            Used = LeaveUnits.Zero,
+            Pending = LeaveUnits.Zero,
+            Expired = LeaveUnits.Zero,
             Version = 1
         };
     }
 
-    public void Reserve(decimal units, bool allowNegative)
+    public LeaveLedgerEntry Reserve(
+        LeaveUnits units,
+        bool allowNegative,
+        LeaveRequestId requestId,
+        LeaveRequestNo requestNo,
+        string? actorId,
+        DateTimeOffset occurredAt)
     {
-        ValidatePositiveUnits(units, nameof(units));
+        EnsurePositive(units, nameof(units));
+        EnsureSufficientBalance(units.Value, allowNegative, "Insufficient leave balance.");
 
-        if (!allowNegative && Available < units)
+        Pending = Pending.Add(units);
+        Version++;
+
+        return LeaveLedgerEntry.Create(
+            Id,
+            LeaveLedgerTransactionType.Reserve,
+            units.ToSigned(),
+            referenceEntityId: requestId,
+            remark: $"Reserved for leave request {requestNo.Value}.",
+            createdBy: actorId,
+            createdAt: occurredAt);
+    }
+
+    public LeaveLedgerEntry Commit(
+        LeaveUnits units,
+        LeaveRequestId requestId,
+        LeaveRequestNo requestNo,
+        string? remark,
+        string? actorId,
+        DateTimeOffset? occurredAt = null)
+    {
+        EnsurePositive(units, nameof(units));
+
+        Pending = Pending.SubtractClamped(units);
+        Used = Used.Add(units);
+        Version++;
+
+        return LeaveLedgerEntry.Create(
+            Id,
+            LeaveLedgerTransactionType.Commit,
+            units.ToSigned(),
+            referenceEntityId: requestId,
+            remark: remark ?? $"Committed on approval of leave request {requestNo.Value}.",
+            createdBy: actorId,
+            createdAt: occurredAt);
+    }
+
+    public LeaveLedgerEntry Release(
+        LeaveUnits units,
+        LeaveRequestId requestId,
+        string defaultRemark,
+        string? remark,
+        string? actorId,
+        DateTimeOffset? occurredAt = null)
+    {
+        EnsurePositive(units, nameof(units));
+
+        Pending = Pending.SubtractClamped(units);
+        Version++;
+
+        return LeaveLedgerEntry.Create(
+            Id,
+            LeaveLedgerTransactionType.Release,
+            units.ToSigned(),
+            referenceEntityId: requestId,
+            remark: remark ?? defaultRemark,
+            createdBy: actorId,
+            createdAt: occurredAt);
+    }
+
+    public LeaveLedgerEntry RefundUsed(
+        LeaveUnits units,
+        LeaveRequestId requestId,
+        LeaveRequestNo requestNo,
+        string? remark,
+        string? actorId,
+        DateTimeOffset? occurredAt = null)
+    {
+        EnsurePositive(units, nameof(units));
+
+        Used = Used.SubtractClamped(units);
+        Version++;
+
+        return LeaveLedgerEntry.Create(
+            Id,
+            LeaveLedgerTransactionType.Release,
+            units.ToSigned(),
+            referenceEntityId: requestId,
+            remark: remark ?? $"Released on cancellation of leave request {requestNo.Value}.",
+            createdBy: actorId,
+            createdAt: occurredAt);
+    }
+
+    public LeaveLedgerEntry Accrue(LeaveUnits units, string? remark, string? actorId = null)
+    {
+        EnsurePositive(units, nameof(units));
+
+        Entitled = Entitled.Add(units);
+        Version++;
+
+        return LeaveLedgerEntry.Create(
+            Id,
+            LeaveLedgerTransactionType.Accrual,
+            units.ToSigned(),
+            remark: remark,
+            createdBy: actorId);
+    }
+
+    public LeaveLedgerEntry CarryOver(
+        LeaveUnits units,
+        DateOnly? expiresAt,
+        string? remark,
+        string? actorId = null)
+    {
+        EnsurePositive(units, nameof(units));
+
+        CarriedOver = CarriedOver.Add(units);
+        Version++;
+
+        return LeaveLedgerEntry.Create(
+            Id,
+            LeaveLedgerTransactionType.CarryOver,
+            units.ToSigned(),
+            expiresAt: expiresAt,
+            remark: remark,
+            createdBy: actorId);
+    }
+
+    public LeaveLedgerEntry? Adjust(
+        SignedLeaveUnits deltaUnits,
+        bool allowNegative,
+        string? remark,
+        string? actorId = null)
+    {
+        if (deltaUnits.IsZero)
+        {
+            return null;
+        }
+
+        if (!allowNegative && Available + deltaUnits.Value < 0m)
         {
             throw new CustomException(
-                $"Insufficient leave balance. Available: {Available:0.####}, requested: {units:0.####}.",
+                $"Adjustment would result in a negative balance. Available: {Available:0.####}, delta: {deltaUnits.Value:0.####}.",
                 [],
                 HttpStatusCode.UnprocessableEntity);
         }
 
-        Pending += units;
+        Entitled = Entitled.Add(deltaUnits);
         Version++;
+
+        return LeaveLedgerEntry.Create(
+            Id,
+            LeaveLedgerTransactionType.Adjust,
+            deltaUnits,
+            remark: remark,
+            createdBy: actorId);
     }
 
-    public void Commit(decimal units)
+    public LeaveLedgerEntry Expire(LeaveUnits units, string? remark = null)
     {
-        ValidatePositiveUnits(units, nameof(units));
+        EnsurePositive(units, nameof(units));
 
-        Pending = Math.Max(0m, Pending - units);
-        Used += units;
+        Expired = Expired.Add(units);
         Version++;
+
+        return LeaveLedgerEntry.Create(
+            Id,
+            LeaveLedgerTransactionType.Expire,
+            units.ToSigned(),
+            remark: remark);
     }
 
-    public void Release(decimal units)
-    {
-        ValidatePositiveUnits(units, nameof(units));
+    public LeaveBalanceSnapshot CaptureSnapshot() => new(Used, Pending, Version);
 
-        Pending = Math.Max(0m, Pending - units);
-        Version++;
+    internal void RestoreSnapshot(LeaveBalanceSnapshot snapshot)
+    {
+        Used = snapshot.Used;
+        Pending = snapshot.Pending;
+        Version = snapshot.Version;
     }
 
-    public void RefundUsed(decimal units)
+    private void EnsureSufficientBalance(decimal requestedUnits, bool allowNegative, string prefix)
     {
-        ValidatePositiveUnits(units, nameof(units));
-
-        Used = Math.Max(0m, Used - units);
-        Version++;
-    }
-
-    public void Accrue(decimal units)
-    {
-        ValidatePositiveUnits(units, nameof(units));
-
-        Entitled += units;
-        Version++;
-    }
-
-    public void CarryOver(decimal units)
-    {
-        ValidatePositiveUnits(units, nameof(units));
-
-        CarriedOver += units;
-        Version++;
-    }
-
-    public void Adjust(decimal deltaUnits, bool allowNegative)
-    {
-        if (deltaUnits == 0m)
-        {
-            return;
-        }
-
-        if (!allowNegative && Available + deltaUnits < 0m)
+        if (!allowNegative && Available < requestedUnits)
         {
             throw new CustomException(
-                $"Adjustment would result in a negative balance. Available: {Available:0.####}, delta: {deltaUnits:0.####}.",
+                $"{prefix} Available: {Available:0.####}, requested: {requestedUnits:0.####}.",
                 [],
                 HttpStatusCode.UnprocessableEntity);
         }
-
-        Entitled += deltaUnits;
-        Version++;
     }
 
-    public void Expire(decimal units)
+    private static void EnsurePositive(LeaveUnits units, string paramName)
     {
-        ValidatePositiveUnits(units, nameof(units));
-
-        Expired += units;
-        Version++;
-    }
-
-    internal void RestoreSnapshot(decimal used, decimal pending, long version)
-    {
-        Used = used;
-        Pending = pending;
-        Version = version;
-    }
-
-    private static void ValidatePositiveUnits(decimal units, string paramName)
-    {
-        if (units <= 0m)
+        if (!units.IsPositive)
         {
             throw new ArgumentOutOfRangeException(paramName, "Units must be greater than zero.");
         }

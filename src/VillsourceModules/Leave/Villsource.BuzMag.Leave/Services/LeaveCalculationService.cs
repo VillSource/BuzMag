@@ -5,8 +5,10 @@ using Microsoft.EntityFrameworkCore;
 using Villsource.BuzMag.Leave.Contracts.Constants;
 using Villsource.BuzMag.Leave.Contracts.v1.Requests;
 using Villsource.BuzMag.Leave.Data;
+using Villsource.BuzMag.Leave.Domain.Calculation;
+using Villsource.BuzMag.Leave.Domain.Identifiers;
 using Villsource.BuzMag.Leave.Domain.LeaveTypes;
-using Villsource.BuzMag.TimeAttendance.Contracts.Constants;
+using Villsource.BuzMag.Leave.Domain.ValueObjects;
 using Villsource.BuzMag.TimeAttendance.Contracts.v1.ScheduleResolution;
 
 namespace Villsource.BuzMag.Leave.Services;
@@ -15,7 +17,7 @@ public sealed class LeaveCalculationService(
     LeaveDbContext dbContext,
     ISender sender) : ILeaveCalculationService
 {
-    internal const string InsufficientBalancePrefix = "Insufficient leave balance.";
+    public const string InsufficientBalancePrefix = LeaveScheduleEvaluator.InsufficientBalancePrefix;
 
     public async Task<LeaveCalculationResultDto> CalculateAsync(
         string employeeRefId,
@@ -29,299 +31,160 @@ public sealed class LeaveCalculationService(
     {
         ArgumentNullException.ThrowIfNull(portion);
 
-        if (string.IsNullOrWhiteSpace(employeeRefId))
-        {
-            throw new CustomException("EmployeeRefId is required.", [], HttpStatusCode.BadRequest);
-        }
+        EmployeeRefId parsedEmployeeRefId = ParseEmployeeRefId(employeeRefId);
+        LeaveDateRange dateRange = ParseDateRange(startDate, endDate);
+        LeaveTypeId typedLeaveTypeId = ParseLeaveTypeId(leaveTypeId);
+        LeaveRequestId? typedExcludeId = excludeLeaveRequestId.HasValue && excludeLeaveRequestId.Value != Guid.Empty
+            ? LeaveRequestId.From(excludeLeaveRequestId.Value)
+            : null;
 
-        string trimmedEmployeeRefId = employeeRefId.Trim();
+        CalculationContext context = await LoadContextAsync(
+            parsedEmployeeRefId,
+            typedLeaveTypeId,
+            dateRange.PolicyYear,
+            cancellationToken).ConfigureAwait(false);
 
-        if (endDate < startDate)
-        {
-            throw new CustomException("End date cannot be earlier than start date.", [], HttpStatusCode.BadRequest);
-        }
+        IReadOnlyList<EffectiveDayScheduleDto> scheduleDays = await sender
+            .Send(new ResolveEmployeeScheduleQuery(parsedEmployeeRefId.Value, dateRange.StartDate, dateRange.EndDate), cancellationToken)
+            .ConfigureAwait(false);
 
-        var leaveType = await dbContext.LeaveTypes
+        IReadOnlyList<ExistingLeaveDayConflictCandidate> existingDays = await LoadExistingActiveDaysAsync(
+            parsedEmployeeRefId,
+            dateRange,
+            typedExcludeId,
+            cancellationToken).ConfigureAwait(false);
+
+        var evaluation = LeaveScheduleEvaluator.Evaluate(new LeaveScheduleEvaluationInput(
+            parsedEmployeeRefId,
+            context.LeaveType,
+            context.BlockOnUnscheduledDay,
+            dateRange,
+            portion,
+            requestedHoursPerDay,
+            context.AvailableBalance,
+            scheduleDays.Select(d => new ScheduleDaySlot(d.Date, d.DayType, d.ShiftDefinitionRefId)).ToList(),
+            existingDays));
+
+        return MapToDto(evaluation);
+    }
+
+    private async Task<CalculationContext> LoadContextAsync(
+        EmployeeRefId employeeRefId,
+        LeaveTypeId leaveTypeId,
+        PolicyYear policyYear,
+        CancellationToken cancellationToken)
+    {
+        LeaveType leaveType = await dbContext.LeaveTypes
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == leaveTypeId, cancellationToken)
             .ConfigureAwait(false)
-            ?? throw new NotFoundException($"Leave type '{leaveTypeId}' was not found.");
+            ?? throw new NotFoundException($"Leave type '{leaveTypeId.Value}' was not found.");
 
         if (!leaveType.IsActive)
         {
-            throw new CustomException($"Leave type '{leaveType.Code}' is inactive.", [], HttpStatusCode.UnprocessableEntity);
+            throw new CustomException($"Leave type '{leaveType.Code.Value}' is inactive.", [], HttpStatusCode.UnprocessableEntity);
         }
 
-        var policy = await dbContext.LeavePolicies
+        bool blockOnUnscheduled = await dbContext.LeavePolicies
             .AsNoTracking()
             .Where(x => x.LeaveTypeId == leaveTypeId && x.IsActive)
             .OrderBy(x => x.Code)
+            .Select(x => (bool?)x.BlockOnUnscheduledDay)
             .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false);
+            .ConfigureAwait(false) ?? false;
 
-        int policyYear = startDate.Year;
         var balance = await dbContext.LeaveBalances
             .AsNoTracking()
             .FirstOrDefaultAsync(
-                x => x.EmployeeRefId == trimmedEmployeeRefId && x.LeaveTypeId == leaveTypeId && x.PolicyYear == policyYear,
+                x => x.EmployeeRefId == employeeRefId && x.LeaveTypeId == leaveTypeId && x.PolicyYear == policyYear,
                 cancellationToken)
             .ConfigureAwait(false);
 
-        decimal availableBalance = balance is null
-            ? 0m
-            : balance.Entitled + balance.CarriedOver - balance.Used - balance.Pending - balance.Expired;
-
-        var validationErrors = new List<string>();
-        var unitType = ValidateAndResolveUnitType(leaveType, portion, requestedHoursPerDay, validationErrors);
-
-        var scheduleDays = await sender
-            .Send(new ResolveEmployeeScheduleQuery(trimmedEmployeeRefId, startDate, endDate), cancellationToken)
-            .ConfigureAwait(false);
-
-        bool blockOnUnscheduled = policy?.BlockOnUnscheduledDay ?? false;
-        var calculatedDays = EvaluateDays(
-            scheduleDays,
-            leaveType,
-            portion,
-            requestedHoursPerDay,
-            blockOnUnscheduled,
-            validationErrors);
-
-        bool hasOverlap = await DetectOverlapsAsync(
-            trimmedEmployeeRefId,
-            startDate,
-            endDate,
-            portion,
-            excludeLeaveRequestId,
-            calculatedDays,
-            validationErrors,
-            cancellationToken).ConfigureAwait(false);
-
-        decimal totalUnits = calculatedDays.Sum(d => d.DeductedUnits);
-        if (totalUnits <= 0m)
-        {
-            validationErrors.Add("Calculated leave duration must be greater than zero.");
-        }
-
-        bool hasSufficientBalance = leaveType.AllowNegativeBalance || availableBalance >= totalUnits;
-        if (!hasSufficientBalance)
-        {
-            validationErrors.Add(
-                $"{InsufficientBalancePrefix} Available: {availableBalance:0.####}, requested: {totalUnits:0.####}.");
-        }
-
-        return new LeaveCalculationResultDto(
-            trimmedEmployeeRefId,
-            leaveType.ReferenceId,
-            policyYear,
-            startDate,
-            endDate,
-            portion.Key,
-            unitType.Key,
-            totalUnits,
-            availableBalance,
-            hasSufficientBalance,
-            hasOverlap,
-            calculatedDays,
-            validationErrors);
+        return new CalculationContext(leaveType, blockOnUnscheduled, balance?.Available ?? 0m);
     }
 
-    private static LeaveUnitType ValidateAndResolveUnitType(
-        LeaveType leaveType,
-        LeaveDayPortion portion,
-        decimal? requestedHoursPerDay,
-        List<string> validationErrors)
-    {
-        if (portion == LeaveDayPortion.FullDay)
-        {
-            if (!leaveType.AllowFullDay)
-            {
-                validationErrors.Add($"Leave type '{leaveType.Code}' does not allow full-day requests.");
-            }
-
-            return LeaveUnitType.FullDay;
-        }
-
-        if (portion == LeaveDayPortion.FirstHalf || portion == LeaveDayPortion.SecondHalf)
-        {
-            if (!leaveType.AllowHalfDay)
-            {
-                validationErrors.Add($"Leave type '{leaveType.Code}' does not allow half-day requests.");
-            }
-
-            return LeaveUnitType.HalfDay;
-        }
-
-        if (!leaveType.AllowHour)
-        {
-            validationErrors.Add($"Leave type '{leaveType.Code}' does not allow hourly requests.");
-        }
-        else if (requestedHoursPerDay is null or <= 0m)
-        {
-            validationErrors.Add("Requested hours per day must be greater than zero for hourly leave requests.");
-        }
-
-        return LeaveUnitType.Hour;
-    }
-
-    private static List<LeaveCalculationDayDto> EvaluateDays(
-        IReadOnlyList<EffectiveDayScheduleDto> scheduleDays,
-        LeaveType leaveType,
-        LeaveDayPortion portion,
-        decimal? requestedHoursPerDay,
-        bool blockOnUnscheduled,
-        List<string> validationErrors)
-    {
-        var result = new List<LeaveCalculationDayDto>(scheduleDays.Count);
-
-        foreach (var day in scheduleDays.OrderBy(d => d.Date))
-        {
-            bool wasCounted = EvaluateDayCounted(day, leaveType, blockOnUnscheduled, validationErrors);
-            decimal deductedUnits = CalculateDayUnits(wasCounted, portion, requestedHoursPerDay);
-
-            result.Add(new LeaveCalculationDayDto(
-                day.Date,
-                portion.Key,
-                deductedUnits,
-                day.DayType,
-                day.ShiftDefinitionRefId,
-                wasCounted));
-        }
-
-        return result;
-    }
-
-    private static bool EvaluateDayCounted(
-        EffectiveDayScheduleDto day,
-        LeaveType leaveType,
-        bool blockOnUnscheduled,
-        List<string> validationErrors)
-    {
-        if (string.Equals(day.DayType, EffectiveDayType.WorkingDay.Key, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(day.DayType, EffectiveDayType.HolidayWorkingDay.Key, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        if (string.Equals(day.DayType, EffectiveDayType.WeeklyOff.Key, StringComparison.OrdinalIgnoreCase))
-        {
-            return leaveType.CountWeeklyOffAsLeave;
-        }
-
-        if (string.Equals(day.DayType, EffectiveDayType.PublicHolidayOff.Key, StringComparison.OrdinalIgnoreCase))
-        {
-            return leaveType.CountPublicHolidayAsLeave;
-        }
-
-        if (string.Equals(day.DayType, EffectiveDayType.Unscheduled.Key, StringComparison.OrdinalIgnoreCase))
-        {
-            if (blockOnUnscheduled)
-            {
-                validationErrors.Add(
-                    $"Date {day.Date:yyyy-MM-dd} is unscheduled and blocked by the active leave policy.");
-            }
-
-            return false;
-        }
-
-        return false;
-    }
-
-    private static decimal CalculateDayUnits(
-        bool wasCounted,
-        LeaveDayPortion portion,
-        decimal? requestedHoursPerDay)
-    {
-        if (!wasCounted)
-        {
-            return 0m;
-        }
-
-        if (portion == LeaveDayPortion.FullDay)
-        {
-            return 1m;
-        }
-
-        if (portion == LeaveDayPortion.FirstHalf || portion == LeaveDayPortion.SecondHalf)
-        {
-            return 0.5m;
-        }
-
-        return requestedHoursPerDay is > 0m ? requestedHoursPerDay.Value : 0m;
-    }
-
-    private async Task<bool> DetectOverlapsAsync(
-        string employeeRefId,
-        DateOnly startDate,
-        DateOnly endDate,
-        LeaveDayPortion requestedPortion,
-        Guid? excludeLeaveRequestId,
-        List<LeaveCalculationDayDto> calculatedDays,
-        List<string> validationErrors,
+    private async Task<IReadOnlyList<ExistingLeaveDayConflictCandidate>> LoadExistingActiveDaysAsync(
+        EmployeeRefId employeeRefId,
+        LeaveDateRange dateRange,
+        LeaveRequestId? excludeLeaveRequestId,
         CancellationToken cancellationToken)
     {
-        var countedDates = calculatedDays
-            .Where(d => d.WasCounted)
-            .Select(d => d.Date)
-            .ToHashSet();
-
-        if (countedDates.Count == 0)
-        {
-            return false;
-        }
-
-        var existingQuery =
+        var query =
             from day in dbContext.LeaveRequestDays.AsNoTracking()
             join req in dbContext.LeaveRequests.AsNoTracking()
                 on day.LeaveRequestId equals req.Id
             where req.EmployeeRefId == employeeRefId
                   && (req.Status == LeaveRequestStatus.Submitted || req.Status == LeaveRequestStatus.Approved)
-                  && day.LeaveDate >= startDate
-                  && day.LeaveDate <= endDate
+                  && day.LeaveDate >= dateRange.StartDate
+                  && day.LeaveDate <= dateRange.EndDate
                   && day.WasCounted
-            select new
-            {
-                req.Id,
-                req.RequestNo,
-                req.Status,
-                day.LeaveDate,
-                day.Portion
-            };
+            select new { req.Id, req.RequestNo, req.Status, day.LeaveDate, day.Portion };
 
         if (excludeLeaveRequestId.HasValue)
         {
-            Guid excludedId = excludeLeaveRequestId.Value;
-            existingQuery = existingQuery.Where(x => x.Id != excludedId);
+            LeaveRequestId excluded = excludeLeaveRequestId.Value;
+            query = query.Where(x => x.Id != excluded);
         }
 
-        var existingDays = await existingQuery.ToListAsync(cancellationToken).ConfigureAwait(false);
-        var conflictingDays = existingDays
-            .Where(existing => countedDates.Contains(existing.LeaveDate)
-                               && PortionsOverlap(requestedPortion, existing.Portion))
-            .OrderBy(existing => existing.LeaveDate)
+        var rows = await query.ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows
+            .Select(x => new ExistingLeaveDayConflictCandidate(x.RequestNo, x.Status, x.LeaveDate, x.Portion))
             .ToList();
-
-        foreach (var conflict in conflictingDays)
-        {
-            validationErrors.Add(
-                $"Leave overlaps an existing {conflict.Status.Key} request ({conflict.RequestNo}) on {conflict.LeaveDate:yyyy-MM-dd} ({conflict.Portion.Key}).");
-        }
-
-        return conflictingDays.Count > 0;
     }
 
-    private static bool PortionsOverlap(LeaveDayPortion requested, LeaveDayPortion existing)
+    private static EmployeeRefId ParseEmployeeRefId(string employeeRefId)
     {
-        if (requested == LeaveDayPortion.FullDay || requested == LeaveDayPortion.Hours)
+        if (!EmployeeRefId.TryFrom(employeeRefId, out EmployeeRefId parsed))
         {
-            return true;
+            throw new CustomException("EmployeeRefId is required.", [], HttpStatusCode.BadRequest);
         }
 
-        if (existing == LeaveDayPortion.FullDay || existing == LeaveDayPortion.Hours)
-        {
-            return true;
-        }
-
-        return requested == existing;
+        return parsed;
     }
+
+    private static LeaveTypeId ParseLeaveTypeId(Guid leaveTypeId)
+    {
+        if (!LeaveTypeId.TryFrom(leaveTypeId, out LeaveTypeId parsed))
+        {
+            throw new NotFoundException($"Leave type '{leaveTypeId}' was not found.");
+        }
+
+        return parsed;
+    }
+
+    private static LeaveDateRange ParseDateRange(DateOnly startDate, DateOnly endDate)
+    {
+        if (endDate < startDate)
+        {
+            throw new CustomException("End date cannot be earlier than start date.", [], HttpStatusCode.BadRequest);
+        }
+
+        return LeaveDateRange.Create(startDate, endDate);
+    }
+
+    private static LeaveCalculationResultDto MapToDto(LeaveScheduleEvaluationResult result) => new(
+        result.EmployeeRefId.Value,
+        result.LeaveTypeRefId.Value,
+        result.PolicyYear.Value,
+        result.DateRange.StartDate,
+        result.DateRange.EndDate,
+        result.Portion.Key,
+        result.UnitType.Key,
+        result.TotalUnits.Value,
+        result.AvailableBalance,
+        result.HasSufficientBalance,
+        result.HasOverlap,
+        result.Days.Select(d => new LeaveCalculationDayDto(
+            d.LeaveDate,
+            d.Portion.Key,
+            d.DeductedUnits.Value,
+            d.ResolvedDayType,
+            d.ShiftDefinitionRefId?.Value,
+            d.WasCounted)).ToList(),
+        result.AllValidationErrors);
+
+    private sealed record CalculationContext(
+        LeaveType LeaveType,
+        bool BlockOnUnscheduledDay,
+        decimal AvailableBalance);
 }

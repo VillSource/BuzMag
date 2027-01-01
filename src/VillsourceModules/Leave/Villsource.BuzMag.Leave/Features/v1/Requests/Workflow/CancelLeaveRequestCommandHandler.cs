@@ -1,15 +1,16 @@
 using FluentValidation;
 using FSH.Framework.Core.Exceptions;
-using FSH.Framework.Eventing.Abstractions;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Villsource.BuzMag.Approval.Contracts.Services;
 using Villsource.BuzMag.Leave.Contracts.Constants;
-using Villsource.BuzMag.Leave.Contracts.Events;
 using Villsource.BuzMag.Leave.Contracts.v1.Requests;
 using Villsource.BuzMag.Leave.Data;
 using Villsource.BuzMag.Leave.Domain;
 using Villsource.BuzMag.Leave.Domain.LeaveBalances;
+using Villsource.BuzMag.Leave.Domain.Requests;
+using Villsource.BuzMag.Leave.Domain.ValueObjects;
+using Villsource.BuzMag.Leave.Events;
 using Villsource.BuzMag.Leave.Services;
 
 namespace Villsource.BuzMag.Leave.Features.v1.Requests.Workflow;
@@ -26,9 +27,9 @@ public sealed class CancelLeaveRequestCommandValidator : AbstractValidator<Cance
 
 public sealed class CancelLeaveRequestCommandHandler(
     LeaveDbContext dbContext,
-    ILeaveBalanceLockProvider balanceLockProvider,
-    IApprovalService? approvalService = null,
-    IEventBus? eventBus = null)
+    ILeaveBalanceTransactionCoordinator transactionCoordinator,
+    ILeaveIntegrationEventPublisher eventPublisher,
+    IApprovalService? approvalService = null)
     : ICommandHandler<CancelLeaveRequestCommand, LeaveOutcomeResultDto>
 {
     public async ValueTask<LeaveOutcomeResultDto> Handle(
@@ -37,108 +38,94 @@ public sealed class CancelLeaveRequestCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        string requestRefId = command.LeaveRequestRefId.Trim();
-        var lockKey = await dbContext.LeaveRequests
-            .AsNoTracking()
-            .Where(x => x.ReferenceId == requestRefId)
-            .Select(x => new { x.Id, x.EmployeeRefId, x.LeaveTypeId, x.PolicyYear })
-            .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new NotFoundException($"Leave request '{requestRefId}' was not found.");
+        return await transactionCoordinator.ExecuteForRequestAsync(
+            command.LeaveRequestRefId,
+            includeDays: false,
+            (request, tenantId, ct) => CancelCoreAsync(request, tenantId, command.ActorId, command.Reason, ct),
+            cancellationToken).ConfigureAwait(false);
+    }
 
-        string? tenantId = dbContext.TenantInfo?.Id;
-        using IDisposable balanceLock = await balanceLockProvider
-            .AcquireAsync(tenantId, lockKey.EmployeeRefId, lockKey.LeaveTypeId, lockKey.PolicyYear, cancellationToken)
+    private async Task<LeaveOutcomeResultDto> CancelCoreAsync(
+        LeaveRequest request,
+        string? tenantId,
+        string? actorId,
+        string? reason,
+        CancellationToken cancellationToken)
+    {
+        CancellationDisposition disposition = request.EvaluateCancellation();
+        if (disposition is CancellationDisposition.AlreadyCancelled or CancellationDisposition.CannotCancelRejected)
+        {
+            string message = disposition == CancellationDisposition.AlreadyCancelled
+                ? "Already cancelled."
+                : "Cannot cancel a rejected request.";
+            return new LeaveOutcomeResultDto(request.ReferenceId.Value, request.Status.Key, false, message);
+        }
+
+        WorkflowInstanceKey? activeWorkflowInstanceId = request.CurrentWorkflowInstanceId;
+        await ReverseBalanceIfNeededAsync(request, disposition, actorId, reason, cancellationToken)
             .ConfigureAwait(false);
-
-        var request = await dbContext.LeaveRequests
-            .FirstOrDefaultAsync(x => x.Id == lockKey.Id, cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new NotFoundException($"Leave request '{requestRefId}' was not found.");
-
-        if (request.Status == LeaveRequestStatus.Cancelled)
-        {
-            return new LeaveOutcomeResultDto(request.ReferenceId, request.Status.Key, false, "Already cancelled.");
-        }
-
-        if (request.Status == LeaveRequestStatus.Rejected)
-        {
-            return new LeaveOutcomeResultDto(request.ReferenceId, request.Status.Key, false, "Cannot cancel a rejected request.");
-        }
-
-        string? activeWorkflowInstanceId = request.CurrentWorkflowInstanceId;
-        var priorStatus = request.Status;
-
-        if (priorStatus == LeaveRequestStatus.Submitted || priorStatus == LeaveRequestStatus.Approved)
-        {
-            var balance = await dbContext.LeaveBalances
-                .FirstOrDefaultAsync(
-                    x => x.EmployeeRefId == request.EmployeeRefId
-                         && x.LeaveTypeId == request.LeaveTypeId
-                         && x.PolicyYear == request.PolicyYear,
-                    cancellationToken)
-                .ConfigureAwait(false)
-                ?? throw new NotFoundException($"Leave balance for request '{request.RequestNo}' was not found.");
-
-            if (priorStatus == LeaveRequestStatus.Submitted)
-            {
-                balance.Release(request.TotalUnits);
-            }
-            else
-            {
-                balance.RefundUsed(request.TotalUnits);
-            }
-
-            var releaseEntry = LeaveLedgerEntry.Create(
-                balance.Id,
-                LeaveLedgerTransactionType.Release,
-                request.TotalUnits,
-                referenceEntityId: request.Id,
-                remark: command.Reason ?? $"Released on cancellation of leave request {request.RequestNo}.",
-                createdBy: command.ActorId);
-
-            await dbContext.LeaveLedgerEntries.AddAsync(releaseEntry, cancellationToken).ConfigureAwait(false);
-        }
 
         request.MarkCancelled("CANCELLED");
+        await transactionCoordinator.SaveChangesWithConcurrencyGuardAsync(cancellationToken).ConfigureAwait(false);
 
-        await LeaveWorkflowOutcomeHelper.SaveWithConcurrencyTranslationAsync(dbContext, cancellationToken)
+        await eventPublisher.PublishCancelledAsync(request, tenantId, activeWorkflowInstanceId, reason, cancellationToken)
+            .ConfigureAwait(false);
+        await CancelExternalApprovalAsync(request.DocumentKey, actorId, reason, cancellationToken)
             .ConfigureAwait(false);
 
-        if (eventBus is not null)
-        {
-            var cancelledEvent = new LeaveRequestCancelledIntegrationEvent(
-                Guid.CreateVersion7(),
-                DateTime.UtcNow,
-                tenantId,
-                activeWorkflowInstanceId ?? request.RequestNo,
-                LeaveModuleConstants.ModuleName,
-                request.ReferenceId,
-                request.RequestNo,
-                request.EmployeeRefId,
-                activeWorkflowInstanceId,
-                command.Reason);
+        return new LeaveOutcomeResultDto(request.ReferenceId.Value, request.Status.Key, true, "Leave request cancelled.");
+    }
 
-            await eventBus.PublishAsync(cancelledEvent, cancellationToken).ConfigureAwait(false);
+    private async Task ReverseBalanceIfNeededAsync(
+        LeaveRequest request,
+        CancellationDisposition disposition,
+        string? actorId,
+        string? reason,
+        CancellationToken cancellationToken)
+    {
+        if (disposition == CancellationDisposition.CancelDraftOrReturned)
+        {
+            return;
         }
 
-        if (approvalService is not null)
-        {
-            string documentKey = !string.IsNullOrWhiteSpace(request.RequestNo)
-                ? request.RequestNo.Trim()
-                : request.ReferenceId;
+        LeaveBalance balance = await dbContext.LeaveBalances
+            .FirstOrDefaultAsync(
+                x => x.EmployeeRefId == request.EmployeeRefId
+                     && x.LeaveTypeId == request.LeaveTypeId
+                     && x.PolicyYear == request.PolicyYear,
+                cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new NotFoundException($"Leave balance for request '{request.RequestNo.Value}' was not found.");
 
-            await approvalService
-                .CancelBySourceAsync(
-                    LeaveModuleConstants.ModuleName,
-                    LeaveModuleConstants.LeaveRequestDocumentTypeCode,
-                    documentKey,
-                    command.ActorId,
-                    command.Reason,
-                    cancellationToken)
-                .ConfigureAwait(false);
+        LeaveLedgerEntry entry = disposition == CancellationDisposition.ReleaseSubmittedReservation
+            ? balance.Release(
+                request.TotalUnits,
+                request.Id,
+                $"Released on cancellation of leave request {request.RequestNo.Value}.",
+                reason,
+                actorId)
+            : balance.RefundUsed(request.TotalUnits, request.Id, request.RequestNo, reason, actorId);
+
+        await dbContext.LeaveLedgerEntries.AddAsync(entry, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task CancelExternalApprovalAsync(
+        string documentKey,
+        string? actorId,
+        string? reason,
+        CancellationToken cancellationToken)
+    {
+        if (approvalService is null)
+        {
+            return;
         }
 
-        return new LeaveOutcomeResultDto(request.ReferenceId, request.Status.Key, true, "Leave request cancelled.");
+        await approvalService.CancelBySourceAsync(
+            LeaveModuleConstants.ModuleName,
+            LeaveModuleConstants.LeaveRequestDocumentTypeCode,
+            documentKey,
+            actorId,
+            reason,
+            cancellationToken).ConfigureAwait(false);
     }
 }
